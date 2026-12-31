@@ -5,6 +5,11 @@
 /* ---------- kronika: rozdziały odblokowywane czynami gracza ---------- */
 function storyUnlock(id){
   if(S.storySeen[id]) return;
+  /* rozdziały nie wyskakują jeden po drugim: kolejny czeka, aż
+     poprzedni chip zostanie przeczytany albo minie 25 s gry
+     (gra od zera 31.12: rozdziały II i III naraz) */
+  if(id!=='final'&&S.storyQueue.length&&S.t-(S.storyLastT||-99)<25) return;
+  S.storyLastT=S.t;
   var ch=null;
   STORY.forEach(function(c){ if(c.id===id) ch=c; });
   if(!ch) return;
@@ -71,9 +76,9 @@ function showMissionBriefing(mission){
   document.getElementById('storyEventWho').textContent=who.name+' — '+who.role;
   document.getElementById('storyEventText').textContent=mission.brief+
     '\n\nCele główne:\n'+mission.obj.map(function(o){
-      return '• '+objParts(o).txt; }).join('\n')+
+      return '• '+objLabel(objParts(o)); }).join('\n')+
     (mission.opt.length?'\n\nCele dodatkowe:\n'+mission.opt.map(function(o){
-      return '★ '+objParts(o).txt; }).join('\n'):'');
+      return '★ '+objLabel(objParts(o)); }).join('\n'):'');
   document.getElementById('storyEventQuote').textContent=who.quote;
   document.getElementById('storyPortrait').innerHTML=portraitSVG(mission.who);
   var laterBtn=document.getElementById('btnStoryEventLater');
@@ -111,11 +116,11 @@ function checkMission(){
     var p=objParts(o), key=mission.id+':m'+i;
     if(p.kind!=='spice'&&S.missionDone[key]&&!objDoneNow(p)){
       S.missionDone[key]=false;
-      log('⚠ Cel misji przestał być spełniony: '+p.txt+' ('+objProgressTxt(p)+'). Musi być spełniony na końcu misji.',true);
+      log('⚠ Cel misji przestał być spełniony: '+objLabel(p)+' ('+objProgressTxt(p)+'). Musi być spełniony na końcu misji.',true);
     }
     if(p.kind!=='spice'&&!S.missionDone[key]&&objDoneNow(p)){
       S.missionDone[key]=true;
-      log('🎯 Cel misji spełniony: '+p.txt+'.');
+      log('🎯 Cel misji spełniony: '+objLabel(p)+'.');
       sfx('complete',8,8,0.5);
       /* obcy sojusznik: każdy eksperyment komunikacyjny to odpowiedź Talu
          i konkretna pomoc, nie tylko wpis w kronice */
@@ -427,7 +432,7 @@ function renderChronicle(){
       SCENARIOS[m.map].name+' · adres '+SCENARIOS[m.map].addr+' · '+starsText(CAMP.stars[m.id]||0)+'</div><h4>'+
       (unlocked?m.title:'🔒 '+m.title)+'</h4>'+
       (unlocked?'<p>'+m.brief+'</p><p><i>'+(done?'Ukończona. ':'')+'Cele: '+
-        m.obj.map(function(o){return objParts(o).txt;}).join(' · ')+'.</i></p>'
+        m.obj.map(function(o){return objLabel(objParts(o));}).join(' · ')+'.</i></p>'
         :'<p><i>Odblokowanie: ukończ misję '+i+' „'+CAMPAIGN[i-1].title+'”.</i></p>')+'</div>';
   }).join('');
   document.getElementById('charGrid').innerHTML=Object.keys(CHARACTERS).map(function(id){
@@ -546,7 +551,7 @@ function endGame(won,reason){
         S.flags.missionWait=true;
         var missing=_m.obj.filter(function(o,i){
           return objState(_m,'m'+i,objParts(o))!=='done';
-        }).map(function(o){ return objParts(o).txt; });
+        }).map(function(o){ return objLabel(objParts(o)); });
         log('✦ Danina zgromadzona! Misja „'+_m.title+'” wymaga jeszcze: '+missing.join(' · ')+'.');
         hintFlash('✦ Danina gotowa — dokończ cele misji: '+missing.join(' · '));
       }
@@ -617,14 +622,21 @@ function endGame(won,reason){
             ? EPILOGUES_WORLDS[dominantFaction()] : mission.epi;
       var avail=availableMissions();
       var newly=avail.filter(function(i){ return availBefore.indexOf(i)<0; });
+      /* Następna misja = bezpośredni następcy ukończonej misji, nie
+         front kampanii: przy starym zapisie powtórka misji 1
+         proponowała misję 11 zamiast 2 (gra od zera 31.12). */
+      var successors=CAMPAIGN.map(function(m,i){return i;}).filter(function(i){
+        return (CAMPAIGN[i].req||[]).indexOf(mission.id)>=0&&missionUnlocked(i);
+      });
+      var nextList=successors.length?successors:avail;
       var unlockedTxt='';
-      if(avail.length){
+      if(nextList.length){
         unlockedTxt=(newly.length
           ? 'Odblokowano: '+newly.map(function(i){
               return 'misję '+(i+1)+' „'+CAMPAIGN[i].title+'”'+
                 (CAMPAIGN[i].map!==mission.map&&CAMPAIGN[i].title!==SCENARIOS[CAMPAIGN[i].map].name?' i planszę „'+SCENARIOS[CAMPAIGN[i].map].name+'”':'');
             }).join(' oraz ')+'. '
-          : '')+(avail.length>1
+          : '')+(nextList.length>1
             ? 'Drzewo się rozgałęzia: wybierz, którą gałęzią idziesz dalej — kolejność zmienia kolejne decyzje.'
             : 'Następna misja czeka.');
       } else {
@@ -635,7 +647,7 @@ function endGame(won,reason){
         var box=document.getElementById('endNextBtns');
         if(!box) return;
         box.innerHTML='';
-        availableMissions().forEach(function(i){
+        nextList.forEach(function(i){
           var b=document.createElement('button');
           b.type='button'; b.className='bigbtn';
           b.textContent='▶  Misja '+(i+1)+': '+CAMPAIGN[i].title+' ('+CAMPAIGN[i].act+')';
@@ -654,10 +666,10 @@ function endGame(won,reason){
         '<div class="emTitle">'+mission.title+(mission.title===SCENARIOS[mission.map].name?'':' · '+SCENARIOS[mission.map].name)+'</div>'+
         '<ul class="objList">'+mission.obj.map(function(o,i){
           var p=objParts(o);
-          return '<li class="done">✓ '+p.txt+' <span class="fine">('+objProgressTxt(p)+')</span></li>';
+          return '<li class="done">✓ '+objLabel(p)+' <span class="fine">('+objProgressTxt(p)+')</span></li>';
         }).join('')+mission.opt.map(function(o){
           var p=objParts(o), ok=objDoneNow(p);
-          return '<li class="opt '+(ok?'done':'failed')+'">'+(ok?'★':'☆')+' '+p.txt+
+          return '<li class="opt '+(ok?'done':'failed')+'">'+(ok?'★':'☆')+' '+objLabel(p)+
             ' <span class="fine">('+objProgressTxt(p)+')</span></li>';
         }).join('')+'</ul><p style="margin:8px 0 0">'+unlockedTxt+'</p>';
       endMissionEl.hidden=false;
@@ -672,7 +684,7 @@ function endGame(won,reason){
       endMissionEl.innerHTML='<div class="emTitle">Cele misji: '+mission.title+'</div>'+
         '<ul class="objList">'+mission.obj.map(function(o,i){
           var p=objParts(o), st=objState(mission,'m'+i,p);
-          return '<li class="'+(st==='done'?'done':'')+'">'+(st==='done'?'✓':'○')+' '+p.txt+
+          return '<li class="'+(st==='done'?'done':'')+'">'+(st==='done'?'✓':'○')+' '+objLabel(p)+
             ' <span class="fine">('+objProgressTxt(p)+')</span></li>';
         }).join('')+'</ul>';
       endMissionEl.hidden=false;

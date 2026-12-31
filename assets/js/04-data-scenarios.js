@@ -183,7 +183,7 @@ var CAMPAIGN=[
   obj:[['spice',40,'Zgromadź daninę: 40 żaropyłu w składzie'],
        ['build','refinery',1,'Zbuduj hutę żaropyłu przy drodze'],
        ['build','greenhouse',1,'Zbuduj oranżerię: żywność dla poddanych']],
-  opt:[['time',600,'Ukończ misję w 10 minut'],
+  opt:[['time',420,'Ukończ misję w 7 minut'],
        ['build','house',2,'Rozbuduj osadę: 2 chaty poddanych']]},
  {id:'m2',req:['m1'],act:'Akt I',map:'dolina',mode:'spokojny',opp:'none',goal:50,who:'elowen',title:'Dolina rosy',
   brief:'Matka Elowen prowadzi cię do doliny, gdzie rosa zbiera się sama: „Tu lenno rośnie jak ogród, kasztelanie. Ale ogród też trzeba podlewać — i nie budzić tego, co śpi pod popiołem.” Złoże żaropyłu leży przy końcu wschodniej drogi; oranżerię postaw, zanim nowe chaty zwiększą zużycie żywności.',
@@ -192,8 +192,8 @@ var CAMPAIGN=[
        ['build','cistern',1,'Zbuduj cysternę: zapas wody na budowę'],
        ['build','greenhouse',1,'Zbuduj oranżerię: żywność przed nowymi chatami'],
        ['build','house',2,'Osiedl ludzi: 2 chaty poddanych']],
-  opt:[['quiet',70,'Cisza: hałas nigdy nie przekroczy 70%'],
-       ['food',40,'Pełne spichlerze: 40 żywności w zapasie']]},
+  opt:[['quiet',45,'Cisza: hałas nigdy nie przekroczy 45%'],
+       ['food',55,'Pełne spichlerze: 55 żywności w zapasie']]},
  {id:'m3',req:['m2'],act:'Akt I',map:'solne',mode:'standard',opp:'none',goal:80,who:'lira',title:'Popielne równiny',
   brief:'Lira Voss wskazuje równiny usłane żaropyłem: „Bogactwo leży na wierzchu, kasztelanie. Problem w tym, że Seweryn też to widzi.” Złoża są blisko, banici jeszcze bliżej.',
   epi:'Równiny oddały daninę, a banici odeszli z pustymi rękami. Gildia płaci złotem gwiezdnym.',
@@ -456,6 +456,15 @@ function objState(mission,idx,p){
      ukończenia misji, rozbiórka budynku cofa cel (bez zatrzasku) */
   return objDoneNow(p)?'done':'open';
 }
+/* Etykieta celu z efektywną daniną: tekst misji ma liczbę bazową,
+   a decyzje z wcześniejszych misji mogą ją zmienić — nagłówek, cel
+   i podsumowanie muszą pokazywać tę samą liczbę (gra od zera 31.12:
+   nagłówek 50, cel 40). goalOverride dla menu (poza grą). */
+function objLabel(p,goalOverride){
+  if(p.kind!=='spice') return p.txt;
+  var g=(goalOverride!=null)?goalOverride:((typeof S!=='undefined'&&S&&S.goal)?S.goal:p.n);
+  return p.txt.replace(/\d+/,g);
+}
 function objProgressTxt(p){
   if(p.kind==='time'){
     var left=Math.max(0,Math.ceil(p.n-S.t));
@@ -465,7 +474,9 @@ function objProgressTxt(p){
   if(p.kind==='noEaten') return S.stats.eaten===0?'nikt nie zginął':'pożarci: '+S.stats.eaten;
   if(p.kind==='noStolen') return S.stats.stolen===0?'składy nietknięte':'ukradziono: '+S.stats.stolen;
   if(p.kind==='spice'){ var g=S.goal||p.n; return Math.min(objValue(p),g)+'/'+g; }
-  return Math.min(objValue(p),p.n)+'/'+p.n;
+  /* bez przycinania do celu: 57/40 żywności mówi prawdę, 40/40 przy
+     faktycznych 57 wyglądało na błąd licznika */
+  return objValue(p)+'/'+p.n;
 }
 function missionMainDone(mission){
   return mission.obj.every(function(o,i){

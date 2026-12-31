@@ -756,7 +756,7 @@ function updatePorter(p,dt){
       if(Math.abs(fdx)>0.12) p.dir=fdx>0?1:-1;
     }
     p.harvestT-=dt; p.bob+=dt*12;
-    S.noise=Math.min(100,S.noise+1.7*S.noiseMul*dt);
+    S.noise=Math.min(100,S.noise+2.6*S.noiseMul*dt); /* kopanie słychać: przy 1,7 hałas nie przekraczał 2% i ryjowiec był dekoracją */
     /* cykl kopania: zamach, wbicie narzędzia, wyrwanie grudki —
        kurz, dźwięk i iskrzenie żaropyłu dokładnie w momencie wbicia */
     var prevDig=p.workPhase||0;
@@ -784,7 +784,7 @@ function updatePorter(p,dt){
         S.roadUse[_tk]=(S.roadUse[_tk]||0)+1;
       }
     }
-    if(isSand(Math.round(p.x),Math.round(p.y))) S.noise=Math.min(100,S.noise+0.42*S.noiseMul*dt);
+    if(isSand(Math.round(p.x),Math.round(p.y))) S.noise=Math.min(100,S.noise+0.6*S.noiseMul*dt);
     if(followPath(p,dt,2.35*workFactor()*(inTerritory(p.x,p.y)?1.08:1)*(1+(bldFx().porter||0)))) porterArrived(p);
   } else if(p.job&&(p.phase==='toRefinery'||p.phase==='toField'||p.phase==='toPickup'||p.phase==='toDrop')){
     porterArrived(p);

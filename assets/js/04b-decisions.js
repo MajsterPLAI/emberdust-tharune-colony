@@ -285,19 +285,30 @@ function chosenOption(key){
   if(ev) for(var j=0;j<ev.options.length;j++) if(ev.options[j].id===id) return ev.options[j];
   return null;
 }
-var _modsCache=null;
-function campMods(){
-  if(_modsCache) return _modsCache;
+var _modsCache=null,_modsCacheKey='';
+/* Skutki decyzji liczą się tylko z misji PRZED bieżącą (beforeIdx =
+   indeks misji w CAMPAIGN). Dawniej suma wszystkich decyzji ze starego
+   zapisu przeciekała do powtórki misji 1: danina 40 rosła do 50,
+   żywność startowała 92/80, a decyzja wyglądała na narzuconą.
+   Bez argumentu = cała kampania (drzewo decyzji). */
+function campMods(beforeIdx){
+  var cacheKey=(beforeIdx==null?'all':beforeIdx);
+  if(_modsCache&&_modsCacheKey===cacheKey) return _modsCache;
   var m={water:0,food:0,stone:0,goal:0,noiseMul:1,raidDelay:0,raidGap:0,
          rivalMul:1,morale:0,porters:0,heroLvl:0,builderMul:1,wormCalm:0};
   Object.keys(CAMP.decisions||{}).forEach(function(key){
+    if(beforeIdx!=null){
+      var mid=key.replace(/^(ev|po)-/,'');
+      var mi=CAMPAIGN.indexOf(missionById(mid));
+      if(mi<0||mi>=beforeIdx) return;
+    }
     var o=chosenOption(key); if(!o||!o.mods) return;
     Object.keys(o.mods).forEach(function(k){
       if(k==='noiseMul'||k==='rivalMul'||k==='builderMul') m[k]*=o.mods[k];
       else m[k]=(m[k]||0)+o.mods[k];
     });
   });
-  _modsCache=m; return m;
+  _modsCache=m; _modsCacheKey=cacheKey; return m;
 }
 function modsSummary(m){
   var parts=[];
@@ -419,10 +430,15 @@ function guardPendingPostDecision(btn){
 function applyCampMods(){
   /* wołane z newGame tylko dla misji kampanii: decyzje z drzewa
      zmieniają start, daninę i zagrożenia tej misji */
-  var m=campMods();
+  var mi=S.mission?CAMPAIGN.indexOf(missionById(S.mission)):null;
+  var m=campMods(mi==null?undefined:mi);
   S.mods=m;
   S.goal=Math.max(20,S.goal+m.goal);
   S.water+=m.water; S.food+=m.food; S.stone+=m.stone;
+  /* zapasy startowe nie przekraczają pojemności składów: HUD nie
+     pokazuje już 92/80 żywności na starcie misji */
+  if(typeof waterCap==='function') S.water=Math.min(waterCap(),S.water);
+  if(typeof foodCap==='function') S.food=Math.min(foodCap(),S.food);
   S.noiseMul*=m.noiseMul;
   S.nextRaidT=Math.max(45,S.nextRaidT+m.raidDelay);
   S.morale=clamp(S.morale+m.morale,18,100);
@@ -474,7 +490,7 @@ function renderPostMissionDecision(mission,container,onChosen){
   if(chosen) clearPendingDecision();
   else setPendingDecision('post',mission.id);
   if(chosen){
-    container.innerHTML='<div class="decisionDone">🌳 Decyzja kasztelana: <b>'+chosen.title+'</b> — '+
+    container.innerHTML='<div class="decisionDone">🌳 Decyzja kasztelana podjęta wcześniej w tej kampanii: <b>'+chosen.title+'</b> — '+
       chosen.desc+'<br><span class="fine">'+repTxt(chosen.rep)+
       (optionModsTxt(chosen)?' · '+optionModsTxt(chosen):'')+'</span></div>'+repSummaryHTML();
     if(onChosen) onChosen(key,chosen);
@@ -574,8 +590,10 @@ function applyEventFx(o){
     var bk=firstBuilding('barracks');
     if(bk&&typeof spawnSoldier==='function') spawnSoldier(bk,S.trainType||'knight');
   }
-  if(o.mods){ /* trwały skutek wydarzenia wchodzi do drzewa od razu */
-    S.mods=campMods();
+  if(o.mods){ /* trwały skutek wydarzenia działa od kolejnych misji,
+       nie zmienia daniny bieżącej misji w jej trakcie */
+    var _mi=S.mission?CAMPAIGN.indexOf(missionById(S.mission)):null;
+    S.mods=campMods(_mi==null?undefined:_mi);
   }
   if(typeof updateHUD==='function') updateHUD();
 }
@@ -741,7 +759,13 @@ function renderDecisionTree(){
 function resetCampaign(){
   CAMP={done:{},stars:{},decisions:{},rep:{senior:0,gildia:0,lud:0,talu:0},
     pendingDecision:null};
-  _modsCache=null;
+  _modsCache=null; _modsCacheKey='';
   campSave();
   chosenMissionIdx=0;
+  /* „od zera” znaczy od zera: autosave bieżącej gry i dziedziczenie
+     światów też znikają, inaczej stara misja wracała przyciskiem
+     Kontynuuj, a reputacja/zapasy przeciekały do nowej kampanii */
+  try{ localStorage.removeItem('zaropyl-autosave-v4'); }catch(e){}
+  try{ localStorage.removeItem('zaropyl-inherit'); }catch(e){}
+  if(typeof refreshContinueBtn==='function') refreshContinueBtn();
 }

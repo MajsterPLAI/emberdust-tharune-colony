@@ -616,6 +616,13 @@ function dragTile(e,p){
 }
 var pointers={}, dragState=null, lastTap=null;
 var placeLock=null, pendingRally=false; /* duch budynku zatwierdzany przyciskiem Postaw */
+/* Ostatnie DOBRE pole ducha. Mysz prowadzi ducha za kursorem, więc
+   droga kursora do przycisku ✓ Postaw przecinała kafle pod panelem
+   (często mgłę): duch lądował na złym polu, pasek robił się czerwony,
+   a pierwszy klik „Postaw” tylko ratował ducha zamiast budować
+   (gra od zera 31.12). Wejście kursora na pasek przywraca ostatnie
+   dobre pole, więc jeden klik buduje. */
+var lastGoodGhost=null;
 var lastPointerType=(window.matchMedia&&window.matchMedia('(pointer:fine)').matches)?'mouse':'touch';
 /* dobre miejsca pod bieżące narzędzie: zielone = przy drodze do składu,
    bursztynowe = wolne, ale odcięte. Liczone przy wyborze narzędzia
@@ -784,6 +791,7 @@ function cycleGhostSpot(){
   });
   var next=cands[(idx+1)%cands.length];
   placeLock=[next[0],next[1]]; S.hover=[next[0],next[1]];
+  clearHintFlash();
   pulse(next[0]+0.5,next[1]+0.5,'#82e28d'); haptic(10);
   refreshPlaceTiles(); refreshPlaceBar();
 }
@@ -817,6 +825,25 @@ function hintFlash(msg){
   hintFlashUntil=performance.now()+2600;
   if(hintTimer){ clearTimeout(hintTimer); hintTimer=null; }
   hintTimer=setTimeout(function(){ hintTimer=null; hintFlashUntil=0; h.classList.remove('flash'); refreshHint(); },2600);
+}
+function clearHintFlash(){
+  var h=document.getElementById('hint');
+  if(hintTimer){ clearTimeout(hintTimer); hintTimer=null; }
+  hintFlashUntil=0;
+  if(h) h.classList.remove('flash');
+  refreshHint();
+}
+function restoreGoodGhost(){
+  if(!S||!S.tool||S.tool==='road'||S.tool==='demolish'||!placeLock) return;
+  if(placementInfo(S.tool,placeLock[0],placeLock[1]).ok) return;
+  var back=(lastGoodGhost&&lastGoodGhost.tool===S.tool&&
+    placementInfo(S.tool,lastGoodGhost.x,lastGoodGhost.y).ok)
+    ? [lastGoodGhost.x,lastGoodGhost.y] : findGhostStart(S.tool,placeLock);
+  if(back&&placementInfo(S.tool,back[0],back[1]).ok){
+    placeLock=[back[0],back[1]]; S.hover=[back[0],back[1]];
+    clearHintFlash();
+    refreshPlaceTiles(); refreshPlaceBar();
+  }
 }
 function refreshHint(){
   if(performance.now()<hintFlashUntil){ document.body.classList.remove('hint-hide'); return; }
@@ -1318,6 +1345,9 @@ document.getElementById('btnUndo').addEventListener('click',doUndo);
 /* confirmPlace żyje w module 14 (UI budowy), ładowanym po tym module —
    odwołanie odroczone do kliknięcia, jak przy setTool poniżej */
 document.getElementById('btnPlaceOk').addEventListener('click',function(){ confirmPlace(); });
+document.getElementById('placeBar').addEventListener('pointerenter',function(e){
+  if(e.pointerType==='mouse') restoreGoodGhost();
+});
 document.getElementById('btnPlaceAlt').addEventListener('click',cycleGhostSpot);
 document.getElementById('btnPlaceCancel').addEventListener('click',function(){
   setTool(null);

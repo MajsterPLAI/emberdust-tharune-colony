@@ -536,7 +536,9 @@ function setTool(tool){
        wszystkie dobre miejsca */
     placeLock=findGhostStart(tool);
     S.hover=[placeLock[0],placeLock[1]];
+    if(typeof lastGoodGhost!=='undefined') lastGoodGhost=null;
   } else placeLock=null;
+  if(typeof clearHintFlash==='function') clearHintFlash();
   refreshPlaceTiles();
   if(typeof renderQuickTools==='function') renderQuickTools();
   refreshHint(); refreshPlaceBar(); refreshOrderBar(); refreshArmyButtons();
@@ -608,6 +610,8 @@ function refreshPlaceBar(){
          nie udaje budowy, tylko prowadzi ducha na dobre miejsce */
       okB.textContent=!info.ok?'⟳ Znajdź dobre miejsce'
         :((plan&&plan.length)?'✓ Postaw z drogą':'✓ Postaw');
+      if(info.ok&&typeof lastGoodGhost!=='undefined')
+        lastGoodGhost={tool:S.tool,x:at[0],y:at[1]};
     }
     var recNow=(typeof recommendedTool==='function')?recommendedTool():null;
     if(recNow&&recNow.tool===S.tool&&state==='ok') recFlag=true;
@@ -1149,7 +1153,7 @@ function updateHUD(){
         if(mp.kind==='spice'&&diagnosis){ nextGoal=diagnosis; break; }
         var queuedN=mp.kind==='build'?S.queue.filter(function(q){
           return q.kind==='building'&&q.type===mp.type;}).length:0;
-        nextGoal={txt:'🎯 '+mp.txt+' ('+(queuedN?'w budowie ⏳':objProgressTxt(mp))+')',
+        nextGoal={txt:'🎯 '+objLabel(mp)+' ('+(queuedN?'w budowie ⏳':objProgressTxt(mp))+')',
           tool:mp.kind==='build'?mp.type:null,
           at:whG?[whG.x+0.5,whG.y+0.5]:null};
         break;
@@ -1221,11 +1225,11 @@ function updateHUD(){
       (nextGoal?'<li class="now">'+nextGoal.txt+'</li>':'')+
       mission.obj.map(function(o,i){
         var p=objParts(o), st=objState(mission,'m'+i,p);
-        return '<li class="obj">'+(st==='done'?'✓ ':'○ ')+p.txt+' <b>'+objProgressTxt(p)+'</b></li>';
+        return '<li class="obj">'+(st==='done'?'✓ ':'○ ')+objLabel(p)+' <b>'+objProgressTxt(p)+'</b></li>';
       }).join('')+
       mission.opt.map(function(o){
         var p=objParts(o), st=objIsConstraint(p)?(objDoneNow(p)?'open':'failed'):(objDoneNow(p)?'done':'open');
-        return '<li class="obj">'+(st==='done'?'★ ':st==='failed'?'☆ ':'★ ')+p.txt+' <b>'+objProgressTxt(p)+'</b></li>';
+        return '<li class="obj">'+(st==='done'?'★ ':st==='failed'?'☆ ':'★ ')+objLabel(p)+' <b>'+objProgressTxt(p)+'</b></li>';
       }).join('');
   } else {
     tasksHtml='<li class="now">'+(nextGoal?nextGoal.txt:'Danina zgromadzona — lenno triumfuje!')+'</li>';
@@ -1373,6 +1377,10 @@ function resize(force){
     var bp=0;
     try{ bp=Math.min(34,parseFloat(getComputedStyle(document.body).paddingBottom)||0); }catch(e){}
     h=clamp(window.innerHeight-(w<=700?158:106)-bp,320,window.innerHeight*0.90);
+    /* portret szerszy niż telefon: romb planszy nie wypełnia
+       wysokiej kolumny, więc canvas kończy się przy mapie, a dock
+       i panele wchodzą na ekran bez pustej przestrzeni pod spodem */
+    if(w>700&&window.innerHeight>w) h=Math.min(h,Math.round(w*1.02));
   }
   if(!force&&lastStageW&&Math.abs(w-lastStageW)<2&&Math.abs(h-lastStageH)<28) return;
   var preserveCam=null;

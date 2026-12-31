@@ -142,7 +142,7 @@ function buildSelectors(){
       '<span class="mSub">'+m.act+
       (m.title===SCENARIOS[m.map].name?'':' · '+SCENARIOS[m.map].name)+
       ' · danina misji '+
-      (m.goal+((typeof campMods==='function')?campMods().goal:0))+' · '+MODES[m.mode].name+
+      (m.goal+((typeof campMods==='function')?campMods(i).goal:0))+' · '+MODES[m.mode].name+
       (m.opp==='ai'?' · rywal Kazimir':'')+
       (unlocked?'':' · 🔒 '+missionLockReason(i))+'</span></span>'+
       '<span class="mStars">'+starsText(CAMP.stars[m.id]||0)+'</span>';
@@ -177,15 +177,15 @@ function buildSelectors(){
       : (chosenMissionIdx<3
         ? '<p class="fine">◉ Misje 1–3 uczą podstaw lenna. Pierwszy inny świat otworzy brama w misji 4, a łączenie światów w jedno lenno nastąpi w misji 9.</p>'
         : ''))+
-    '<p class="fine">Danina misji: <b>'+(m.goal+campMods().goal)+'</b>'+
-    (campMods().goal?' (bazowa '+m.goal+', decyzje '+(campMods().goal>0?'+':'')+campMods().goal+')':'')+
+    '<p class="fine">Danina misji: <b>'+(m.goal+campMods(chosenMissionIdx).goal)+'</b>'+
+    (campMods(chosenMissionIdx).goal?' (bazowa '+m.goal+', decyzje z wcześniejszych misji '+(campMods(chosenMissionIdx).goal>0?'+':'')+campMods(chosenMissionIdx).goal+')':'')+
     ' · plansza w wolnej grze: danina '+SCENARIOS[m.map].goal+
     (m.mode==='wyzwanie'?' · tryb wyzwanie: banici wcześniej i hałas ×1,2 (cel misji bez mnożnika)':'')+
     '. Cele główne muszą być spełnione naraz na końcu misji.</p>'+
-    (modsSummary(campMods()).length
-      ? '<p class="fine">🌳 Skutki twoich decyzji: '+modsSummary(campMods()).join(' · ')+'.</p>' : '')+
+    (modsSummary(campMods(chosenMissionIdx)).length
+      ? '<p class="fine">🌳 Skutki decyzji z wcześniejszych misji: '+modsSummary(campMods(chosenMissionIdx)).join(' · ')+'.</p>' : '')+
     '<ul class="objList">'+m.obj.map(function(o){
-      return '<li>🎯 '+objParts(o).txt+'</li>';
+      return '<li>🎯 '+objLabel(objParts(o),m.goal+campMods(chosenMissionIdx).goal)+'</li>';
     }).join('')+m.opt.map(function(o){
       return '<li class="opt">★ Cel dodatkowy: '+objParts(o).txt+'</li>';
     }).join('')+'</ul>'+
@@ -206,7 +206,7 @@ function buildSelectors(){
   detail.querySelector('.mdActions').appendChild(tutBtn);
   var resetBtn=document.createElement('button');
   resetBtn.type='button'; resetBtn.className='ghostbtn'; resetBtn.id='btnResetCampaign';
-  resetBtn.textContent='🌳 Nowa kampania — drzewo decyzji od nowa';
+  resetBtn.textContent='🌳 Nowa kampania od zera';
   resetBtn.addEventListener('click',function(){
     if(resetBtn.dataset.armed){
       resetCampaign(); chosenMissionIdx=0; buildSelectors();
@@ -214,14 +214,19 @@ function buildSelectors(){
       resetBtn.dataset.armed='1';
       resetBtn.textContent='⚠ Na pewno? Postęp, gwiazdki i decyzje znikną. Kliknij jeszcze raz.';
       setTimeout(function(){ delete resetBtn.dataset.armed;
-        resetBtn.textContent='🌳 Nowa kampania — drzewo decyzji od nowa'; },4000);
+        resetBtn.textContent='🌳 Nowa kampania od zera'; },4000);
     }
   });
   if(typeof renderDecisionTree==='function') renderDecisionTree();
-  /* reset kampanii mieszka w przewijanym drzewie, nie w rzędzie startu:
-     na telefonie rząd startu musi zostać w całości widoczny */
-  var treeBox=document.getElementById('decisionTree');
-  if(treeBox) treeBox.appendChild(resetBtn);
+  /* reset kampanii na wierzchu panelu kampanii (gra od zera 31.12:
+     schowany w przewijanym drzewie był nie do znalezienia, więc stary
+     zapis przeciekał do „nowej” gry) */
+  var campTop=document.querySelector('.campaignTop');
+  /* buildSelectors wołane wielokrotnie: stary przycisk resetu musi
+     zniknąć przed wstawieniem nowego, inaczej menu rośnie o kopie */
+  var oldReset=document.getElementById('btnResetCampaign');
+  if(oldReset) oldReset.remove();
+  if(campTop) campTop.appendChild(resetBtn);
   else detail.querySelector('.mdActions').appendChild(resetBtn);
   /* zwijana lista misji (telefon): jedna karta wybranej misji na wierzchu */
   var mToggle=document.getElementById('btnMissionListToggle');
@@ -309,7 +314,7 @@ function syncModeCards(){
   if(sum){
     if(mode==='campaign'){
       var m=CAMPAIGN[chosenMissionIdx];
-      sum.textContent='⚔ Misja '+(chosenMissionIdx+1)+': '+m.title+' · danina '+(m.goal+campMods().goal)+' żaropyłu · '+SCENARIOS[m.map].name;
+      sum.textContent='⚔ Misja '+(chosenMissionIdx+1)+': '+m.title+' · danina '+(m.goal+campMods(chosenMissionIdx).goal)+' żaropyłu · '+SCENARIOS[m.map].name;
     } else if(mode==='endless'){
       sum.textContent='♾ Endless: etapy daniny bez końca, mapa rośnie chunkami z seeda, dyrektor SI i duch rywala. Przegrywasz tylko, gdy lenno wyschnie.';
     } else {
@@ -534,7 +539,7 @@ function loadAutosave(){
   });
   if(S.builder&&S.builder.job&&S.builder.job.__q!=null) S.builder.job=S.queue[S.builder.job.__q]||null;
   S.raiders.forEach(function(r){ r.targetWh=rb(r.targetWh); });
-  if(!S.mods&&S.mission&&typeof campMods==='function') S.mods=campMods();
+  if(!S.mods&&S.mission&&typeof campMods==='function') S.mods=campMods(CAMPAIGN.indexOf(missionById(S.mission)));
   S.soldiers.forEach(function(so){
     so.home=rb(so.home);
     if(so.order&&so.order.target&&so.order.target.__r!=null) so.order.target=S.raiders[so.order.target.__r]||null;
@@ -741,7 +746,16 @@ function closeStartMenu(){
     btnPause.textContent='❚❚'; btnPause.classList.remove('on');
   }
 }
+function frontierMissionIdx(){
+  for(var i=0;i<CAMPAIGN.length;i++)
+    if(missionUnlocked(i)&&!CAMP.done[CAMPAIGN[i].id]) return i;
+  return CAMPAIGN.length-1;
+}
 function openStartMenu(wasPaused){
+  /* menu proponuje front kampanii, nie ostatnio powtarzaną misję:
+     po powtórce misji 1 przy zapisie na misji 11 menu znów
+     proponowało misję 1 (gra od zera 31.12) */
+  if(startTab==='campaign') chosenMissionIdx=frontierMissionIdx();
   refreshContinueBtn(); buildSelectors();
   menuWasPaused=(wasPaused!=null)?!!wasPaused:!!S.paused;
   document.getElementById('ovStart').hidden=false;
@@ -951,7 +965,9 @@ document.getElementById('btnAgain').addEventListener('click',function(){
 });
 document.getElementById('btnEndMenu').addEventListener('click',function(){
   document.getElementById('ovEnd').hidden=true;
-  startTab='campaign'; buildSelectors(); refreshContinueBtn();
+  startTab='campaign';
+  if(typeof frontierMissionIdx==='function') chosenMissionIdx=frontierMissionIdx();
+  buildSelectors(); refreshContinueBtn();
   document.getElementById('ovStart').hidden=false;
   /* decyzja nie znika w menu: wraca jako modal nad menu kampanii
      (wybór albo świadome pominięcie), start nowej gry jej nie kasuje */

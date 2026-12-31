@@ -35,7 +35,7 @@ function updateWorm(dt){
        zapamiętać, że telegraf ma skończyć się polowaniem */
     S.noise=clamp(S.noise,0,100);
     var noisePeak=S.noise;
-    S.noise=Math.max(0,S.noise-((sandPorters.length?0.55:1.75)+(bldFx().noiseDecay||0)+((S.mods&&S.mods.wormCalm)||0))*dt);
+    S.noise=Math.max(0,S.noise-((sandPorters.length?0.35:1.75)+(bldFx().noiseDecay||0)+((S.mods&&S.mods.wormCalm)||0))*dt);
     if(noisePeak>=55&&!S.flags.noiseWarn55){
       S.flags.noiseWarn55=true;
       log('◉ Hałas '+Math.round(noisePeak)+'% — ryjowiec nasłuchuje. Przy 70% popielisko zacznie drżeć, przy 100% zapoluje.',true);

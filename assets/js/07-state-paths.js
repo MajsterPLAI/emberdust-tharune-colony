@@ -100,7 +100,7 @@ function newGame(scenarioId,modeId,opponentId,missionId){
   if(mission){
     log('⚔ Misja kampanii: '+mission.title+
       (mission.title===sc.name?'':' ('+sc.name+')')+'. Cele: '+
-      mission.obj.map(function(o){return objParts(o).txt;}).join(' · ')+'.');
+      mission.obj.map(function(o){return objLabel(objParts(o));}).join(' · ')+'.');
   } else if(S.endless){
     log('♾ Endless: '+sc.name+', seed „'+S.endless.seed+'”. Etap 1: danina '+S.goal+
       ' — potem mapa urośnie o chunk, a cel wzrośnie. Koniec gry tylko przez wyschnięcie.');
