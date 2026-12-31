@@ -646,3 +646,81 @@ body.ctrl-open #ctrls #btnCtrlMenu{display:none!important}
     background:linear-gradient(180deg,rgba(24,13,6,0),rgba(24,13,6,.97) 34%)}
   #playRow .bigbtn,#playRow .ghostbtn{min-height:48px;margin-top:0}
 }
+
+/* ===== decyzja kasztelana na górze ekranu końca misji (BUG 1) =====
+   Panel decyzji jest pierwszym elementem pod tytułem, przed epilogiem
+   i wykresem, więc na telefonie 390×844 opcje widać bez przewijania
+   w ciemno; przyciski przejścia dalej są pod nim (sticky na dole),
+   a niepodjęta decyzja nie ginie po cichu (guard + pominięcie
+   z potwierdzeniem w module 04b). */
+#endDecision:empty{display:none}
+#endDecision .decisionPanel{margin-top:8px;border-color:var(--spice);
+  box-shadow:0 0 0 1.5px rgba(255,143,46,.45) inset}
+.decisionGate{margin:0 0 6px;font-weight:800;color:#ffd9a0;font-size:14px;line-height:1.35}
+.decisionSkip{min-height:46px;font-size:13.5px}
+.decisionSkip.armed,#endBtns button.armed{border-color:#ff6250;color:#ffd9d2;
+  background:rgba(110,32,22,.9)}
+#btnDecisionSkip{margin-top:10px}
+@media (max-width:700px){
+  #ovEnd{padding:8px}
+  #ovEnd .sheet{width:100%;max-width:none;max-height:calc(100dvh - 16px);
+    padding:12px 12px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    overflow-y:auto;overscroll-behavior:contain}
+  #ovEnd h1{font-size:24px;line-height:1.15}
+  #ovEnd h2{font-size:12px;margin-bottom:6px}
+  #endDecision .decisionPanel{padding:10px;margin-top:6px}
+  #endDecision .decisionPanel h3{font-size:17px}
+  #endDecision .decisionPanel p{font-size:13.5px;line-height:1.4;margin:5px 0}
+  #endDecision .decisionOpts{gap:6px;margin-top:8px}
+  #endDecision .decisionOpt{padding:9px 10px;gap:2px;font-size:13.5px;line-height:1.35}
+  #endDecision .decisionOpt b{font-size:14.5px}
+  #endDecision .decisionMods,#endDecision .decisionRep{font-size:12px}
+  .decisionSkip{min-height:44px;padding:8px}
+}
+/* .bigbtn/.ghostbtn mają display:block, co przebijało atrybut hidden —
+   przez to legacy „▶ Następna misja” była widoczna mimo hidden=true
+   i kasowała niepodjętą decyzję (prawdziwa przyczyna BUG 1) */
+.bigbtn[hidden],.ghostbtn[hidden]{display:none!important}
+#endNextBtns{grid-column:1/-1}
+
+/* ===== HUD rozjazdy (test kampanii 2026-12-31) =====
+   Etykiety zasobów przelewały się na sąsiadów (ikona + ŻYWNOŚĆ /
+   EMBERDUST w kolumnie ~59 px), chip celu zakrywał przycisk kamery
+   w trybie stawiania, a sticky przyciski końca misji przykrywały
+   listę celów. */
+@media (max-width:700px){
+  .res{min-width:0;overflow:hidden}
+  .res .lab{font-size:8px;letter-spacing:0;gap:0;justify-content:center;
+    white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:100%}
+  .res .lab svg{display:none}
+  .res .val{font-size:12.5px;overflow:hidden;text-overflow:clip;max-width:100%}
+  .res .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  /* chip celu zostawia prawą kolumnę przyciskom kamery */
+  #goalChip{left:56px;max-width:calc(100% - 118px)}
+  #storyChip:not(.mini){max-width:calc(100% - 118px)}
+  body.placing #camBtns{top:6px;transform:none}
+  /* koniec misji: przyciski w normalnym przepływie po treści,
+     nic nie przykrywa celów ani epilogu */
+  #endBtns{position:static}
+  #ovEnd .sheet{scroll-padding-bottom:12px}
+}
+
+/* ===== poprawki po teście kampanii EN (2026-12-31) =====
+   znaki cechowe budynków, czytelny ekran zwycięstwa i odprawa */
+.toolSign{position:absolute;top:4px;right:4px;z-index:2;width:21px;height:21px;
+  display:grid;place-items:center;border-radius:50%;border:1.5px solid rgba(255,243,223,.9);
+  color:#fff;font-size:12px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.55);
+  text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.bbtn.rec::after{right:29px}
+#quickTools button .qSign{top:2px;right:2px;width:18px;height:18px;font-size:10.5px}
+#quickTools button .qRec{right:22px}
+#endStats{line-height:1.55;overflow-wrap:anywhere;white-space:normal}
+#endBtns{position:static}
+#endMission .emStars .off{color:rgba(232,220,196,.38)}
+#storyEventText{white-space:pre-line}
+#storyBtns{position:static}
+@media (max-width:700px){
+  .toolSign{width:19px;height:19px;font-size:11px}
+  #quickTools button .qSign{width:16px;height:16px;font-size:9.5px}
+  #endStats{font-size:12.5px}
+}

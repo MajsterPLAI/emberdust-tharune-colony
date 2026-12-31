@@ -64,7 +64,6 @@
     color:var(--ochre);font-size:16px;margin-top:2px}
   #endBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
   #endBtns .bigbtn,#endBtns .ghostbtn{margin-top:0}
-  #btnNextMission{grid-column:1/-1}
   /* szybkie narzędzia w docku Buduj: ostatnie budynki pod kciukiem */
   #quickTools{display:none}
   @media (max-width:980px){
