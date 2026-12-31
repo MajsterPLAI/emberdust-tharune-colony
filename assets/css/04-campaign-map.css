@@ -407,3 +407,48 @@
   #btnResetCampaign{flex:1 1 100%;min-height:44px}
 }
 #visitStats{font-size:12.5px;color:#cbb894;font-weight:600;margin:2px 0 6px}
+
+/* zagadka świata w panelu Bramy (misje 11-20) */
+.puzzleBox{margin-top:12px;border:1px solid rgba(53,216,198,.5);border-radius:14px;padding:12px;background:rgba(16,34,38,.55);text-align:left}
+.puzzleBox:empty{display:none}
+.puzzleBox h4{margin:0 0 6px}
+.puzzleStep{font-weight:600;margin:8px 0}
+.puzzleOpts{display:flex;flex-direction:column;gap:8px}
+.puzzleOpts button{text-align:left;border:1px solid rgba(232,172,92,.55);border-radius:12px;padding:11px 12px;background:rgba(58,36,18,.8);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.puzzleOpts button:hover,.puzzleOpts button:focus-visible{border-color:var(--turq)}
+.puzzleDone{color:#82e28d;font-weight:600}
+.puzzleBox.shake{animation:puzzleShake .4s ease}
+@keyframes puzzleShake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* filmik intro świata: malowany budynek + jednostka, najazd kamery */
+#ovWorldIntro{padding:0;background:#120a08;z-index:30}
+#worldIntroStage{position:relative;width:100%;height:100%;overflow:hidden}
+#worldIntroBg{position:absolute;inset:-6%;animation:kenburns 14s ease-in-out forwards}
+#worldIntroRing{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:min(46vmin,420px);line-height:1;color:rgba(53,216,198,.20);animation:worldRing 14s linear forwards;pointer-events:none}
+@keyframes worldRing{from{transform:translate(-50%,-50%) rotate(0deg) scale(1)}to{transform:translate(-50%,-50%) rotate(38deg) scale(1.12)}}
+#worldIntroBuilding{position:absolute;left:50%;bottom:16%;width:min(62vmin,560px);transform:translateX(-58%);filter:drop-shadow(0 24px 44px rgba(0,0,0,.75));animation:worldBuilding 11s ease-in-out forwards}
+@keyframes worldBuilding{from{transform:translateX(-58%) translateY(3%) scale(.94)}to{transform:translateX(-58%) translateY(0) scale(1.05)}}
+#worldIntroUnit{position:absolute;left:50%;bottom:15%;height:min(46vmin,420px);transform:translateX(52%);filter:drop-shadow(0 18px 34px rgba(0,0,0,.8));animation:worldUnit 11s ease-in-out forwards}
+@keyframes worldUnit{from{transform:translateX(72%) translateY(2%) scale(.96);opacity:.0}18%{opacity:1}to{transform:translateX(52%) translateY(0) scale(1.04);opacity:1}}
+#worldIntroShade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(10,5,2,.55) 0%,transparent 30%,transparent 58%,rgba(10,5,2,.78) 100%);pointer-events:none}
+#worldIntroTitle{z-index:3;position:absolute;left:0;right:0;top:7%;text-align:center;opacity:0;animation:introTitle 2.6s ease .5s forwards;padding:0 12px}
+#worldIntroTitle .t1{font-family:"Chakra Petch",sans-serif;font-size:clamp(26px,6vw,54px);font-weight:700;letter-spacing:.10em;color:#ffd9a0;text-shadow:0 4px 30px rgba(0,0,0,.85)}
+#worldIntroTitle .t2{font-family:"Chakra Petch",sans-serif;font-size:clamp(12px,2.2vw,18px);letter-spacing:.22em;color:var(--turq);text-transform:uppercase;text-shadow:0 2px 14px rgba(0,0,0,.9);margin-top:6px}
+#worldIntroSub{z-index:3;position:absolute;left:50%;bottom:11%;transform:translateX(-50%);width:min(760px,92%);text-align:center;font-family:"Alegreya Sans",system-ui,sans-serif;font-size:clamp(16px,2.6vw,22px);font-weight:600;color:#fff3df;text-shadow:0 2px 16px rgba(0,0,0,.95);opacity:0;animation:introTitle 1.8s ease 1.1s forwards}
+#worldIntroBarWrap{z-index:3;position:absolute;left:50%;bottom:7.5%;transform:translateX(-50%);width:min(760px,92%);height:4px;background:rgba(255,255,255,.22);border-radius:3px;overflow:hidden}
+#worldIntroBar{height:100%;width:0;background:var(--spice)}
+#worldIntroBtns{z-index:3;position:absolute;right:14px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;gap:8px}
+#worldIntroBtns button{min-height:44px;border:1px solid rgba(232,172,92,.6);border-radius:999px;background:rgba(24,12,5,.82);color:#fff3df;font:inherit;font-weight:600;padding:8px 16px;cursor:pointer}
+@media (max-width:700px){
+  #worldIntroBuilding{width:78vmin;bottom:20%}
+  #worldIntroUnit{height:40vmin;bottom:19%}
+  #worldIntroSub{bottom:13.5%}
+  #worldIntroBarWrap{bottom:10.5%}
+}
+@media (prefers-reduced-motion:reduce){
+  #worldIntroBg,#worldIntroRing,#worldIntroBuilding,#worldIntroUnit{animation:none}
+  #worldIntroTitle,#worldIntroSub{animation:none;opacity:1}
+  .puzzleBox.shake{animation:none}
+}
+#worldIntroVideo{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .6s ease}
+#ovWorldIntro.videoOn #worldIntroVideo{opacity:1}
+#ovWorldIntro.videoOn #worldIntroBuilding,#ovWorldIntro.videoOn #worldIntroUnit,#ovWorldIntro.videoOn #worldIntroRing{opacity:0;visibility:hidden;animation:none}
