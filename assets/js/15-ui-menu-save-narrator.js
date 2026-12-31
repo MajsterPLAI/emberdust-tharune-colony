@@ -35,7 +35,7 @@ function startGame(withTutorial,forceNew){
     document.querySelectorAll('.spd').forEach(function(x){
       x.classList.toggle('on',+x.dataset.spd===1); });
     try{ window.scrollTo(0,0); }catch(e){}
-    setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHome();
+    setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */
   }
   S.started=true;
   if(_freshStart&&typeof applyStartSystems==='function') applyStartSystems();
@@ -295,6 +295,9 @@ function syncModeCards(){
     }
   }
   document.body.classList.toggle('start-save-secondary',!!(hasSave&&modeCardPicked));
+  /* drugi przycisk „Kontynuuj” zmienia wysokość arkusza: kamera
+     menu przekadrowuje osadę w nowy, niższy pasek mapy */
+  if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
   if(big) big.innerHTML=(hasSave&&!modeCardPicked)?'▶ &nbsp;Kontynuuj zapis'
     :(mode==='campaign'?'▶ &nbsp;Graj — misja '+(chosenMissionIdx+1)
       :(mode==='endless'?'▶ &nbsp;Graj — Endless':'▶ &nbsp;Graj — wolna gra'));
@@ -323,6 +326,8 @@ document.getElementById('btnMoreStart').addEventListener('click',function(){
   var open=document.body.classList.toggle('start-more');
   this.setAttribute('aria-expanded',open?'true':'false');
   this.textContent=open?'⚙ Mniej opcji':'⚙ Więcej opcji: misje, plansze, seed, przeciwnik';
+  /* arkusz rośnie/maleje: osada ma dalej wypełniać pasek nad nim */
+  if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
 });
 /* wybrana misja startowa: pierwsza nieukończona odblokowana */
 for(var _mi=0;_mi<CAMPAIGN.length;_mi++){
@@ -412,11 +417,17 @@ function refreshContinueBtn(){
   var back=document.getElementById('btnBackToGame');
   if(back) back.hidden=!(S&&S.started&&!S.over);
   var d=(S&&S.started&&!S.over)?null:readAutosave();
-  if(!d){ b.hidden=true; return; }
+  if(!d){
+    b.hidden=true;
+    if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
+    return;
+  }
   var mm=Math.floor(d.S.t/60), ss=Math.floor(d.S.t%60);
   b.hidden=false;
   var mSave=d.S.mission?missionById(d.S.mission):null;
   b.textContent='▶ Kontynuuj zapis'+(mSave?' — misja „'+mSave.title+'”':(d.S.endless?' — ♾ endless etap '+d.S.endless.stage+', seed „'+d.S.endless.seed+'”':''))+' — '+mm+':'+(ss<10?'0':'')+ss+', żaropył '+Math.floor(d.S.spice)+'/'+d.S.goal;
+  /* przycisk kontynuacji podnosi arkusz: kadr osady za nim podąża */
+  if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
 }
 function loadAutosave(){
   var d=readAutosave(); if(!d) return false;
@@ -492,6 +503,46 @@ function loadAutosave(){
     if(so.order&&so.order.target&&so.order.target.__r!=null) so.order.target=S.raiders[so.order.target.__r]||null;
     if(so.order&&so.order.kind==='attack'&&!so.order.target) so.order=null;
   });
+  /* sanityzacja zapisu: byt o nieznanym typie (stara wersja gry)
+     albo współrzędnych NaN wysadzał draw() w każdej klatce —
+     HUD żył, plansza była pustym fioletowym gradientem. Takie
+     byty wypadają z zapisu, reszta lenna gra dalej. Referencje
+     (job/home/target) rozwiązane wyżej czyścimy po filtrowaniu. */
+  function _fin(v){ return typeof v==='number'&&isFinite(v); }
+  function _inBoard(x,y){ return _fin(x)&&_fin(y)&&x>=-2&&y>=-2&&x<GW+2&&y<GH+2; }
+  S.buildings=S.buildings.filter(function(b){
+    return b&&typeof b.type==='string'&&DEFS[b.type]&&_inBoard(b.x,b.y);
+  });
+  S.queue=S.queue.filter(function(q){
+    return q&&_inBoard(q.x,q.y)&&
+      (q.kind==='road'||(q.kind==='building'&&DEFS[q.type]));
+  });
+  ['porters','soldiers','raiders'].forEach(function(k){
+    S[k]=S[k].filter(function(u){ return u&&_inBoard(u.x,u.y); });
+  });
+  if(!_inBoard(S.builder.x,S.builder.y)){ S.builder.x=10; S.builder.y=10; S.builder.job=null; S.builder.path=[]; }
+  if(!_inBoard(S.worm.x,S.worm.y)){ S.worm.x=GW-6; S.worm.y=GH-6; S.worm.state='sleep'; }
+  S.porters.forEach(function(p){
+    if(p.job&&((p.job.to&&S.buildings.indexOf(p.job.to)<0)||
+               (p.job.from&&S.buildings.indexOf(p.job.from)<0))){
+      p.job=null; p.cargo=null; p.amount=0; p.phase='idle'; p.path=[];
+    }
+    if(!Array.isArray(p.path)) p.path=[];
+  });
+  if(S.builder.job&&S.queue.indexOf(S.builder.job)<0){ S.builder.job=null; S.builder.phase='idle'; S.builder.path=[]; }
+  S.soldiers.forEach(function(so){
+    if(so.home&&S.buildings.indexOf(so.home)<0) so.home=null;
+    if(so.order&&so.order.target&&S.raiders.indexOf(so.order.target)<0) so.order=null;
+    if(!Array.isArray(so.path)) so.path=[];
+  });
+  S.raiders.forEach(function(r){
+    if(r.targetWh&&S.buildings.indexOf(r.targetWh)<0) r.targetWh=null;
+    if(!Array.isArray(r.path)) r.path=[];
+  });
+  Object.keys(S.roads).forEach(function(k){
+    var p=k.split(','), rx=+p[0], ry=+p[1];
+    if(!_fin(rx)||!_fin(ry)||rx<0||ry<0||rx>=GW||ry>=GH) delete S.roads[k];
+  });
   S.selected=null; S.selSoldiers=[]; S.groups={}; S.tool=null; S.hover=null; S.pendingOrder=null;
   /* pola celowo pomijane w autosave muszą wrócić jako puste, nie undefined:
      bez commandLog dispatchCommand wyrzucał błąd przy każdej budowie */
@@ -516,7 +567,8 @@ function loadAutosave(){
   document.getElementById('ovStart').hidden=true;
   document.getElementById('ovEnd').hidden=true;
   document.getElementById('goalLab').textContent=S.goal;
-  setTool(null); resize(); camHome(); updateChronCard(); refreshBuildCatalog();
+  setTool(null); cam.angle=0; cam.tAngle=0; cam.velX=0; cam.velY=0; cam.rotVel=0;
+  resize(); camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */ updateChronCard(); refreshBuildCatalog();
   if(typeof renderDiscoveries==='function') renderDiscoveries();
   /* podświetlenia tempa i priorytetów logistyki zgodne z zapisem */
   document.querySelectorAll('.spd').forEach(function(x){
@@ -854,7 +906,7 @@ document.getElementById('btnAgain').addEventListener('click',function(){
   if(S.endless&&typeof chosenSeed!=='undefined') chosenSeed=S.endless.seed; /* ten sam świat jeszcze raz */
   newGame(chosenScenario,chosenMode,chosenOpponent,null); S.started=true; clearAutosave();
   document.getElementById('goalLab').textContent=S.goal;
-  setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHome();
+  setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */
   S.paused=false; btnPause.textContent='❚❚'; btnPause.classList.remove('on');
 });
 document.getElementById('btnNextMission').addEventListener('click',function(){

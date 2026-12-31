@@ -37,19 +37,31 @@ setTimeout(function(){ if(!S.started) menuCamPreview(); },400);
    odzyskać, a po odzyskaniu wymuszamy rozmiar i repaint osady. */
 cv.addEventListener('contextlost',function(e){ e.preventDefault(); });
 cv.addEventListener('contextrestored',function(){
-  terrainDirty=true; fogCanvasDirty=true;
+  /* wszystkie wypieczone warstwy mogły zniknąć z GPU: wypiekamy
+     je od nowa, inaczej plansza zostaje pusta przy żywym HUD */
+  if(typeof invalidateRenderCaches==='function') invalidateRenderCaches();
+  else { terrainDirty=true; fogCanvasDirty=true; }
   resize(true);
   if(S&&S.started&&typeof camHomeSoon==='function') camHomeSoon();
-  try{ draw(); }catch(e){}
+  try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
+});
+/* Powrót z tła na telefonie (blokada ekranu, inna aplikacja):
+   bitmapa canvasu potrafi wrócić pusta albo w starym rozmiarze
+   po schowaniu paska przeglądarki. Wymuszamy rozmiar i repaint
+   od razu, nie przy następnej klatce rAF. */
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden) return;
+  resize(true);
+  try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
 });
 setTool(null);
 updateHUD();
 /* mapa widoczna nad arkuszem startowym od pierwszej klatki, nie
    dopiero po cyklu dławienia rAF pod nakładką; po wczytaniu grafik
    rysujemy raz jeszcze, żeby sprite'y zastąpiły zastępniki */
-try{ draw(); }catch(e){}
+try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
 window.addEventListener('load',function(){
-  if(fullOverlayOpen()){ try{ draw(); }catch(e){} }
+  if(fullOverlayOpen()){ try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); } }
 });
 var last=performance.now(), hudT=0, accumulator=0, visT=0; /* visT: czas animacji rysunku; S.t: tylko symulacja */
 /* Interpolacja renderu: symulacja idzie stałym krokiem 1/60, ale ekran
@@ -90,7 +102,7 @@ function frame(now){
     last=now; lastFrameAt=now; accumulator=0;
     if(!document.hidden&&now-(window._lastOverlayDraw||0)>900){
       window._lastOverlayDraw=now;
-      try{ draw(); }catch(e){}
+      try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
     }
     setTimeout(function(){ requestAnimationFrame(frame); },document.hidden?400:200);
     return;
@@ -164,18 +176,38 @@ function frame(now){
   S.t=visT;
   try{ draw(); }
   catch(e){
-    /* rysunek padł w połowie: przywróć transformację i pomaluj
-       tło, żeby canvas nigdy nie został pusty (czarna plansza);
-       następna klatka próbuje pełnego rysunku od nowa */
+    /* rysunek padł mimo izolacji warstw (moduł 20): NIE zamalowuj
+       planszy pustym fioletowym gradientem — to był dokładnie
+       kadr zgłoszony z telefonu. Rysujemy planszę awaryjną
+       (teren + sprite'y budynków wprost), a wypieczone warstwy
+       unieważniamy, żeby następna klatka wypiekła je od nowa. */
     if(!frame._drawErr){ frame._drawErr=true; console.error(e); }
-    try{
-      ctx.setTransform(DPR,0,0,DPR,0,0);
-      ctx.globalAlpha=1;
-      ctx.fillStyle=bgGrad||'#2c1c30';
-      ctx.fillRect(0,0,STAGE_W,STAGE_H);
-    }catch(e2){}
+    if(typeof invalidateRenderCaches==='function'&&
+       performance.now()-(frame._cacheResetAt||0)>4000){
+      frame._cacheResetAt=performance.now();
+      invalidateRenderCaches();
+    }
+    if(typeof drawEmergencyBoard==='function') drawEmergencyBoard();
   }
   S.t=realT;
+  /* watchdog renderu telefonu, raz na ~2 s: kontekst canvasu
+     zgubiony bez zdarzenia (presja pamięci GPU) albo seria
+     błędów warstw = wypieki od nowa i repaint osady. Bez tego
+     plansza potrafiła zostać pusta/fioletowa przy żywym HUD. */
+  if(now-(frame._watchAt||0)>2000){
+    frame._watchAt=now;
+    var ctxLost=false;
+    try{ ctxLost=!!(ctx.isContextLost&&ctx.isContextLost()); }catch(e){}
+    var layerErrs=(typeof _drawLayerErrCount!=='undefined')?_drawLayerErrCount:0;
+    if(ctxLost||layerErrs>(frame._layerErrSeen||0)){
+      frame._layerErrSeen=layerErrs;
+      if(typeof invalidateRenderCaches==='function') invalidateRenderCaches();
+      resize(true);
+      try{ draw(); }catch(e){
+        if(typeof drawEmergencyBoard==='function') drawEmergencyBoard();
+      }
+    }
+  }
   var drawMs=performance.now()-drawStart;
   PERF_STATS.frames++;
   if(saved){

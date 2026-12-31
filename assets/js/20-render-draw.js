@@ -90,53 +90,209 @@ function fogRectHit(rect,depth){
   }
   return false;
 }
+/* ---------- izolacja błędów warstw rysunku ----------
+   Zgłoszenie z prawdziwego telefonu (GitHub Pages, EN, cel
+   „Connect the smelter…”): HUD żył, a plansza była pustym
+   fioletowym gradientem. Ten gradient maluje tylko awaryjny
+   catch pętli głównej — czyli draw() wyrzucał wyjątek w każdej
+   klatce (uszkodzony/nieznany byt z zapisu, canvas wypieku
+   odrzucony przez GPU, mieszana wersja plików z cache), a catch
+   zamalowywał nim nawet to, co zdążyło się narysować. Od teraz
+   każda warstwa i każdy byt rysuje się w safeLayer(): błąd
+   jednej warstwy (mgła, atmosfera, jeden budynek) nie kasuje
+   terenu ani reszty osady, a stan ctx wraca do transformacji
+   kamery sprzed warstwy. Pętla główna po błędzie rysuje planszę
+   awaryjną (drawEmergencyBoard), nigdy sam gradient. */
+var _drawLayerErr={}, _drawLayerErrCount=0, _drawPainted=false;
+var _drawTrScreen=null, _drawTrCam=null, _drawTx=0, _drawTy=0;
+function safeLayer(name,fn,insideCam){
+  try{
+    fn();
+    if(name==='ground'||name.indexOf('ent:')===0) _drawPainted=true;
+  }catch(e){
+    _drawLayerErrCount++;
+    if(!_drawLayerErr[name]){
+      _drawLayerErr[name]=1;
+      console.error('Żaropył: warstwa rysunku "'+name+'" padła, plansza maluje się dalej:',e);
+    }
+    /* warstwa mogła paść w środku save/clip/filter: zdejmij jeden
+       poziom stanu i przywróć transformację sprzed warstwy */
+    try{ ctx.restore(); }catch(e2){}
+    var tr=insideCam?_drawTrCam:_drawTrScreen;
+    try{
+      if(tr&&ctx.setTransform) ctx.setTransform(tr);
+      else{
+        ctx.setTransform(DPR,0,0,DPR,0,0);
+        if(insideCam){ ctx.translate(_drawTx,_drawTy); ctx.scale(cam.zoom,cam.zoom); }
+      }
+    }catch(e3){}
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='source-over';
+    ctx.shadowBlur=0;
+    try{ ctx.filter='none'; }catch(e4){}
+    try{ ctx.setLineDash([]); }catch(e5){}
+  }
+}
+/* Unieważnienie wszystkich wypieczonych warstw: po utracie
+   kontekstu canvasu albo serii błędów warstw telefon wypieka
+   teren, mgłę, tło i kompozyty od nowa zamiast rysować puste
+   bitmapy odrzucone przez GPU. Rzadkie, tylko przy awarii. */
+function invalidateRenderCaches(){
+  terrainDirty=true;
+  terrainCanvas=null; terrainBase=null; terrainBaseKey='';
+  propCache=null;
+  if(typeof fogCanvasDirty!=='undefined') fogCanvasDirty=true;
+  if(typeof fogCanvas!=='undefined') fogCanvas=null;
+  if(typeof _bgCache!=='undefined'&&_bgCache){
+    try{ _bgCache.width=0; _bgCache.height=0; }catch(e){}
+    _bgCache=null; _bgCacheKey='';
+  }
+  if(typeof _atmoCache!=='undefined'&&_atmoCache){
+    try{ _atmoCache.width=0; _atmoCache.height=0; }catch(e){}
+    _atmoCache=null; _atmoKey='';
+  }
+  if(typeof _cliffLayer!=='undefined'&&_cliffLayer){
+    try{ _cliffLayer.canvas.width=0; _cliffLayer.canvas.height=0; }catch(e){}
+    _cliffLayer=null; _cliffLayerKey='';
+  }
+  if(typeof _territoryLayer!=='undefined'&&_territoryLayer){
+    try{ _territoryLayer.canvas.width=0; _territoryLayer.canvas.height=0; }catch(e){}
+    _territoryLayer=null; _territoryLayerKey='';
+  }
+  if(typeof _buildingFullOrder!=='undefined'&&typeof _buildingFullCache!=='undefined'&&_buildingFullCache){
+    _buildingFullOrder.forEach(function(b){
+      var hit=_buildingFullCache.get(b);
+      if(hit&&hit.canvas){ try{ hit.canvas.width=0; hit.canvas.height=0; }catch(e){} }
+      _buildingFullCache.delete(b);
+    });
+    _buildingFullOrder.length=0;
+  }
+  if(typeof _scaledSpriteCache!=='undefined'&&_scaledSpriteCache){
+    _scaledSpriteCache.forEach(function(c){
+      try{ c.width=0; c.height=0; }catch(e){}
+    });
+    _scaledSpriteCache.clear();
+  }
+}
+/* Plansza awaryjna: gdy główny draw() padnie mimo izolacji
+   warstw, gracz ma widzieć teren i budynki, a nie pusty
+   gradient. Rysuje wprost: wypieczony grunt (albo romby
+   z siatki skały, gdy wypiek też padł), malowane sprite'y
+   budynków i kropki ludzi. Bez mgły, atmosfery i kompozytów. */
+function drawEmergencyBoard(){
+  try{
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='source-over';
+    try{ ctx.filter='none'; }catch(e){}
+    ctx.fillStyle=bgGrad||'#2c1c30';
+    ctx.fillRect(0,0,STAGE_W,STAGE_H);
+    if(!S||typeof iso!=='function') return;
+    ctx.save();
+    ctx.translate(cam.tx,cam.ty);
+    ctx.scale(cam.zoom,cam.zoom);
+    if(typeof terrainCanvas!=='undefined'&&terrainCanvas&&terrainCanvas.width>0){
+      var p0=iso(-1,-1), px=iso(0,-1), py=iso(-1,0);
+      ctx.save();
+      ctx.transform((px[0]-p0[0])/TERRAIN_TS,(px[1]-p0[1])/TERRAIN_TS,
+                    (py[0]-p0[0])/TERRAIN_TS,(py[1]-p0[1])/TERRAIN_TS,p0[0],p0[1]);
+      ctx.drawImage(terrainCanvas,0,0);
+      ctx.restore();
+    } else if(typeof rock!=='undefined'&&rock.length){
+      for(var ey=0;ey<GH;ey++) for(var ex=0;ex<GW;ex++){
+        if(!inView(ex,ey)) continue;
+        var ec=iso(ex,ey);
+        ctx.fillStyle=rock[ey][ex]?'#a06a3c':'#d9b47e';
+        diamond(ec[0],ec[1],TW,TH); ctx.fill();
+      }
+    }
+    (S.buildings||[]).forEach(function(b){
+      if(!isFinite(b.x)||!isFinite(b.y)||!inView(b.x+0.5,b.y+0.5)) return;
+      var c=iso(b.x+0.5,b.y+0.5);
+      var img=(typeof SPRITES!=='undefined')?SPRITES[b.type]:null;
+      if(img&&img.complete&&img.naturalWidth>0){
+        var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[b.type])||2.55);
+        var h=w*img.naturalHeight/img.naturalWidth;
+        ctx.drawImage(img,c[0]-w/2,c[1]+TW*0.54-h,w,h);
+      } else {
+        ctx.fillStyle='#8a5638';
+        diamond(c[0],c[1],TW*1.8,TH*1.8); ctx.fill();
+        ctx.strokeStyle='rgba(36,22,16,0.85)'; ctx.stroke();
+      }
+    });
+    ctx.fillStyle='#f5e6cb';
+    (S.porters||[]).concat(S.soldiers||[]).forEach(function(u){
+      if(!isFinite(u.x)||!isFinite(u.y)||!inView(u.x,u.y)) return;
+      var c=iso(u.x,u.y);
+      ctx.beginPath(); ctx.arc(c[0],c[1]-TW*0.3,Math.max(2,TW*0.12),0,7); ctx.fill();
+    });
+    ctx.restore();
+  }catch(e){}
+}
 function draw(){
+  /* kamera z NaN (zapis, resize w połowie obrotu) nie może
+     zostawić pustej planszy: wróć na osadę */
+  if(!isFinite(cam.tx)||!isFinite(cam.ty)||!isFinite(cam.zoom)||cam.zoom<=0||
+     !isFinite(cam.angle)){
+    if(typeof camHome==='function') camHome();
+    else { cam.tx=0; cam.ty=0; cam.zoom=1; cam.angle=0; }
+  }
+  _drawPainted=false;
   ctx.setTransform(DPR,0,0,DPR,0,0);
   sharpCtx(ctx); /* wysokiej jakości skalowanie sprite'ów, bez miękkości */
+  try{ _drawTrScreen=ctx.getTransform?ctx.getTransform():null; }catch(e){ _drawTrScreen=null; }
   computeViewBounds();
   /* tło malowane zawsze: gdyby warstwa tła padła (np. canvas
      wypieku odrzucony przez GPU telefonu), plansza dostaje
      gradient nieba zamiast pustej bitmapy i czarnego kadru */
-  try{ drawBackground(); }
-  catch(e){
-    ctx.fillStyle=bgGrad||'#2c1c30';
-    ctx.fillRect(0,0,STAGE_W,STAGE_H);
-  }
+  safeLayer('background',function(){
+    try{ drawBackground(); }
+    catch(e){
+      ctx.fillStyle=bgGrad||'#2c1c30';
+      ctx.fillRect(0,0,STAGE_W,STAGE_H);
+    }
+  },false);
   ctx.save();
   var shx=0,shy=0;
   if(trauma>0.01&&!REDUCED_MOTION){
     var sh=trauma*trauma*9;
     shx=Math.sin(performance.now()*0.09)*sh; shy=Math.cos(performance.now()*0.11)*sh*0.7;
   }
-  ctx.translate(cam.tx+shx,cam.ty+shy);
+  _drawTx=cam.tx+shx; _drawTy=cam.ty+shy;
+  ctx.translate(_drawTx,_drawTy);
   ctx.scale(cam.zoom,cam.zoom);
+  try{ _drawTrCam=ctx.getTransform?ctx.getTransform():null; }catch(e){ _drawTrCam=null; }
   var x,y;
   /* malowana powierzchnia gruntu jedną warstwą + klify z tekstury skał */
-  drawGroundPlane();
-  drawCliffs();
+  safeLayer('ground',drawGroundPlane,true);
+  safeLayer('cliffs',drawCliffs,true);
   /* złoża żaropyłu tylko w widocznym fragmencie siatki i znaczniki
      dróg odciętych od sieci składu (lista z cache'u łączności) */
   var sx0=Math.max(0,Math.floor(_viewMinX)), sx1=Math.min(GW-1,Math.ceil(_viewMaxX));
   var sy0=Math.max(0,Math.floor(_viewMinY)), sy1=Math.min(GH-1,Math.ceil(_viewMaxY));
-  for(y=sy0;y<=sy1;y++) for(x=sx0;x<=sx1;x++)
-    if(spiceAmt[y][x]>0&&inView(x,y)&&(typeof fogExplored!=='function'||fogExplored(x,y))) drawSpiceTile(x,y);
-  var disc=disconnectedRoads();
-  for(var di=0;di<disc.length;di++){
-    var rx=disc[di][0], ry=disc[di][1];
-    if(!inView(rx,ry)) continue;
-    var rc=iso(rx,ry);
-    ctx.fillStyle='rgba(255,98,80,'+(0.65+0.35*Math.sin(S.t*5))+')';
-    ctx.beginPath(); ctx.arc(rc[0],rc[1]-TH*0.32,3.2*(TW/44),0,7); ctx.fill();
-    ctx.strokeStyle='rgba(60,20,10,0.8)'; ctx.lineWidth=1.2; ctx.stroke();
-  }
+  safeLayer('spice',function(){
+    for(y=sy0;y<=sy1;y++) for(x=sx0;x<=sx1;x++)
+      if(spiceAmt[y][x]>0&&inView(x,y)&&(typeof fogExplored!=='function'||fogExplored(x,y))) drawSpiceTile(x,y);
+    var disc=disconnectedRoads();
+    for(var di=0;di<disc.length;di++){
+      var rx=disc[di][0], ry=disc[di][1];
+      if(!inView(rx,ry)) continue;
+      var rc=iso(rx,ry);
+      ctx.fillStyle='rgba(255,98,80,'+(0.65+0.35*Math.sin(S.t*5))+')';
+      ctx.beginPath(); ctx.arc(rc[0],rc[1]-TH*0.32,3.2*(TW/44),0,7); ctx.fill();
+      ctx.strokeStyle='rgba(60,20,10,0.8)'; ctx.lineWidth=1.2; ctx.stroke();
+    }
+  },true);
   var scPortal=SCENARIOS[S.scenario];
-  if(scPortal&&inView((scPortal.roadEnd||20)+1,9)&&(typeof fogExplored!=='function'||fogExplored((scPortal.roadEnd||20)+1,9))) drawPortal();
-  drawTerritory();
-  drawRoutes();
-  drawHighlights();
+  if(scPortal&&inView((scPortal.roadEnd||20)+1,9)&&(typeof fogExplored!=='function'||fogExplored((scPortal.roadEnd||20)+1,9)))
+    safeLayer('portal',drawPortal,true);
+  safeLayer('territory',drawTerritory,true);
+  safeLayer('routes',drawRoutes,true);
+  safeLayer('highlights',drawHighlights,true);
   for(var qi=0;qi<S.queue.length;qi++){
     var qq=S.queue[qi];
-    if(inView(qq.x+0.5,qq.y+0.5)) drawConstruction(qq);
+    if(inView(qq.x+0.5,qq.y+0.5))
+      (function(q){ safeLayer('construction',function(){ drawConstruction(q); },true); })(qq);
   }
   /* byty w sortowaniu głębi, tylko widoczne; pula bez domknięć */
   _ents.length=0;
@@ -187,18 +343,25 @@ function draw(){
   if(inView(S.worm.x,S.worm.y,2)&&(typeof fogVisible!=='function'||fogVisible(S.worm.x,S.worm.y)))
     pushEnt(viewDepth(S.worm.x,S.worm.y)+0.4,'worm',S.worm);
   _ents.sort(function(a,b){return a.d-b.d;});
+  /* każdy byt osobno: jeden uszkodzony budynek/ludzik z zapisu
+     nie może zgasić całej osady */
   for(i=0;i<_ents.length;i++){
-    var e=_ents[i];
-    if(e.kind==='building') drawBuilding(e.ref);
-    else if(e.kind==='prop') drawPropSprite(e.ref);
-    else if(e.kind==='porter') drawUnit(e.ref,false);
-    else if(e.kind==='soldier') drawSoldier(e.ref);
-    else if(e.kind==='raider') drawRaider(e.ref);
-    else if(e.kind==='builder') drawUnit(e.ref,true);
-    else drawWorm();
+    (function(e){
+      safeLayer('ent:'+e.kind,function(){
+        if(e.kind==='building') drawBuilding(e.ref);
+        else if(e.kind==='prop') drawPropSprite(e.ref);
+        else if(e.kind==='porter') drawUnit(e.ref,false);
+        else if(e.kind==='soldier') drawSoldier(e.ref);
+        else if(e.kind==='raider') drawRaider(e.ref);
+        else if(e.kind==='builder') drawUnit(e.ref,true);
+        else drawWorm();
+      },true);
+    })(_ents[i]);
   }
   /* pociski wieży */
-  for(i=0;i<S.projectiles.length;i++){
+  safeLayer('projectiles',function(){
+  for(var pi=0;pi<S.projectiles.length;pi++){
+    var i=pi;
     var prj=S.projectiles[i];
     if(!inView(prj.x,prj.y)) continue;
     var c=iso(prj.x,prj.y), U=TW/44;
@@ -222,7 +385,8 @@ function draw(){
     ctx.lineTo(tailX+svy/sl*3.4*U,tailY-svx/sl*3.4*U);
     ctx.stroke();
   }
-  if(typeof drawFog==='function') drawFog();
+  },true);
+  if(typeof drawFog==='function') safeLayer('fog',drawFog,true);
   /* własne budynki i ludzie nigdy za mgłą: mgła kryje nieodkryty
      teren i wrogów, a odkryty teren przyciemnia poza wzrokiem —
      osada ma być jasna. Wysoki sprite sięga ekranowo nad kafle
@@ -235,7 +399,7 @@ function draw(){
      telefon nie płaci za podwójne rysowanie całej osady. Byty przed
      dorysowanym budynkiem wracają na wierzch (fogRectHit), żeby
      fasada nie przykryła tragarza przy wejściu ani drzewa z przodu. */
-  if(typeof fogBuildingCovered==='function'){
+  if(typeof fogBuildingCovered==='function') safeLayer('fog-redraw',function(){
     _fogRedrawRects.length=0;
     for(var qi2=0;qi2<S.queue.length;qi2++){
       var qq2=S.queue[qi2];
@@ -274,9 +438,10 @@ function draw(){
       else if(e2.kind==='builder') drawUnit(e2.ref,true);
       else drawWorm();
     }
-  }
-  drawGhost();
-  for(i=0;i<S.parts.length;i++){
+  },true);
+  safeLayer('ghost',drawGhost,true);
+  safeLayer('fx',function(){
+  for(var i=0;i<S.parts.length;i++){
     var pt=S.parts[i];
     if(!inView(pt.x,pt.y)) continue;
     var pc=iso(pt.x,pt.y), frac=pt.t/pt.life;
@@ -312,6 +477,7 @@ function draw(){
     ctx.fillStyle=f.color; ctx.fillText(f.txt,fc[0],fc[1]-18*fz-f.t*20);
   }
   ctx.globalAlpha=1;
+  },true);
   ctx.restore();
   if(dragState&&dragState.mode==='box'){
     var bx0=Math.min(dragState.sx,dragState.cx),bx1=Math.max(dragState.sx,dragState.cx);
@@ -322,7 +488,9 @@ function draw(){
   }
   /* złota godzina jak na grafice intro + mgiełka + winieta: jedna
      wypieczona warstwa zamiast czterech pełnoekranowych gradientów */
-  ctx.drawImage(atmosphereOverlay(),0,0,STAGE_W,STAGE_H);
+  safeLayer('atmosphere',function(){
+    ctx.drawImage(atmosphereOverlay(),0,0,STAGE_W,STAGE_H);
+  },false);
   if(S.worm.state==='hunt'){
     ctx.fillStyle='rgba(255,60,35,'+(0.08+0.05*Math.sin(S.t*7))+')';
     ctx.fillRect(0,0,STAGE_W,STAGE_H);
@@ -330,7 +498,7 @@ function draw(){
   /* pierwszy plan: pył popieliska między kamerą a planszą przesuwa się
      szybciej niż plansza (paralaksa w drugą stronę niż tło) — trzy
      warstwy głębi: horyzont, plansza, pył przy obiektywie */
-  if(DETAIL>0&&!REDUCED_MOTION){
+  if(DETAIL>0&&!REDUCED_MOTION) safeLayer('dust',function(){
     for(var fm=0;fm<(PERF_MOBILE?6:16);fm++){
       var fz2=0.5+hash(fm,21.7)*0.9;
       var fx2=((hash(fm,3.9)*STAGE_W+S.t*(9+fz2*14)-cam.tx*0.16*fz2)%(STAGE_W+60)+STAGE_W+60)%(STAGE_W+60)-30;
@@ -340,7 +508,7 @@ function draw(){
       ctx.beginPath(); ctx.arc(fx2,fy2,1.1+fz2*1.9,0,7); ctx.fill();
     }
     ctx.globalAlpha=1;
-  }
+  },false);
 }
 
 
