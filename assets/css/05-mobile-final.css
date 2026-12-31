@@ -1,0 +1,452 @@
+/* Żaropył — moduł CSS 5/5: 05-mobile-final.css
+   dopracowania mobilne i kolejność warstw nakładek (nadpisuje wcześniejsze).
+   Kolejność plików CSS jest częścią projektu: późniejsze nadpisują wcześniejsze. */
+  /* ===== czytelność mobilna + Brama/Talu + diagnostyka =====
+     Raport testerów: etykiety zasobów, cele dotykowe 44 px, podpisane
+     menu, obrót jedną ręką, start misji przypięty, pasek stawiania
+     bez ucinania kosztu. Brama: znaki adresu blokują się po kolei,
+     drużyna do wyboru, echo Talu do powtórzenia tonami. */
+  .dialRow{display:flex;gap:6px;align-items:center;margin:8px 0 2px}
+  .dialRow .dialLab{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+  .dialGlyph{flex:1;text-align:center;font-size:19px;padding:7px 0;border-radius:9px;
+    border:1px solid rgba(138,106,66,.55);background:rgba(24,14,8,.6);color:#8a7458;
+    transition:color .2s,border-color .2s,background .2s}
+  .dialGlyph.locked{color:#befff0;border-color:var(--turq);background:rgba(23,90,82,.55);
+    box-shadow:0 0 10px rgba(53,216,198,.45)}
+  .teamBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+  .teamBtns button{min-height:52px;border-radius:9px;border:1px solid #8a6a42;
+    background:linear-gradient(180deg,#453222,#241610);color:var(--muted);
+    font-family:"Alegreya Sans",system-ui,sans-serif;font-size:13px;font-weight:800;line-height:1.25}
+  .teamBtns button small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+  .teamBtns button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);border-color:var(--spice);color:#fff6e6}
+  .teamBtns button.on small{color:#ffe9d2}
+  .echoBox{margin-top:12px;padding-top:10px;border-top:1px solid rgba(138,106,66,.45)}
+  .echoBox h4{margin:0 0 4px;font-family:"Cinzel",serif;font-size:13px;letter-spacing:.06em;color:var(--turq)}
+  .echoPads{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+  .echoPads button{min-height:56px;border-radius:11px;border:1.5px solid #8a6a42;
+    background:radial-gradient(ellipse at 50% 35%,#3d2c20,#1d120b 78%);color:var(--ink);
+    font-size:22px;font-weight:800}
+  .echoPads button small{display:block;font-size:11px;color:var(--muted);font-weight:700}
+  .echoPads button.lit{border-color:var(--turq);color:#befff0;background:radial-gradient(ellipse at 50% 35%,#1d6a5e,#123a34 78%);
+    box-shadow:0 0 16px rgba(53,216,198,.6)}
+  .echoPads button:disabled{opacity:.55}
+  #perfInfo{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.5;
+    background:rgba(24,14,8,.55);border:1px solid rgba(138,106,66,.45);border-radius:9px;padding:7px 10px}
+  #logiGraph{display:block;width:100%;height:52px;margin-top:8px;border:1px solid rgba(138,106,66,.55);
+    border-radius:8px;background:rgba(20,12,6,.65)}
+  .logiRow{display:flex;gap:6px;align-items:stretch;margin-top:7px}
+  .logiRow p{flex:1 1 auto;min-width:0}
+  .logiRow button{flex:none;min-height:44px;padding:6px 11px;border-radius:9px;border:1px solid #8a6a42;
+    background:linear-gradient(180deg,#453222,#241610);color:#ffd9a0;font-weight:800;font-size:13px}
+  #queueList{list-style:none;margin:6px 0 0;padding:0;font-size:13px;line-height:1.5;color:var(--muted)}
+  #queueList li{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+  @media (max-width:980px){
+    /* zasoby: nazwa + liczba, nie same ikonki */
+    .res .lab{font-size:8px;gap:2px;letter-spacing:0}
+    .res .lab svg{width:11px;height:11px}
+    .res .val{font-size:12px}
+    #ctrls .cbtn{min-width:42px;min-height:44px}
+    #compass{width:44px;height:44px;min-height:44px;left:6px;top:6px}
+    #goalChip,#banner,#storyChip{left:56px;max-width:calc(100% - 62px)}
+    #storyChip.mini{left:6px;top:56px;width:40px;height:40px;min-height:40px}
+    #camBtns{gap:4px}
+    #camBtns button{width:44px;height:44px;font-size:17px}
+    #sideEdgeTab{padding:14px 7px;font-size:13px}
+    /* menu ☰ z podpisami, nie zgadywanka ikonek */
+    body.ctrl-open #ctrls{grid-template-columns:repeat(4,62px)}
+    body.ctrl-open #ctrls .cbtn{min-height:54px;font-size:17px;line-height:1.15}
+    body.ctrl-open #ctrls .cbtn[data-label]::after{content:attr(data-label);display:block;
+      font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px}
+    body.ctrl-open #ctrls .cbtn.on[data-label]::after{color:#ffe9d2}
+    /* pasek stawiania: pełna nazwa, koszt i podpisane przyciski */
+    #placeBar{flex-wrap:wrap;width:calc(100% - 16px)}
+    #placeTxt{flex:1 1 100%}
+    #placeBar button{flex:1 1 0}
+    #placeIco{display:none}
+    #placeTxt .pStatus{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+    #placeBar #btnPlaceAlt,#placeBar #btnPlaceCancel{font-size:13.5px;padding:8px 9px;min-height:50px}
+    #btnPlaceAlt::before,#btnPlaceCancel::before{content:none}
+    /* start misji przypięty: zawsze widoczny bez przewijania menu */
+    #missionList{max-height:196px}
+    #btnStartMission{position:sticky;bottom:10px;z-index:6;
+      box-shadow:0 10px 26px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,170,.4)}
+    #btnPlay{position:sticky;bottom:10px;z-index:6}
+  }
+  @media (max-width:700px){
+    #camRotL,#camRotR{display:block}
+    .res .lab{font-size:7px;letter-spacing:-.04em;white-space:nowrap;overflow:hidden}
+    #btnStartMission{box-shadow:0 -14px 22px 10px rgba(20,11,6,.92),0 10px 26px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,170,.4)}
+    .res .lab svg{display:none}
+    /* wartości zasobów (np. 104/140▲) nie mieszczą się w ~41 px przy
+       11.5 px i były ucinane; węższe przyciski sterowania oddają im miejsce */
+    .res{padding:2px 0 3px}
+    .res .val{font-size:10px;letter-spacing:-.07em}
+    #ctrls .cbtn{min-width:38px}
+    #startSheet{padding-bottom:92px}
+    #missionDetail{margin-bottom:14px}
+    /* pasek stawiania: wcześniejsze warstwy CSS zostawiały kolumny
+       44 px po wersji ikonowej, a napisy „Inne/Zakończ” wracały —
+       tekst był ucinany. Dwa rzędy: opis, potem trzy podpisane przyciski */
+    #placeBar{display:grid;grid-template-columns:1.25fr .8fr 1fr;
+      grid-template-areas:none;gap:7px;padding:8px}
+    #placeTxt{grid-column:1/-1;min-width:0}
+    #placeBar #btnPlaceOk,#placeBar #btnPlaceAlt,#placeBar #btnPlaceCancel{
+      grid-area:auto;min-height:50px;padding:8px 6px;font-size:14.5px;white-space:nowrap}
+    #placeBar #btnPlaceOk{font-size:16px}
+    /* start wolnej gry: sticky na wierszu, nie na przycisku w środku
+       małego rodzica — inaczej przycisk lądował pod zgięciem ekranu */
+    #playRow{position:sticky;bottom:10px;z-index:6;
+      background:linear-gradient(180deg,rgba(24,13,6,0),rgba(24,13,6,.97) 30%);
+      padding:14px 0 2px}
+    /* szybkie narzędzia: podpis nie wychodzi poza przycisk */
+    #quickTools button .qLab{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    /* koniec misji: niższy wykres, cele dodatkowe widać bez chowania
+       ich pod przyklejonymi przyciskami */
+    #endChart{height:72px}
+  }
+
+  /* ===== runda nocna: start mobilny, czytelny HUD, cele 44 px =====
+     Ekran startowy telefonu: keyart u góry, jedna karta wybranej
+     misji z celami NAD przyciskiem startu (przycisk nie jest już
+     przyklejony i niczego nie przykrywa), lista misji zwijana.
+     HUD: zasoby w jednym rzędzie na całą szerokość, sterowanie
+     w drugim — nic nie jest ucinane. */
+  #btnMissionListToggle{display:none}
+  #buildToggle{position:relative;overflow:visible}
+  #buildQueueBadge{position:absolute;top:-9px;right:-5px;padding:1px 8px;border-radius:999px;
+    background:#ffd9a0;color:#3a2110;font-size:12.5px;font-weight:800;
+    box-shadow:0 3px 8px rgba(0,0,0,.5);z-index:2}
+  #buildQueueBadge[hidden]{display:none}
+  #btnTutorialMission{width:100%;min-height:46px;margin-top:8px;border-radius:10px;
+    border:1.5px solid var(--turq);background:rgba(23,90,82,.45);color:#befff0;
+    font-family:"Alegreya Sans",system-ui,sans-serif;font-size:14.5px;font-weight:800}
+  @media (max-width:700px){
+    /* HUD w dwóch rzędach: zasoby czytelne, sterowanie pod kciukiem */
+    #topbar{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:4px}
+    .res{grid-row:1;padding:3px 2px 4px;text-align:center}
+    .res .lab{font-size:9px;font-weight:700;letter-spacing:-.02em;justify-content:center;gap:1px;white-space:nowrap;overflow:visible}
+    .res .lab svg{display:inline-block;width:11px;height:11px}
+    .res .val{font-size:13.5px;line-height:1.2;letter-spacing:-.02em;white-space:nowrap}
+    #ctrls{grid-column:1/-1;grid-row:2;display:flex;gap:4px}
+    #ctrls .cbtn{flex:1 1 0;min-width:44px;min-height:44px;padding:2px 4px;font-size:15px}
+    body.ctrl-open #ctrls{display:grid;grid-template-columns:repeat(4,62px)}
+    /* dock: podpisy akcji widoczne, nie same ikony */
+    #actionbar button{font-size:10.5px;min-height:50px;line-height:1.2;padding:2px 1px}
+    #btnAlarm::before,#btnIdle::before,#btnAttackPing::before{content:none}
+    #quickTools button .qLab{font-size:10px;max-width:100%}
+    #quickTools button[data-tool="greenhouse"]{width:58px}
+    #buildToggle{min-height:50px;font-size:14.5px;padding:0 2px}
+    .moreTabs button,.sideTabs button{min-height:44px}
+    #sideHandle{min-height:34px}
+    /* start kampanii: keyart, zwijana lista, cele nad przyciskiem */
+    #ovStart .sheet{padding:10px 12px 14px}
+    #ovStart .bgimg{height:134px;opacity:.92}
+    #ovStart .shade{background:linear-gradient(180deg,rgba(20,10,4,.06),rgba(20,10,4,.52) 102px,rgba(16,8,3,.97) 152px)}
+    #ovStart h1{font-size:30px;text-shadow:0 3px 16px rgba(0,0,0,.85)}
+    #ovStart h2{font-size:11.5px;margin-bottom:6px;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+    #ovStart .inner>.goalLine{display:none}
+    #startTabs button{min-height:46px}
+    #campProgress{font-size:11.5px;margin:7px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #btnMissionListToggle{display:flex;width:100%;min-height:46px;align-items:center;
+      justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;
+      border:1.5px solid #8a6a42;background:rgba(36,26,46,.9);color:var(--ink);
+      font-family:"Alegreya Sans",system-ui,sans-serif;font-size:14px;font-weight:800;text-align:left}
+    #missionList{display:none;max-height:238px;margin-top:6px}
+    #campaignPanel.missions-open #missionList{display:grid}
+    #missionDetail{margin-top:8px;margin-bottom:0;padding:10px 12px}
+    #missionDetail h3{font-size:17px}
+    #missionDetail .mdWho{font-size:11px;line-height:1.35}
+    #missionDetail .mdBrief{font-size:13.5px;line-height:1.42;margin:6px 0 2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .objList{gap:4px;margin-top:6px}
+    .objList li{font-size:13.5px;line-height:1.3;padding:5px 8px}
+    #btnStartMission{position:static;min-height:54px;font-size:17px;margin-top:10px}
+    #btnPlay{position:static}
+  }
+
+  /* ===== start mobilny: mapa bohaterem, arkusz u dołu =====
+     Ekran startowy telefonu to dolny arkusz (maks. ~72% wysokości),
+     a nad nim widać żywą mapę lenna z HUD-em — nie pełnoekranową
+     nakładkę. Cele misji, start, intro i historia mieszczą się
+     w arkuszu bez przewijania przy 390×844; przewija się tylko
+     lista misji / plansze wolnej gry, gdy gracz je rozwinie. */
+  @media (max-width:700px){
+    #ovStart{padding:0;align-items:flex-end;overflow:hidden;
+      background:linear-gradient(180deg,rgba(10,5,2,0) 0,rgba(10,5,2,.10) 30dvh,rgba(10,5,2,.55) 52dvh,rgba(10,5,2,.78) 100%)}
+    #ovStart .sheet{margin:0;width:100%;max-width:none;max-height:73dvh;
+      border-radius:18px 18px 0 0;border-bottom:none;
+      padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      background:linear-gradient(180deg,rgba(58,33,16,.97),rgba(34,17,5,.985));
+      box-shadow:0 -14px 44px rgba(0,0,0,.65);overscroll-behavior:contain}
+    #ovStart .sheet::after{content:"";position:absolute;top:6px;left:50%;
+      transform:translateX(-50%);width:52px;height:5px;border-radius:3px;
+      background:rgba(255,217,160,.75);z-index:4;pointer-events:none}
+    #ovStart .bgimg{height:98px;opacity:.92}
+    #ovStart .shade{background:linear-gradient(180deg,rgba(20,10,4,.08),rgba(20,10,4,.55) 72px,rgba(16,8,3,.97) 112px)}
+    #ovStart .inner{display:grid;grid-template-columns:repeat(3,1fr);column-gap:6px}
+    #ovStart .inner>*{grid-column:1/-1;min-width:0}
+    #ovStart .inner>#btnIntro{grid-column:1}
+    #ovStart .inner>.rowbtns{grid-column:2/span 2}
+    #ovStart h1{font-size:22px;margin-top:4px}
+    #ovStart h2{font-size:8.2px;letter-spacing:.03em;margin-bottom:5px;padding-right:52px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #btnLangStart{min-height:36px;top:14px}
+    #startTabs button{min-height:38px;font-size:13.5px;padding:7px 6px;line-height:1.15}
+    #campProgress{display:none}
+    #btnMissionListToggle{min-height:38px;margin-top:6px;font-size:13px;padding:7px 10px}
+    #missionList{max-height:200px}
+    #missionDetail{margin-top:6px;padding:7px 9px;display:grid;
+      grid-template-columns:1.3fr 1fr;column-gap:6px}
+    #missionDetail>*{grid-column:1/-1;min-width:0}
+    #missionDetail>#btnStartMission{grid-column:1}
+    #missionDetail>#btnTutorialMission{grid-column:2}
+    #missionDetail .mdHead{gap:9px}
+    #missionDetail .mdPort{flex-basis:40px;width:40px;height:48px}
+    #missionDetail h3{font-size:15.5px}
+    #missionDetail .mdWho{font-size:10px;line-height:1.3}
+    #missionDetail .mdBrief{font-size:12.5px;line-height:1.32;margin:5px 0 2px;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .objList{gap:4px;margin-top:5px}
+    .objList li{font-size:12px;line-height:1.22;padding:3px 7px}
+    #btnStartMission{min-height:50px;font-size:15.5px;margin-top:8px;padding:8px 6px}
+    #btnTutorialMission{min-height:50px;font-size:11.5px;line-height:1.2;margin-top:8px;padding:6px 4px}
+    #ovStart .bigbtn{margin-top:8px}
+    #btnContinue{min-height:48px;font-size:15px}
+    /* z przyciskiem kontynuacji samouczek ustępuje miejsca,
+       żeby arkusz dalej mieścił się bez przewijania */
+    #ovStart:has(#btnContinue:not([hidden])) #btnTutorialMission{display:none}
+    #ovStart:has(#btnContinue:not([hidden])) #btnStartMission{grid-column:1/-1}
+    /* powracający gracz zna fabułę: opis misji ustępuje przyciskowi
+       kontynuacji, arkusz dalej mieści się bez przewijania */
+    #ovStart:has(#btnContinue:not([hidden])) .mdBrief{display:none}
+    #btnContinue{font-size:13.5px;line-height:1.2;padding:8px 6px;min-height:44px}
+    #btnIntro{min-height:48px;padding:7px 4px;margin-top:8px;font-size:12px;line-height:1.2}
+    #ovStart .rowbtns{grid-template-columns:1fr 1fr;gap:6px}
+    #playRow .bigbtn,#playRow .ghostbtn{min-height:48px;font-size:14px;padding:8px 6px}
+    #ovStart .rowbtns .ghostbtn{min-height:48px;padding:7px 4px;margin-top:8px;font-size:12px;line-height:1.2}
+    #freePanel .mapCard .mapMeta{display:none}
+    #mapGrid{gap:5px}
+    #freePanel p[style]{margin-top:6px!important}
+    #playRow{bottom:0}
+  }
+
+  /* ===== runda 02:19: mapa bohaterem także na starcie =====
+     Arkusz startowy ma zostawić widoczną żywą mapę, a nie tylko
+     pasek nad menu. Kompaktujemy nagłówek i kartę misji, ale cele
+     dotykowe podnosimy do 44 px; start misji zostaje w arkuszu
+     bez przewijania przy 390×844. */
+  @media (max-width:700px){
+    /* kolumna mapy nie może kurczyć się do intrinsic canvasu:
+       adaptacyjny DPR zmniejszał bitmapę, a stage za nią */
+    #mid{align-items:stretch}
+    #leftCol,#stage{width:100%}
+    #ovStart .sheet{max-height:64dvh;padding-top:8px}
+    #ovStart .bgimg{height:72px}
+    #ovStart .shade{background:linear-gradient(180deg,rgba(20,10,4,.08),rgba(20,10,4,.55) 52px,rgba(16,8,3,.97) 86px)}
+    #ovStart h1{font-size:20px;margin-top:2px}
+    #ovStart h2{margin-bottom:3px}
+    #ovStart #btnLangStart{min-width:46px;min-height:44px;top:8px}
+    #startTabs{margin-top:6px}
+    #startTabs button{min-height:44px}
+    #btnMissionListToggle{min-height:44px}
+    #missionDetail{margin-top:5px;padding:6px 8px}
+    #missionDetail .mdPort{flex-basis:36px;width:36px;height:44px}
+    #missionDetail .mdBrief{display:none}
+    .objList{gap:3px;margin-top:4px}
+    .objList li{font-size:11.5px;line-height:1.18;padding:3px 6px}
+    #btnStartMission,#btnTutorialMission{min-height:48px;margin-top:6px}
+    #btnIntro,#ovStart .rowbtns .ghostbtn{min-height:44px;margin-top:6px}
+    #btnContinue{min-height:44px}
+    /* cele dotykowe w grze: dock, akcje, chipy i zakładka paneli */
+    #buildDock{right:148px}
+    #quickTools button{width:44px;min-height:50px}
+    #actionbar{width:140px}
+    #actionbar button{min-height:50px}
+    #sideEdgeTab{min-width:44px;padding:14px 12px}
+    #goalChip,#banner,#storyChip{min-height:44px}
+    #storyChip.mini{width:44px;height:44px;min-height:44px}
+    #sideHandle{min-height:44px}
+    .milbtns button,.priobtns button{min-height:44px}
+  }
+
+  /* ===== dokończenie rundy 02:19: mapa bohaterem na telefonie =====
+     Arkusz startowy to niska szuflada nad mapą (48dvh), nie 64dvh:
+     canvas pod spodem zachowuje pełny obszar gry, a nad szufladą widać
+     ponad połowę wysokości mapy. W środku szuflady przewija się tylko
+     lista celów / lista misji / plansze wolnej gry — tytuł, zakładki,
+     start misji oraz Intro/Historia/Zasady są zawsze na wierzchu.
+     Pozostałe panele mobilne też są szufladami nad mapą: budowa 34dvh,
+     panele (Cel/Wojsko/Więcej) 46dvh, kronika 64dvh. */
+  .startLinks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .startLinks #btnIntro{grid-column:1/-1}
+  .mdActions{display:contents}
+  @media (max-width:700px){
+    #ovStart .sheet{height:min(48dvh,440px);max-height:48dvh;
+      display:flex;flex-direction:column;overflow:hidden;
+      padding:8px 12px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #ovStart .bgimg{height:64px}
+    #ovStart .inner{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+    #ovStart .inner>h1{font-size:21px;line-height:1.15;margin:2px 0 0;
+      min-height:44px;display:flex;align-items:center;padding-right:54px}
+    #ovStart h2{display:none}
+    #ovStart #btnLangStart{top:6px;right:0}
+    #btnContinue{flex:none;min-height:44px;margin-top:6px}
+    #startTabs{flex:none;margin-top:6px}
+    #startTabs button{min-height:44px}
+    /* kampania: przełącznik listy na stałe, reszta elastyczna */
+    #campaignPanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-top:6px}
+    #campaignPanel[hidden]{display:none}
+    #btnMissionListToggle{flex:none;margin-top:0}
+    #missionList{display:none}
+    #campaignPanel.missions-open #missionList{display:grid;flex:1 1 auto;min-height:0;
+      max-height:none;overflow-y:auto;overscroll-behavior:contain;margin-top:6px;
+      align-content:start}
+    #campaignPanel.missions-open #missionDetail{display:none}
+    .missionBtn{min-height:52px}
+    /* karta misji: nagłówek i start na stałe, cele przewijane w środku */
+    #missionDetail{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+      margin-top:6px;padding:7px 9px}
+    #missionDetail .mdHead{flex:none;align-items:center}
+    #missionDetail .mdPort{flex-basis:34px;width:34px;height:40px}
+    /* adres bramy ma być czytelny w całości: zawija się na drugą
+       linię, a lista celów pod nim kurczy się o te kilka pikseli */
+    #missionDetail .mdWho{white-space:normal;overflow:visible;text-overflow:clip}
+    #missionDetail .objList{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+      margin:6px 0 0;
+      align-content:start;padding-right:2px;
+      -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent);
+      mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent)}
+    .mdActions{flex:none;display:flex;gap:6px;margin-top:7px}
+    #ovStart .mdActions #btnStartMission{flex:1.25 1 0;min-width:0;margin-top:0;min-height:50px}
+    #btnTutorialMission{flex:1 1 0;min-width:0;margin-top:0;min-height:50px;width:auto;
+      font-size:11px;line-height:1.15;padding:5px 4px}
+    #ovStart:has(#btnContinue:not([hidden])) #btnTutorialMission{display:block}
+    #ovStart:has(#btnContinue:not([hidden])) .mdBrief{display:none}
+    /* wolna gra przewija się w szufladzie, przycisk gry przyklejony */
+    #freePanel{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+      padding-right:2px}
+    #freePanel[hidden]{display:none}
+    #playRow{position:sticky;bottom:0;z-index:6}
+    /* Intro / Historia / Zasady: jeden rząd, zawsze widoczny */
+    .startLinks{flex:none;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}
+    .startLinks #btnIntro{grid-column:auto}
+    #ovStart .startLinks .ghostbtn{min-height:48px;margin-top:0;padding:5px 4px;
+      font-size:12px;line-height:1.18}
+    /* pozostałe szuflady nad mapą: mapa zawsze dominuje */
+    #buildbar{max-height:34dvh}
+    #side{max-height:min(46dvh,470px)}
+    body.side-open.side-tall #side{max-height:min(80dvh,740px)}
+    #ovStoryEvent .sheet{max-height:64dvh}
+    /* cele dotykowe min. 44 px także w szufladach */
+    #buildClose{width:44px;height:44px;min-height:44px}
+    .buildCat{min-height:44px}
+    #selClose{width:44px;height:44px;min-height:44px}
+    #btnUndo{min-height:44px}
+    .moreTabs button{min-height:44px}
+  }
+
+  /* ===== warstwy: otwarta nakładka wygrywa z HUD-em gry =====
+     Menu, kodeks, kronika i koniec gry to jedna warstwa na raz.
+     Karta wybranego budynku jest przenoszona JS-em poza #side
+     (z-index 27 > 20 nakładki), arkusz budowy ma 30, podpowiedź 35,
+     a chip celu/alarmu, przyciski kamery, zakładka paneli i dock
+     prześwitywały przez przezroczysty wierzch arkusza startowego —
+     wszystko piętrzyło się jedno na drugim. Przy otwartej nakładce
+     HUD gry znika; stan (wybór, budowa, panele) zostaje i wraca
+     po zamknięciu. Mapa i listwa zasobów zostają widoczne. */
+  #btnBackToGame[hidden]{display:none}
+  #btnBackToGame{background:linear-gradient(180deg,#1d7a6a,#14584c);border-color:var(--turq)}
+  @media (max-width:980px){
+    body:has(.overlay:not([hidden])) #selCard,
+    body:has(.overlay:not([hidden])) #buildbar,
+    body:has(.overlay:not([hidden])) #buildScrim,
+    body:has(.overlay:not([hidden])) #hintRow,
+    body:has(.overlay:not([hidden])) #goalChip,
+    body:has(.overlay:not([hidden])) #storyChip,
+    body:has(.overlay:not([hidden])) #banner,
+    body:has(.overlay:not([hidden])) #camBtns,
+    body:has(.overlay:not([hidden])) #sideEdgeTab,
+    body:has(.overlay:not([hidden])) #buildDock,
+    body:has(.overlay:not([hidden])) #actionbar,
+    body:has(.overlay:not([hidden])) #placeBar,
+    body:has(.overlay:not([hidden])) #orderBar,
+    body:has(.overlay:not([hidden])) #tut,
+    body:has(.overlay:not([hidden])) #tooltip{display:none!important}
+    body.ctrl-open:has(.overlay:not([hidden])) #ctrls{display:none!important}
+  }
+  @media (max-width:700px){
+    /* arkusz startowy rośnie, gdy 48dvh nie mieści stałych rzędów
+       (niski viewport, dolny pasek aplikacji, przycisk kontynuacji
+       albo powrotu do gry) — przyciski misji nie wylewają się już
+       na Intro/Historia/Zasady, a lista celów przewija się w środku */
+    #ovStart .sheet{height:min(84dvh,max(48dvh,calc(372px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))));
+      max-height:84dvh}
+    #ovStart:has(#btnContinue:not([hidden])) .sheet,
+    #ovStart:has(#btnBackToGame:not([hidden])) .sheet{
+      height:min(84dvh,max(52dvh,calc(424px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))))}
+    #campaignPanel,#missionDetail{overflow:hidden}
+    #ovStart .inner>#btnBackToGame{order:4;flex:none;min-height:44px;margin-top:6px}
+  }
+
+  /* ===== runda 06:19: cele misji na wierzchu, drzewo w osobnym arkuszu =====
+     Cele Misji 1 były ściśnięte między nagłówkiem a startem, a drzewo
+     decyzji żyło w 34% przewijanym wycinku arkusza startowego.
+     Teraz: drzewo otwiera się jako pełny arkusz po stuknięciu przycisku
+     w rzędzie z listą misji (ten sam rząd, zero dodatkowej wysokości),
+     a karta misji dostaje całą elastyczną wysokość szuflady. Arkusz
+     rośnie tylko o tyle, by 3 cele główne i 2 dodatkowe zmieściły się
+     bez mini-scrolla przy 390×844; mapa nadal zajmuje górę ekranu. */
+  .campaignTop{display:contents}
+  #btnDecisionTree{display:none}
+  #ovTree{z-index:24}
+  #ovTree .sheet{max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;
+    padding-bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #ovTree #decisionTree{margin-top:0}
+  #ovTree #btnResetCampaign{width:100%;min-height:44px;margin-top:12px}
+  @media (max-width:700px){
+    #ovStart .sheet{height:min(84dvh,max(57dvh,calc(435px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))));
+      max-height:84dvh}
+    #ovStart:has(#btnContinue:not([hidden])) .sheet,
+    #ovStart:has(#btnBackToGame:not([hidden])) .sheet{
+      height:min(84dvh,max(64dvh,calc(512px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))))}
+    .campaignTop{flex:none;display:flex;gap:6px}
+    .campaignTop #btnMissionListToggle{flex:1.35 1 0;min-width:0;margin-top:0}
+    #btnDecisionTree{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;
+      min-height:44px;padding:7px 8px;border-radius:10px;border:1.5px solid #8a6a42;
+      background:rgba(36,26,46,.9);color:var(--ink);
+      font-family:"Alegreya Sans",system-ui,sans-serif;font-size:13px;font-weight:800;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* drzewo nie zajmuje już miejsca w szufladzie startowej —
+       wraca tu tylko jako węzeł po zamknięciu pełnego arkusza */
+    #campaignPanel>#decisionTree{display:none}
+    /* karta misji: nagłówek, cele w całości, start — bez akapitów
+       pomocniczych (danina jest w celach, skutki decyzji w drzewie) */
+    #missionDetail .fine{display:none}
+    #missionDetail .objList{overflow-y:auto;
+      -webkit-mask-image:none;mask-image:none}
+    .objList li{font-size:12.5px;line-height:1.25;padding:4px 8px}
+    .startLinks .ghostbtn{min-height:44px}
+    #ovStart .startLinks .ghostbtn{min-height:44px}
+    /* pełny arkusz drzewa: reputacja, akty, gałęzie i wybory czytelne
+       w całości, przewija się tylko arkusz, zamykanie pod kciukiem */
+    #ovTree{padding:0;align-items:flex-end}
+    #ovTree .sheet{width:100%;max-width:none;height:min(88dvh,760px);max-height:88dvh;
+      border-radius:18px 18px 0 0;border-bottom:none;margin:0}
+    #ovTree .treeAct{gap:6px}
+    #ovTree .treeNode{font-size:13px;padding:6px 9px}
+    #ovTree .repChip{font-size:12.5px;padding:5px 10px}
+    #btnTreeClose{min-height:44px;min-width:44px}
+  }
+  @media (max-width:700px){
+    /* docisk arkusza: wszystkie cele Misji 1 (3 główne + 2 dodatkowe)
+       mieszczą się bez przewijania listy celów */
+    #ovStart .inner>h1{min-height:38px}
+    #startTabs{margin-top:4px}
+    #campaignPanel{margin-top:5px}
+    #missionDetail{margin-top:5px;padding:6px 8px}
+    #missionDetail .mdPort{flex-basis:30px;width:30px;height:36px}
+    #missionDetail .objList{gap:3px;margin-top:5px}
+    .objList li{font-size:12px;line-height:1.22;padding:3px 7px}
+    .mdActions{margin-top:6px}
+    #ovStart .mdActions #btnStartMission,#btnTutorialMission{min-height:48px}
+    .startLinks{margin-top:6px}
+  }

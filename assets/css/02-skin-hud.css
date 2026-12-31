@@ -1,0 +1,283 @@
+/* Żaropył — moduł CSS 2/5: 02-skin-hud.css
+   skórka RTS, kronika/kodeks, zwarty HUD, pasek akcji.
+   Kolejność plików CSS jest częścią projektu: późniejsze nadpisują wcześniejsze. */
+  /* ===== skórka RTS ok. 2000: kamień, brąz, fazowane panele ===== */
+  body{font-family:"Alegreya Sans",system-ui,sans-serif;background:#17100d}
+  .res,.card,.cbtn,.bbtn,.selbtn,.ghostbtn{
+    border-radius:5px;border:1px solid #8a6a42;
+    background:
+      repeating-linear-gradient(0deg,rgba(255,235,200,.025) 0 2px,transparent 2px 5px),
+      linear-gradient(180deg,#3d2c20 0,#2b1e16 55%,#20150f 100%);
+    box-shadow:inset 0 1px 0 rgba(255,220,170,.28),inset 0 -2px 0 rgba(0,0,0,.55),inset 1px 0 0 rgba(255,220,170,.10),0 5px 14px rgba(0,0,0,.45);
+  }
+  .res .lab,.card h3{font-family:"Cinzel",serif;letter-spacing:.08em}
+  .card h3{border-bottom:1px solid rgba(232,172,92,.45);padding-bottom:5px;text-shadow:0 1px 0 #000}
+  .res .val{font-family:"Cinzel",serif;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+  canvas#cv{border:3px solid #8a6a42;border-radius:6px;box-shadow:inset 0 0 0 2px #241610,0 12px 30px rgba(0,0,0,.55)}
+  .bbtn{min-height:86px}
+  .bbtn .bic{margin:0 auto;width:52px;height:42px;align-items:center;border:1px solid rgba(232,172,92,.5);border-radius:3px;
+    background:radial-gradient(ellipse at 50% 35%,#57402a,#241610 75%);box-shadow:inset 0 1px 0 rgba(255,220,170,.35),inset 0 -3px 6px rgba(0,0,0,.6)}
+  .bbtn .nm{font-family:"Cinzel",serif;font-size:12.5px}
+  .bbtn.on{box-shadow:0 0 0 2px var(--spice) inset,inset 0 1px 0 rgba(255,220,170,.4),0 5px 14px rgba(0,0,0,.5)}
+  .cbtn{font-family:"Cinzel",serif}
+  .sheet{border-radius:8px;border:2px solid #a97f4a;box-shadow:inset 0 0 0 3px rgba(36,22,16,.85),0 24px 70px rgba(0,0,0,.7)}
+  .sheet h1{font-family:"Cinzel",serif;font-size:34px}
+  .overlay{align-items:flex-start}
+  .sheet{margin:auto;max-height:calc(100dvh - 28px);overflow-y:auto;padding:18px 24px}
+  .sheet p{margin:6px 0}
+  .bigbtn{padding:11px}
+  #camBtns button{border-radius:5px;border:1px solid #8a6a42;background:linear-gradient(180deg,#453222,#241610);
+    box-shadow:inset 0 1px 0 rgba(255,220,170,.35),0 4px 10px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none}
+  #compass{position:absolute;left:10px;top:10px;z-index:5;width:46px;height:46px;border-radius:50%;
+    border:2px solid #a97f4a;background:radial-gradient(circle at 50% 38%,#4a3524,#1d120b 78%);
+    box-shadow:inset 0 1px 0 rgba(255,220,170,.4),0 4px 10px rgba(0,0,0,.5);color:var(--ochre);
+    font-family:"Cinzel",serif;font-weight:700;font-size:11px;padding:0;min-height:46px}
+  #compass .needle{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
+  #compass .needle::before{content:"";position:absolute;left:-5px;top:-17px;border:5px solid transparent;border-bottom:12px solid #e8ac5c}
+  #compass .nlab{position:absolute;left:50%;top:2px;transform:translateX(-50%)}
+  #minimap{display:block;width:100%;height:auto;border:2px solid #8a6a42;border-radius:4px;background:#1a120c;cursor:crosshair;box-shadow:inset 0 0 18px rgba(0,0,0,.7)}
+  .milbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .milbtns button{background:linear-gradient(180deg,#453222,#241610);border:1px solid #8a6a42;color:var(--ink);
+    border-radius:5px;padding:7px 6px;font-size:12.5px;font-weight:700;min-height:2.2rem;
+    box-shadow:inset 0 1px 0 rgba(255,220,170,.3)}
+  .milbtns button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);border-color:var(--ochre);color:#fff6e6}
+  .milbtns button:hover{border-color:var(--ochre)}
+  /* ===== kronika, kodeks, portrety, rozkazy wojska ===== */
+  .milbtns button:disabled{opacity:.45;cursor:not-allowed}
+  .milGroup{margin-top:9px}
+  .milGroup .milLab{font-family:"Cinzel",serif;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+  .milbtns.three{grid-template-columns:1fr 1fr 1fr}
+  .milbtns button small{display:block;font-size:10.5px;font-weight:400;color:var(--muted);line-height:1.25}
+  .milbtns button.on small{color:#ffe9d2}
+  #selCard .selFlex{display:flex;gap:10px;align-items:flex-start}
+  #selPortrait{flex:0 0 64px;width:64px;height:76px;border:1px solid #a97f4a;border-radius:5px;overflow:hidden;background:#241610}
+  #selPortrait svg{width:100%;height:100%;display:block}
+  #selPortrait{background:linear-gradient(180deg,#4a3040,#241610)}
+  .sprPortrait{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+  #selPortrait[hidden]{display:none}
+  .charGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .charCard{border:1px solid #8a6a42;border-radius:6px;padding:8px;background:linear-gradient(180deg,rgba(61,44,32,.92),rgba(32,21,15,.92))}
+  .charCard .port{height:118px;border-radius:4px;overflow:hidden;border:1px solid rgba(232,172,92,.5)}
+  .charCard .port svg{width:100%;height:100%;display:block}
+  .charCard b{display:block;font-family:"Cinzel",serif;color:var(--ochre);margin-top:7px;font-size:14px}
+  .charCard .role{font-size:11.5px;color:var(--turq);text-transform:uppercase;letter-spacing:.06em}
+  .charCard p{font-size:12.5px!important;margin:5px 0 0!important;color:var(--muted)}
+  .charCard .quote{font-style:italic;color:var(--ink)}
+  .chapter{border-left:3px solid #8a6a42;padding:4px 0 4px 12px;margin:12px 0}
+  .chapter.locked{opacity:.45}
+  .chapter h4{margin:0;font-family:"Cinzel",serif;color:var(--ochre);font-size:16px}
+  .chapter .who{font-size:12px;color:var(--turq);text-transform:uppercase;letter-spacing:.06em}
+  .rulesTable{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  .rulesTable th,.rulesTable td{border:1px solid rgba(138,106,66,.65);padding:6px 8px;text-align:left;vertical-align:top}
+  .rulesTable th{font-family:"Cinzel",serif;color:var(--ochre);background:rgba(36,22,16,.7)}
+  .sheet.wide{max-width:860px}
+  .sheet h3{font-family:"Cinzel",serif;color:var(--ochre);margin:18px 0 4px;font-size:18px;border-bottom:1px solid rgba(232,172,92,.4);padding-bottom:4px}
+  kbd{background:#241610;border:1px solid #8a6a42;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:inherit;font-size:12px}
+  #storySheet .storyFlex{display:flex;gap:16px;align-items:flex-start}
+  #storyPortrait{flex:0 0 150px;width:150px;height:180px;border:2px solid #a97f4a;border-radius:6px;overflow:hidden}
+  #storyPortrait svg{width:100%;height:100%;display:block}
+  @media (max-width:600px){#storySheet .storyFlex{flex-direction:column}#storyPortrait{width:120px;height:144px;flex-basis:144px}}
+  @media (max-width:540px){
+    #ctrls{flex:1 1 100%}
+    #ctrls .cbtn{flex:1 1 auto;padding:6px 8px;font-size:13.5px;min-width:38px}
+    .overlay{padding:8px}
+    .sheet{max-width:calc(100vw - 16px);padding:14px 14px}
+    .sheet h1{font-size:26px}
+    .selbtn{flex:1 1 128px}
+    .charGrid{grid-template-columns:1fr 1fr}
+    .rulesTable{font-size:12px}
+    .rulesTable th,.rulesTable td{padding:5px 6px;overflow-wrap:anywhere}
+    #buildbar{grid-template-columns:repeat(3,1fr)}
+    .res{min-width:104px;padding:5px 9px}
+    .res .val{font-size:18px}
+    .bbtn .ds{display:none}
+    .bbtn{min-height:66px}
+    .bbtn .key{display:none}
+    .rowbtns{grid-template-columns:1fr}
+    #app{padding:6px 6px 10px}
+  }
+
+  /* ===== czytelność: zwarty HUD, zakładki, jeden rząd budowy ===== */
+  #app{max-width:1600px;padding:6px 8px 10px}
+  #topbar{gap:6px;margin-bottom:6px;flex-wrap:nowrap}
+  .res{min-width:0;flex:1 1 0;padding:4px 9px 5px}
+  .res .lab{font-size:10px;letter-spacing:.06em;white-space:nowrap;overflow:hidden}
+  .res .val{font-size:18px;line-height:1.15}
+  .res .sub{display:none}
+  .bar{height:5px;margin-top:3px}
+  #ctrls{flex:none;flex-wrap:nowrap;gap:5px}
+  .cbtn{padding:4px 9px;font-size:14px;min-width:38px;min-height:2.35rem}
+  #mid{gap:7px}
+  #side{flex:0 0 236px;gap:7px}
+  .card{padding:9px 11px}
+  .card h3{font-size:12px;margin-bottom:5px}
+  .sideTabs{display:flex;gap:5px;order:0}
+  .sideTabs button{flex:1;background:linear-gradient(180deg,#453222,#241610);border:1px solid #8a6a42;color:var(--muted);
+    border-radius:5px;padding:8px 4px;font-family:"Cinzel",serif;font-weight:700;font-size:12.5px;min-height:2.4rem;
+    box-shadow:inset 0 1px 0 rgba(255,220,170,.3)}
+  .sideTabs button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);border-color:var(--ochre);color:#fff6e6}
+  .sideTabs button.alert{border-color:var(--bad);color:#ffb59d}
+  #selCard{order:1}
+  #side .card[data-panel]{order:2}
+  #side .card[data-panel][hidden]{display:none}
+  #selCard .selBody{font-size:12.5px}
+  #tasks{font-size:13px}
+  #log li:nth-child(n+5){display:none}
+  .legend{display:none}
+  details.adv{margin-top:9px;border-top:1px dashed rgba(138,106,66,.6);padding-top:7px}
+  details.adv summary{cursor:pointer;font-family:"Cinzel",serif;font-size:11.5px;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ochre);padding:3px 0}
+  #orderBtns button small{display:none}
+  .milbtns button{padding:8px 6px}
+  #buildbar{grid-template-columns:repeat(12,1fr);gap:6px;margin-top:7px}
+  .bbtn{min-height:76px;padding:6px 3px 5px}
+  .bbtn .ds{display:none}
+  .bbtn .bic{width:44px;height:36px}
+  .bbtn .bic svg{width:36px;height:30px}
+  .bbtn .nm{font-size:11.5px;margin-top:4px}
+  .bbtn .cost{font-size:11px;margin-top:1px}
+  .bbtn:disabled{opacity:.38}
+  #hint{font-size:13px;margin-top:6px;min-height:18px}
+  #camBtns button{width:40px;height:40px;font-size:17px}
+  .sheet{max-width:min(660px,calc(100vw - 28px))}
+  .overlay{width:100%;overflow-x:hidden}
+  .selrow .selbtn{min-width:0}
+  .sheet .goalLine{font-size:14px;line-height:1.55;background:rgba(24,14,8,.55);
+    border:1px solid rgba(232,172,92,.45);border-radius:6px;padding:9px 12px}
+  @media (max-width:1180px){#buildbar{grid-template-columns:repeat(6,1fr)}}
+  @media (max-width:980px){
+    #topbar{flex-wrap:wrap}
+    .res{flex:1 1 30%}
+    #ctrls{flex:1 1 100%}
+    #ctrls .cbtn{flex:1}
+    #side{flex-direction:column;flex-wrap:nowrap}
+    #side .card{flex:none;width:100%}
+  }
+  @media (max-width:640px){
+    #buildbar{grid-template-columns:repeat(4,1fr)}
+    .bbtn{min-height:70px}
+    .res{flex:1 1 30%;padding:4px 7px}
+    .res .val{font-size:16px}
+    .res .lab{font-size:9px}
+  }
+  /* ===== pasek akcji: alarm + moce seniora zawsze pod ręką ===== */
+  #actionbar{display:grid;grid-template-columns:auto repeat(6,1fr);gap:5px;margin-top:6px;align-items:stretch}
+  #actionbar button{background:linear-gradient(180deg,#453222,#241610);border:1px solid #8a6a42;color:var(--ink);
+    border-radius:5px;padding:6px 3px;font-size:13px;font-weight:700;min-height:2.45rem;line-height:1.15;
+    box-shadow:inset 0 1px 0 rgba(255,220,170,.3)}
+  #actionbar button small{display:block;font-size:10px;font-weight:400;color:var(--muted)}
+  #actionbar button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);border-color:var(--ochre);color:#fff6e6}
+  #actionbar button:disabled{opacity:.42;cursor:not-allowed}
+  #actionbar button.alert{border-color:var(--bad);color:#ffb59d}
+  /* ===== telefon: mapa rządzi, HUD zwarty (proporcje ze zrzutu) ===== */
+  @media (max-width:700px){
+    #app{padding:4px 4px 8px}
+    #topbar{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:4px}
+    .res{min-width:0;padding:3px 4px 4px;border-radius:5px}
+    .res .lab{font-size:0;gap:0;justify-content:center}
+    .res .lab svg{width:14px;height:14px}
+    .res .val{font-size:13px;text-align:center;white-space:nowrap}
+    .bar{height:3px;margin-top:2px}
+    #ctrls{grid-column:1/-1;display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+    .cbtn{min-width:0;min-height:34px;padding:2px 1px;font-size:13px;border-radius:5px}
+    #mid{gap:5px}
+    #compass{width:34px;height:34px;min-height:34px;left:6px;top:6px;font-size:9px}
+    #camBtns{right:6px;bottom:6px;top:auto;gap:4px}
+    #camBtns button{width:34px;height:34px;font-size:15px;border-radius:5px}
+    #banner{top:46px;font-size:13px;padding:6px 10px}
+    #buildbar{grid-template-columns:repeat(6,1fr);gap:4px;margin-top:5px}
+    .bbtn{min-height:62px;padding:3px 1px 3px;border-radius:5px}
+    .bbtn .bic{width:36px;height:27px}
+    .bbtn .bic img{height:30px}
+    .bbtn .bic svg{width:30px;height:26px}
+    .bbtn .nm{font-size:9.5px;margin-top:2px;line-height:1.05}
+    .bbtn .cost{font-size:9px;margin-top:1px}
+    #hint{font-size:12px;margin-top:4px;min-height:16px}
+    #actionbar{grid-template-columns:auto repeat(6,1fr);gap:4px;margin-top:4px}
+    #actionbar button{font-size:12px;min-height:2.5rem;padding:3px 1px}
+    #actionbar button small{font-size:9px}
+    .sideTabs button{min-height:2.2rem;padding:6px 2px}
+    .card{padding:8px 10px}
+  }
+
+  /* ===== pro tipy UX: czytelność, cele dotykowe, feedback ===== */
+  .bbtn.rec{border-color:#ffd9a0}
+  .bbtn.rec::after{content:"★";position:absolute;top:4px;right:7px;color:#ffd9a0;
+    font-size:14px;text-shadow:0 1px 4px #000}
+  .bbtn.cant{opacity:.55}
+  .bbtn.cant .cost{color:#ff8a70;font-weight:700}
+  .bbtn.cant .bic img{filter:grayscale(.75) brightness(.75)}
+  @keyframes btnShake{20%{transform:translateX(-3px)}45%{transform:translateX(3px)}70%{transform:translateX(-2px)}}
+  .bbtn.shake{animation:btnShake .32s ease}
+  @keyframes resPop{35%{transform:scale(1.045)}}
+  .res.pop{animation:resPop .38s ease}
+  #hint{background:rgba(24,14,8,.72);border:1px solid rgba(138,106,66,.55);border-radius:8px;padding:5px 10px}
+  #endChart{display:block;width:100%;height:110px;margin:10px 0 2px;border:1px solid rgba(138,106,66,.7);border-radius:8px;background:rgba(20,12,6,.65)}
+  @media (max-width:700px){
+    #camBtns button{width:42px;height:42px}
+    #compass{width:40px;height:40px;min-height:40px}
+    .res .val{font-size:12px;letter-spacing:-.02em}
+    #hint{font-size:11px;padding:4px 6px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .res.alarm,.bbtn.shake,.res.pop{animation:none}
+  }
+  /* ===== priorytety UX: jeden cel, potwierdzanie budowy, 4 rozkazy ===== */
+  #banner{cursor:pointer;font-family:"Chakra Petch",sans-serif}
+  #goalChip{position:absolute;left:10px;top:64px;z-index:6;max-width:min(430px,72%);
+    display:flex;align-items:center;gap:7px;text-align:left;
+    background:rgba(36,22,16,.94);border:1px solid var(--ochre);border-radius:10px;
+    color:var(--ink);padding:7px 11px;font-size:13.5px;font-weight:600;line-height:1.3;
+    box-shadow:var(--shadow)}
+  #goalChip[hidden]{display:none}
+  #goalChip.crisis{border-color:var(--bad);background:rgba(66,22,14,.96);color:#ffe3d9}
+  #goalChip.crisis .gGo{color:#ffb59d}
+  #goalChip .gIco{color:var(--spice);flex:none}
+  #goalChip .gTxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #goalChip .gGo{color:var(--turq);flex:none;font-size:12px}
+  #placeBar,#orderBar{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:8;
+    display:flex;align-items:center;gap:8px;max-width:calc(100% - 20px);
+    background:rgba(36,22,16,.97);border:1px solid var(--ochre);border-radius:12px;
+    padding:8px 10px;box-shadow:var(--shadow);font-size:13.5px;line-height:1.35}
+  #placeBar[hidden],#orderBar[hidden]{display:none}
+  #placeBar{width:max-content;max-width:min(620px,calc(100% - 20px))}
+  #placeTxt{min-width:0}
+  #placeBar[data-state="bad"]{border-color:var(--bad)}
+  #placeBar[data-state="warn"]{border-color:#d98a1c}
+  #placeBar[data-state="ok"]{border-color:var(--good)}
+  #placeBar button,#orderBar button{border-radius:9px;border:1px solid #8a6a42;
+    background:linear-gradient(180deg,#453222,#241610);color:var(--ink);
+    font-weight:700;padding:9px 14px;min-height:2.75rem;white-space:nowrap}
+  #btnPlaceOk{background:linear-gradient(180deg,#e07835,#b4552d);border-color:var(--ochre);color:#fff7ea}
+  #btnPlaceOk:disabled{opacity:.38;cursor:not-allowed}
+  #orderBar{gap:6px;padding:7px 8px}
+  #orderBar .oLab{font-family:"Cinzel",serif;font-weight:700;color:var(--ochre);white-space:nowrap;padding:0 2px}
+  #orderBar button{padding:9px 11px;font-size:13.5px}
+  #orderBar button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);border-color:var(--spice);color:#fff6e6;
+    box-shadow:0 0 0 2px var(--spice) inset}
+  #tut{bottom:76px}
+  #btnRally{margin-top:8px;width:100%;border-radius:9px;border:1px solid #8a6a42;
+    background:linear-gradient(180deg,#453222,#241610);color:var(--ink);font-weight:700;padding:9px}
+  #btnRally[hidden]{display:none}
+  #btnRally.on{border-color:var(--turq);color:var(--turq)}
+  @keyframes barShake{20%{transform:translateX(calc(-50% - 4px))}45%{transform:translateX(calc(-50% + 4px))}70%{transform:translateX(calc(-50% - 3px))}}
+  #placeBar.shake{animation:barShake .32s ease}
+  @media (max-width:700px){
+    /* mapa 60-65% ekranu: HUD ściśnięty, pasek budowy tuż pod mapą */
+    .res{padding:2px 3px 3px}
+    #ctrls .cbtn{min-height:31px}
+    #buildbar{gap:3px;margin-top:4px}
+    .bbtn{min-height:56px;padding:2px 1px}
+    .bbtn .bic{width:32px;height:24px}
+    .bbtn .bic img{height:26px}
+    #actionbar button{min-height:2.3rem}
+    #goalChip{left:6px;top:52px;max-width:calc(100% - 12px);font-size:13px;padding:6px 9px}
+    #banner{top:94px;max-width:calc(100% - 12px);width:max-content}
+    #placeBar,#orderBar{left:6px;right:6px;transform:none;bottom:56px;max-width:none;width:auto}
+    #placeTxt{flex:1 1 auto}
+    #placeBar button{padding:9px 12px}
+    #orderBar{display:grid;grid-template-columns:auto repeat(4,1fr)}
+    #orderBar[hidden]{display:none}
+    #orderBar button{padding:9px 2px;font-size:12.5px}
+    @keyframes barShake{20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-3px)}}
+  }
