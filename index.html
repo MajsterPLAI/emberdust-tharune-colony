@@ -36,11 +36,11 @@
 <link rel="preload" as="image" href="assets/tex-rock.webp">
 <link rel="preload" as="image" href="assets/tex-sand.webp">
 <link rel="preload" as="image" href="assets/tex-road.webp">
-<link rel="stylesheet" href="assets/css/01-base.css?v=20261231-pages7">
-<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20261231-pages7">
-<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20261231-pages7">
-<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20261231-pages7">
-<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20261231-pages7">
+<link rel="stylesheet" href="assets/css/01-base.css?v=20261231-pages8">
+<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20261231-pages8">
+<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20261231-pages8">
+<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20261231-pages8">
+<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20261231-pages8">
 </head>
 <body>
 <div id="app">
@@ -563,32 +563,68 @@
      ?v= przy CSS/JS: przy publikacji (GitHub Pages) podnieś wersję we
      wszystkich linkach naraz, inaczej cache telefonu może mieszać
      stary JS z nowym HTML i plansza zostaje czarna przy żywym HUD. -->
-<script src="assets/js/01-core.js?v=20261231-pages7"></script>
-<script src="assets/js/02-art-sprites.js?v=20261231-pages7"></script>
-<script src="assets/js/03-art-characters.js?v=20261231-pages7"></script>
-<script src="assets/js/04-data-scenarios.js?v=20261231-pages7"></script>
-<script src="assets/js/04b-decisions.js?v=20261231-pages7"></script>
-<script src="assets/js/05-world-terrain.js?v=20261231-pages7"></script>
-<script src="assets/js/06-data-buildings.js?v=20261231-pages7"></script>
-<script src="assets/js/07-state-paths.js?v=20261231-pages7"></script>
-<script src="assets/js/08-audio.js?v=20261231-pages7"></script>
-<script src="assets/js/09-units.js?v=20261231-pages7"></script>
-<script src="assets/js/10-commands-economy.js?v=20261231-pages7"></script>
-<script src="assets/js/11-ai-combat.js?v=20261231-pages7"></script>
-<script src="assets/js/12-story-simulation.js?v=20261231-pages7"></script>
-<script src="assets/js/13-input-camera.js?v=20261231-pages7"></script>
-<script src="assets/js/14-ui-build-hud.js?v=20261231-pages7"></script>
-<script src="assets/js/15-ui-menu-save-narrator.js?v=20261231-pages7"></script>
-<script src="assets/js/16-render-terrain.js?v=20261231-pages7"></script>
-<script src="assets/js/17-render-props.js?v=20261231-pages7"></script>
-<script src="assets/js/18-render-walls.js?v=20261231-pages7"></script>
-<script src="assets/js/19-render-buildings.js?v=20261231-pages7"></script>
-<script src="assets/js/20-render-draw.js?v=20261231-pages7"></script>
-<script src="assets/js/20b-fog-exploration.js?v=20261231-pages7"></script>
-<script src="assets/js/21-main-loop.js?v=20261231-pages7"></script>
-<script src="assets/js/22-i18n.js?v=20261231-pages7"></script>
-<script src="assets/js/23-endless-multiplayer.js?v=20261231-pages7"></script>
-<script src="assets/js/24-gate-synergy.js?v=20261231-pages7"></script>
-<script src="assets/js/25-discoveries.js?v=20261231-pages7"></script>
+<script>
+/* Zabezpieczenie przed mieszaną wersją plików (GitHub Pages, pages6/7):
+   wdrożenie opublikowało nowy index.html i nowe moduły renderu
+   (16–21), ale STARY 01-core.js bez renderSS/sharpCtx/dprBoost
+   i stary 13-input-camera.js bez camHomeSoon. draw() padał wtedy
+   na sharpCtx(ctx) przed pierwszą warstwą, teren nigdy się nie
+   wypiekał (renderSS), a plansza awaryjna malowała gołe romby
+   #a06a3c/#d9b47e z kropkami ludzi — mimo że tekstury tex-*.webp,
+   prop-*.webp i sprite'y były w repo i identyczne z lokalnymi.
+   Poniższe definicje zapasowe stoją w index.html, więc działają
+   także, gdy któryś moduł w repo/cache jest starszy; aktualne
+   moduły 01 i 13 nadpisują je własnymi (identyczna logika). */
+window.dprBoost=0;
+window.dprBoostBlockedUntil=0;
+window.renderSS=function(mobileCap,desktopCap){
+  var z=(typeof cam!=='undefined'&&cam&&cam.zoom)||1;
+  var cap=(typeof PERF_MOBILE!=='undefined'&&PERF_MOBILE)?mobileCap:desktopCap;
+  var dpr=(typeof DPR!=='undefined'&&DPR)||1;
+  return Math.min(cap,Math.max(1,Math.round(z*dpr*2)/2));
+};
+window.sharpCtx=function(g){
+  g.imageSmoothingEnabled=true;
+  try{ g.imageSmoothingQuality='high'; }catch(e){}
+};
+window.camHomeSoon=function(){
+  if(typeof camHome!=='function') return;
+  camHome();
+  [60,240,700].forEach(function(ms){
+    setTimeout(function(){
+      if(typeof S==='undefined'||!S||!S.started||S.over) return;
+      camHome();
+      if(typeof draw==='function'){ try{ draw(); }catch(e){} }
+    },ms);
+  });
+};
+</script>
+<script src="assets/js/01-core.js?v=20261231-pages8"></script>
+<script src="assets/js/02-art-sprites.js?v=20261231-pages8"></script>
+<script src="assets/js/03-art-characters.js?v=20261231-pages8"></script>
+<script src="assets/js/04-data-scenarios.js?v=20261231-pages8"></script>
+<script src="assets/js/04b-decisions.js?v=20261231-pages8"></script>
+<script src="assets/js/05-world-terrain.js?v=20261231-pages8"></script>
+<script src="assets/js/06-data-buildings.js?v=20261231-pages8"></script>
+<script src="assets/js/07-state-paths.js?v=20261231-pages8"></script>
+<script src="assets/js/08-audio.js?v=20261231-pages8"></script>
+<script src="assets/js/09-units.js?v=20261231-pages8"></script>
+<script src="assets/js/10-commands-economy.js?v=20261231-pages8"></script>
+<script src="assets/js/11-ai-combat.js?v=20261231-pages8"></script>
+<script src="assets/js/12-story-simulation.js?v=20261231-pages8"></script>
+<script src="assets/js/13-input-camera.js?v=20261231-pages8"></script>
+<script src="assets/js/14-ui-build-hud.js?v=20261231-pages8"></script>
+<script src="assets/js/15-ui-menu-save-narrator.js?v=20261231-pages8"></script>
+<script src="assets/js/16-render-terrain.js?v=20261231-pages8"></script>
+<script src="assets/js/17-render-props.js?v=20261231-pages8"></script>
+<script src="assets/js/18-render-walls.js?v=20261231-pages8"></script>
+<script src="assets/js/19-render-buildings.js?v=20261231-pages8"></script>
+<script src="assets/js/20-render-draw.js?v=20261231-pages8"></script>
+<script src="assets/js/20b-fog-exploration.js?v=20261231-pages8"></script>
+<script src="assets/js/21-main-loop.js?v=20261231-pages8"></script>
+<script src="assets/js/22-i18n.js?v=20261231-pages8"></script>
+<script src="assets/js/23-endless-multiplayer.js?v=20261231-pages8"></script>
+<script src="assets/js/24-gate-synergy.js?v=20261231-pages8"></script>
+<script src="assets/js/25-discoveries.js?v=20261231-pages8"></script>
 </body>
 </html>
