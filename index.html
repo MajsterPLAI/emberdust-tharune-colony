@@ -144,6 +144,7 @@
           <button type="button" data-team="nauka" role="tab" aria-selected="false">🔭 Naukowcy<small>110 s · wiedza</small></button>
         </div>
         <div class="milbtns" style="margin-top:8px"><button type="button" id="btnExpedition">◉ Wybierz adres i wyślij drużynę (15 wody, 20 żywności)</button></div>
+        <div id="discBox"></div>
         <div class="echoBox">
           <h4>◉ Echo Talu — eksperyment</h4>
           <p id="echoInfo">Spod popiołu odpowiada echo. Wyślij sygnał, posłuchaj trzech tonów i powtórz je w tej samej kolejności — tak uczycie się wspólnego języka.</p>
@@ -160,6 +161,7 @@
         <p id="rivalInfo">Gra solo — bez wyścigu o daninę.</p>
         <div class="bar" style="margin:6px 0"><i id="rivalFill" style="background:linear-gradient(90deg,#7d6a96,#b9a7c9);width:0%"></i></div>
         <p id="rivalMind" class="fine"></p>
+        <div id="endlessInfo" hidden></div>
         <div class="priobtns" id="rivalBtns" hidden>
           <button type="button" data-act="raid">⚔ Najazd banitów (40) <span class="fine">,</span></button>
           <button type="button" data-act="stir">◉ Pobudka ryjowca (30) <span class="fine">.</span></button>
@@ -223,6 +225,14 @@
       <p class="goalLine">🎯 <b>Zbuduj hutę przy drodze.</b> Tragarze sami przyniosą żaropył z popieliska do składu.<br>🏰 Budujesz na <b>skale</b> · zbierasz na <b>popielisku</b> · łączysz <b>drogami</b>.</p>
       <button class="bigbtn" id="btnContinue" hidden>▶ &nbsp;Kontynuuj zapis</button>
       <button class="bigbtn" id="btnBackToGame" hidden>✕ &nbsp;Wróć do gry</button>
+      <div id="modeCards" role="tablist" aria-label="Tryb gry: kampania, endless albo wolna gra">
+        <button type="button" data-modecard="campaign" class="on" role="tab" aria-selected="true"><b>⚔ Kampania</b><span>misje i historia</span></button>
+        <button type="button" data-modecard="endless" role="tab" aria-selected="false"><b>♾ Endless</b><span>mapa rośnie bez końca</span></button>
+        <button type="button" data-modecard="free" role="tab" aria-selected="false"><b>🗺 Wolna gra</b><span>plansza i przeciwnik</span></button>
+      </div>
+      <p id="modeSummary"></p>
+      <button class="bigbtn" id="btnBigPlay" type="button">▶ &nbsp;Graj</button>
+      <button class="ghostbtn" id="btnMoreStart" type="button" aria-expanded="false">⚙ Więcej opcji: misje, plansze, seed, przeciwnik</button>
       <div id="startTabs" role="tablist" aria-label="Kampania albo wolna gra">
         <button type="button" data-starttab="campaign" class="on" role="tab" aria-selected="true">⚔ Kampania</button>
         <button type="button" data-starttab="free" role="tab" aria-selected="false">🗺 Wolna gra · plansze</button>
@@ -238,6 +248,26 @@
         <div id="decisionTree"></div>
       </div>
       <div id="freePanel" hidden>
+        <p style="margin:8px 0 0"><b>♾ Bez końca (endless) i multiplayer</b></p>
+        <div class="selrow" id="endlessRow">
+          <button type="button" class="selbtn on" data-endless="0"><b>Klasyczna plansza</b>jedna danina kończy grę</button>
+          <button type="button" class="selbtn" data-endless="1"><b>♾ Endless</b>mapa rośnie chunkami, etapy daniny bez końca</button>
+        </div>
+        <div id="endlessBox" hidden>
+          <p class="fine" style="margin:6px 0">Po każdym etapie daniny mapa rośnie o nowy chunk (wschód / południe) z seeda: nowe skały, bogatsze złoża, frakcja i zagrożenia. Dyrektor zdarzeń SI reaguje na twój styl gry i co jakiś czas stawia decyzję z konsekwencją (panel Więcej → Rywal), a rywal rośnie w siłę z odległością. Przegrywasz tylko, gdy lenno wyschnie.</p>
+          <label class="seedLab" for="seedInput">Seed świata (ten sam seed = ten sam świat u znajomego)</label>
+          <div class="seedRow">
+            <input id="seedInput" type="text" inputmode="text" autocomplete="off" placeholder="np. tharune-7 — puste = losowy">
+            <button type="button" class="ghostbtn" id="btnSeedRandom">🎲 Losuj</button>
+          </div>
+          <label class="seedLab" for="codeInput">Kod ducha rywala (multiplayer asynchroniczny)</label>
+          <div class="seedRow">
+            <input id="codeInput" type="text" autocomplete="off" placeholder="Wklej kod ZAR1.… od znajomego">
+            <button type="button" class="ghostbtn" id="btnCodeImport">Wczytaj kod</button>
+          </div>
+          <p class="fine" id="ghostInfo" style="margin:6px 0 0"></p>
+          <p class="fine" style="margin:6px 0 0"><b>Co działa:</b> wspólny seed i duch rywala (wyścig na wynik, bez serwera) oraz hot-seat — 2 graczy na jednym urządzeniu (przeciwnik powyżej). <b>Multiplayer sieciowy na żywo nie działa</b> w tej statycznej wersji gry — kod gry jest przygotowany pod lockstep (komendy z playerId i deterministyczny seed), ale wymagałby serwera.</p>
+        </div>
         <p style="margin:10px 0 0"><b>Plansza</b> <span class="fine" id="mapUnlockInfo">nowe plansze odblokowuje kampania</span></p>
         <div id="mapGrid"></div>
         <p style="margin:8px 0 0"><b>Tryb</b></p>
@@ -402,7 +432,7 @@
 
       <h3>6. Większa mapa i mgła wojny</h3>
       <ul>
-        <li>Plansza ma <b>48×34 pola</b> — osada zaczyna na zachodzie, a wschód i południe kryje <b>mgła wojny</b> jak w Knights and Merchants: czarna ziemia jest nieodkryta, przyciemniona to teren znany z pamięci, jasna jest w zasięgu wzroku.</li>
+        <li>Plansza ma <b>48×34 pola</b> — osada zaczyna na zachodzie, a wschód i południe kryje <b>mgła wojny</b> jak w Knights and Merchants: czarna ziemia jest nieodkryta, przyciemniona to teren znany z pamięci, jasna jest w zasięgu wzroku. Twoje budynki i ludzie są zawsze widoczni — mgła kryje teren i wrogów, nie osadę.</li>
         <li><b>Zwiad:</b> kasztelan i wojsko widzą najdalej, tragarze i budowniczy bliżej, a wieże rycerza, baszty, latarnie i obserwatorium odsłaniają duży obszar na stałe. Wyślij oddział rozkazem <b>➜ Idź</b> w mgłę, by znaleźć nowe skały pod drugi skład i bogate złoża żaropyłu.</li>
         <li>Budować i kłaść drogi można tylko na odkrytej ziemi. Tragarze zbierają tylko z odkrytych złóż. Banici i ryjowiec wychodzą z mgły — na mapie i minimapie widać ich dopiero w zasięgu wzroku, więc wieże na rubieżach to też oczy lenna.</li>
       </ul>
@@ -417,6 +447,8 @@
       <ul>
         <li><b>Kampania</b>: 10 misji z historią, celami głównymi i dwoma celami dodatkowymi na gwiazdki (★). Danina kończy misję dopiero, gdy wszystkie cele główne są spełnione. Misje tworzą drzewo: akty II i III mają gałęzie równoległe, a ukończenie misji odblokowuje kolejne gałęzie grafu i plansze w wolnej grze; postęp zapisuje się na tym urządzeniu. Ostatnia misja to samotny sygnał: eksperymentami uczysz się rozmawiać z Talu, obcym sojusznikiem spod popielisk, i ratujesz kolonię osadników.</li>
         <li><b>Brama Popielisk</b>: starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach (cztery znaki przy nazwie planszy). Kampania odblokowuje adresy kolejnych plansz, a w panelu <b>Więcej → Brama</b> wybierzesz adres znak po znaku i wyślesz drużynę na odblokowany świat: koszt 15 wody i 20 żywności. Zwiad wraca po 60 s z mapą złoża i ciszą, handel po 90 s z zapasami budulca albo żywności, naukowcy po 110 s z wiedzą. Żaropyłu do daniny brama nie przywozi — noszą go tragarze. Tam też odpowiada echo Talu: powtórz trzy tony, by uczyć się wspólnego języka.</li>
+        <li><b>Synergie wrót:</b> brama jest rdzeniem lenna, nie tylko przyciskiem ekspedycji. Pary łańcucha postawione przy pierścieniu budzą <b>rezonans</b> (przebudzona → rezonująca → śpiewająca): skład+targ (Karawana bramna), wieża rosy+cysterna (Rosa wrót), oranżeria+piekarnia (Spichlerz światów), huta+kuźnia (Kuźnia pierścienia), kaplica+domy (Pieśń Talu) i wieża+koszary (Straż wrót) wzmacniają produkcję, tragarzy, ciszę i obronę. Ekspedycje ładują <b>ładunek adresu</b>: w endless adres znaków otwiera bogatszy chunk mapy, a aktywacja wrót przyciąga handel, sojusznika Talu albo zwiadowców Seweryna — dyrektor SI stawia wtedy decyzję. Stan synergii widać w panelu Więcej → Brama.</li>
+        <li><b>Dziedziczenie i odkrycia:</b> misje 1–3 uczą podstaw, <b>misja 4 otwiera pierwszy inny świat</b>, a <b>misja 9 łączy światy w jedno lenno</b> — wtedy część zapasów, tragarzy i budynków z dawnych światów przechodzi pod jeden sztandar. Każda misja i chunk endless losuje <b>2–3 karty odkryć tylko na ten etap</b>: wyjątkowe budynki, jednostki (jeźdźcy, procarze Talu, strażnicy wrót, medycy), <b>łańcuch broni</b> ruda → huta → kuźnia → zbrojownia → koszary oraz <b>światy przez wrota</b> — wodny, zielony, lodowy i wulkaniczny, każdy z własną ekonomią, zagrożeniem i synergią z bramą. Karty i <b>kodeks odkryć</b> znajdziesz w panelu Więcej → Brama; odkrywaj świat Żaropyłu, bo następny etap losuje inne karty.</li>
         <li><b>Plansze</b> (10): Płaskowyż Tharune, Dolina rosy, Popielne równiny, Wyspy popielisk, Granica seniora, Kanion Seweryna, Twierdza Kazimira, Krater ryjowca, Korona Aurona i Archipelag sygnału — każda misja kampanii ma własną planszę, z innym układem skały, dolin, grobli i złóż oraz własną barwą ziemi i roślinnością. <b>Spokojny rozwój</b>: bez banitów, ryjowiec śpi głębiej. <b>Wyzwanie</b>: banici wcześniej i hałas ×1,2; danina +20% tylko w wolnej grze (w kampanii cel misji jest stały).</li>
         <li><b>Komputer adaptacyjny</b>: rywal-lennik ściga się o daninę, rozpoznaje twój styl (rush, obronny, gospodarczy, ekspansywny), szacuje skill z tempa daniny i dobiera kontrtaktykę: najazdy, budzenie ryjowca albo wyścig daniny. Pamięta styl między grami w tej sesji.</li>
         <li><b>2 graczy (hot-seat)</b>: gracz 2 wydaje akcje rywala przyciskami albo klawiszami <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd>, wydając wpływ, który odnawia się sam.</li>
@@ -438,6 +470,13 @@
         <li><b>12 narzędzi</b> w głównym trybie: droga, wieża rosy, cysterna, kamieniołom, huta, oranżeria, piekarnia, chaty, wieża rycerza, skład, koszary i rozbiórka. Misja <b>Granica seniora</b> odblokowuje dodatkowe budynki rzemiosła, obrony, morale i ciszy <b>na stałe</b> — zostają w kolejnych misjach i wolnej grze (plansze Granica, Twierdza, Krater i Korona mają je od razu). Dodatki gromadzą paczki zasobów, które do składu noszą tragarze.</li>
         <li><b>Jeden cel naraz:</b> chip 🎯 nad mapą pokazuje następny krok; kryzys (brak drogi, wody, żywności) przebija kolejkę. Alarm sam prowadzi kamerę do problemu.</li>
         <li><b>Lektor</b> mówi tylko w intro i przy ważnych alarmach: atak banitów, polowanie ryjowca, koniec wody i koniec gry.</li>
+      </ul>
+      <h3>11. ♾ Endless, dyrektor SI i multiplayer</h3>
+      <ul>
+        <li><b>Endless (wolna gra):</b> danina nie kończy gry. Każdy etap podnosi cel i dokłada <b>chunk mapy</b> na wschodzie albo południu, generowany deterministycznie z seeda świata: nowe skały połączone groblą, bogatsze złoża żaropyłu, frakcja (Gildia, Talu, Lud, Senior, Seweryn albo Kazimir) i silniejsze zagrożenia. Chunk odsłania też zwiad, gdy odkryjesz większość planszy. Dla wydajności telefonu mapa rośnie do limitu, a potem etapy odsłaniają nowe złoża na znanej ziemi — gra i tak nie ma końca. Przegrywasz tylko przez wyschnięcie lenna.</li>
+        <li><b>Dyrektor zdarzeń SI:</b> co ok. minutę wybiera zdarzenie pod twój styl (rush, obronny, gospodarczy, ekspansywny) i stan lenna: susza, karawana, zwiadowcy Seweryna, niespokojny ryjowiec, echo Talu, kontrakt Gildii, osadnicy, sztorm rosy, a co drugie zdarzenie to <b>decyzja gracza</b> z widoczną konsekwencją (kontrakt, osadnicy, racje wody, myto Seweryna, pieśń Talu — przyciski w panelu Więcej → Rywal, 45 s na wybór). Rywal Kazimir też rośnie z etapami, a najazdy robią się liczniejsze — grind bez obrony, wody i ciszy przestaje działać.</li>
+        <li><b>Multiplayer — co działa:</b> <b>wspólny seed</b> (ten sam świat u znajomego), <b>duch rywala</b> i kod wyniku ZAR1.… do wymiany (wyścig asynchroniczny: kto szybciej i dalej zajdzie na tym samym seedzie) oraz <b>hot-seat</b>, czyli 2 graczy na jednym urządzeniu. <b>Sieciowy multiplayer na żywo nie działa</b> w statycznej wersji — wymagałby serwera; kod ma granicę pod lockstep (deterministyczny seed, komendy z playerId, dziennik komend).</li>
+        <li><b>Lektor po angielsku:</b> w wersji EN ten sam głęboki, filmowy głos władcy mówi po angielsku — intro, alarmy oraz kwestie endless i multiplayera (etap, nowy chunk, rywal, duch rywala, dyrektor SI) nagrano jako pliki <b>narrator-en-*.mp3</b> i przełączają się z językiem gry. Po polsku kwestie endless pokazuje tekst kronikarza w dzienniku i panelu rywala, a polskie nagrania intro i alarmów pozostają bez zmian.</li>
       </ul>
       <button class="bigbtn" id="btnRulesClose">Zamknij kodeks</button>
     </div>
@@ -470,5 +509,8 @@
 <script src="assets/js/20b-fog-exploration.js"></script>
 <script src="assets/js/21-main-loop.js"></script>
 <script src="assets/js/22-i18n.js"></script>
+<script src="assets/js/23-endless-multiplayer.js"></script>
+<script src="assets/js/24-gate-synergy.js"></script>
+<script src="assets/js/25-discoveries.js"></script>
 </body>
 </html>
