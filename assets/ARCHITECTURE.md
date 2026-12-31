@@ -42,11 +42,31 @@ assets/js/                  logika gry, moduły ładowane w kolejności numerów
   18-render-walls.js        faktury ścian budynków
   19-render-buildings.js    detal budynków w stylu intro
   20-render-draw.js         culling i główna funkcja draw()
-  20b-fog-exploration.js    mgła wojny: odkrywanie planszy 48×34 (jak w K&M)
+  20b-fog-exploration.js    mgła wojny (jak w K&M): czarne nieodkryte,
+                            przyciemniona pamięć, jasny wzrok; własne
+                            budynki/ludzie zawsze nad mgłą (moduł 20),
+                            budowanie tylko na odkrytej (moduł 07),
+                            minimapa z % odkrycia (moduł 14)
   21-main-loop.js           start gry, pętla: stały tick symulacji, płynny render
   22-i18n.js                tłumaczenia PL/EN
+  23-endless-multiplayer.js ♾ endless: chunki mapy z seeda, dyrektor
+                            zdarzeń SI, frakcje chunków, duch rywala
+                            i kod ZAR1 (multiplayer asynchroniczny)
+  24-gate-synergy.js        ◉ Brama jako rdzeń synergii: pary budynków
+                            przy wrotach, rezonans, ładunek adresu,
+                            wydarzenia i decyzja aktywacji wrót
+  25-discoveries.js         ✦ odkrycia 2–3 na misję/chunk, kodeks,
+                            biomy światów, łańcuch broni, dziedziczenie
+                            i łączenie światów (misja 4 / misja 9)
 assets/spr-*.webp, prop-*.webp, tex-*.webp   grafiki
-assets/narrator-v3-*.mp3                     nagrania lektora
+assets/narrator-v3-*.mp3                     nagrania lektora PL (chronione)
+assets/narrator-en-*.mp3                     nagrania lektora EN tym samym
+                                             głosem (intro, alarmy, endless)
+assets/*.md                                  dokumentacja: LOGIKA_GRY,
+                                             EKONOMIA, PRZEBIEG_GRY,
+                                             POSTACIE_BUDOWLE,
+                                             STEROWANIE_EKRANY — aktualizować
+                                             przy każdej zmianie
 ```
 
 ## Zasady pracy z modułami
@@ -68,9 +88,95 @@ assets/narrator-v3-*.mp3                     nagrania lektora
   w `index.html` + wpis w tym dokumencie.
 - Grafiki sprite'ów i głos lektora są zatwierdzone przez właściciela gry —
   nie zastępować ich rysunkiem wektorowym ani innym głosem.
+- Endless (moduł 23) rośnie chunkami: GW/GH zmieniają się w trakcie gry,
+  więc każdy nowy bufor zależny od rozmiaru mapy musi umieć powstać od
+  nowa po zmianie wymiarów (BFS, siatki budynków/dróg, mgła, wypiek
+  terenu — rozdzielczość wypieku spada z polem mapy dla telefonu).
+  Nowa gra zawsze wraca do 48×34. Chunk jest deterministyczny z seeda,
+  więc autosave odtwarza teren replayem kierunków chunków.
 
 ## Szybka lista regresji po zmianie
 
-Start gry → kampania → postaw budynek przy drodze → tragarze noszą
-surowce → obrót i zoom kamery → zapis i wczytanie → koniec misji.
-Sprawdzić na szerokości telefonu i komputera, bez błędów w konsoli.
+Start mobilny (3 karty + wielkie Graj) → kampania → mgła: czarna
+nieodkryta, przyciemniona pamięć, jasny wzrok, własne budynki na
+jasno, minimapa z % odkrycia, budowa w mgle odrzucona → postaw
+budynek przy drodze (etapy budowy, kurz) → tragarze noszą, budynki
+pracują (dym, woda, koła) → Brama: synergie i karty odkryć →
+tragarze noszą surowce → obrót i zoom kamery → zapis i wczytanie
+(odkryta ziemia wraca) → koniec misji.
+Sprawdzić na szerokości telefonu (390 px) i komputera, bez błędów
+w konsoli.
+
+Aktualizacja 31.12.2026: moduł 25 trzyma `MISSION_WORLDS` (stały
+świat misji 4–10, m9 = `zlaczone`) i gwarantuje kartę świata wśród
+odkryć; biom wchodzi w klucz wypieku terenu (moduł 16, tint ziemi,
+m9 ćwiartkami) i skład flory (moduł 17). Zbrojownia (`zbrojownia`)
+to budynek katalogu dostępny tylko z kartą odkrycia (moduł 06,
+sprite `spr-zbrojownia.webp`).
+
+Aktualizacja 31.12.2026 (czarna plansza na GitHub Pages + język
+z linku): screenshot z telefonu pokazywał żywy HUD/menu i pustą,
+ciemną planszę (kolor tła CSS canvasu = bitmapa niepomalowana
+albo wyczyszczona resize'em). Start gry/misji/zapisu ustawia teraz
+kamerę na osadzie przez `camHomeSoon()` (moduł 13): `camHome()`
+najpierw wymusza `resize(true)`, a kadr powtarza się po 60/240/
+700 ms, o ile gracz ani alarm nie przejęli kamery. `resize()`
+(moduł 14) po zmianie rozmiaru canvasu przerysowuje od razu
+zawsze, pętla (moduł 21) łapie błędy symulacji/rysunku i maluje
+dalej, a utrata kontekstu canvasu (`contextlost/restored`)
+kończy się repaintem osady. Linki CSS/JS w `index.html` mają
+`?v=…` — **przy każdej publikacji na GitHub Pages podnieś tę
+wersję we wszystkich linkach naraz**, inaczej cache telefonu
+miesza stary JS z nowym HTML. Parametr `?lang=en` / `?lang=pl`
+w linku ustawia język startu (wygrywa z zapisem na urządzeniu
+i zapisuje wybór; inna wartość ignorowana): EN nazywa się
+**Emberdust: Tharune Colony** (tytuł dokumentu, ekran startowy,
+intro), PL bez zmian **Żaropył — Lenno Tharune**. Sprite'y
+i lektor bez zmian.
+
+Aktualizacja 31.12.2026 (pusta fioletowa plansza na telefonie,
+EN, cel „Connect the smelter…”): fioletowy gradient malował
+tylko awaryjny catch pętli, więc `draw()` padał co klatkę,
+a catch zamalowywał nawet narysowany teren. Render jest teraz
+odporny na awarię jednej warstwy: moduł 20 rysuje każdą
+warstwę i każdy byt przez `safeLayer()` (błąd mgły, atmosfery
+albo jednego budynku nie kasuje planszy, stan ctx wraca do
+kamery), a gdy główny `draw()` padnie mimo to, pętla (moduł 21)
+rysuje `drawEmergencyBoard()` — teren i malowane sprite'y
+budynków wprost, nigdy sam gradient. Watchdog co ~2 s wykrywa
+utratę kontekstu canvasu bez zdarzenia i serię błędów warstw:
+`invalidateRenderCaches()` wypieka teren/mgłę/tło/kompozyty od
+nowa; powrót z tła wymusza `resize(true)` + repaint. Wczytanie
+zapisu (moduł 15) sanityzuje byty: nieznany typ budynku albo
+współrzędne NaN wypadają z zapisu zamiast wysadzać render,
+kamera kontynuacji startuje na północ. Wszystkie linki CSS/JS
+mają jedną wersję `?v=20261231-pages6` — przy publikacji
+podnoś ją we wszystkich naraz. Sprite'y i lektor bez zmian.
+Test: świeży zapis → misja 1 → huta → przeładowanie →
+Kontynuuj (EN) na szerokości telefonu; plansza z terenem
+i budynkami, bez błędów konsoli.
+
+Aktualizacja 31.12.2026 (goła plansza z rombów na GitHub Pages,
+bez tekstur, roślin i ludzików): przyczyną nie był brak grafik,
+tylko awaryjny render maskujący błąd — catch pętli unieważniał
+wszystkie cache'e i malował `drawEmergencyBoard()` (romby +
+kropki ludzi) nawet na poprawnie narysowaną malowaną planszę,
+a watchdog kasował cache'e po każdym błędzie warstwy, wymuszając
+ciężkie wypieki terenu i presję GPU w pętli. Dodatkowo każdy
+`onload` grafiki z Pages wymuszał pełny redraw i wypiek terenu
+(setki MB alokacji canvasu przy starcie). Teraz: awaryjna plansza
+maluje się tylko, gdy nic się nie narysowało (`_drawPainted`,
+`drawOrEmergency()` w module 21), watchdog reaguje tylko na
+utratę kontekstu canvasu, redraw po wczytaniu grafik jest
+sklejany do jednego (`assetLoadedRedraw`, moduł 02), canvasy
+pośrednie wypieku terenu/dróg są zwalniane od razu, zerowe
+bitmapy cache'ów nie trafiają do `drawImage`, a brak
+budowniczego/ryjowca/list bytów w starym zapisie nie wysadza
+`draw()` poza `safeLayer()`. Przycisk EN to „Play — mission N”
+(etykieta budowana w języku gry w module 15; tłumacz modułu 22
+normalizuje twardą spację `&nbsp;`, która omijała słownik).
+Wszystkie linki CSS/JS mają wersję `?v=20261231-pages6`.
+Sprite'y i lektor bez zmian. Przy publikacji na GitHub Pages
+wgraj WSZYSTKIE zmienione pliki (index.html, moduły 02, 15, 16,
+17, 18, 19, 20, 20b, 21, 22 i oba ARCHITECTURE*.md), nie tylko
+index — mieszane wersje modułów wracają do gołej planszy.
