@@ -129,7 +129,8 @@ function updateRaids(dt){
   }
   if(S.t>=S.nextRaidT){
     S.raidWarned=false; S.raidCount++; S.stats.raids++;
-    var count=clamp(1+Math.floor(S.spice/45)-(S.raidWeaken||0),1,3);
+    var count=clamp(1+Math.floor(S.spice/45)-(S.raidWeaken||0),1,
+      3+(S.endless?Math.min(3,Math.floor(S.endless.stage/2)):0)); /* ♾ dalej = liczniejsze najazdy */
     S.raidWeaken=0;
     for(var i=0;i<count;i++) spawnRaider(i);
     sfx('alarm',GW-3,8,1);
@@ -241,7 +242,8 @@ function spawnRaider(i){
     } else best={x:sx,y:sy,path:null};
   }
   if(!best) best={x:GW-1,y:clamp(7+i,1,GH-2),path:null};
-  var r={x:best.x,y:best.y,path:[],state:'approach',hp:3,maxhp:3,loot:null,amount:0,
+  var _rhp=3+(S.endless&&S.endless.stage>=3?1:0)+(S.endless&&S.endless.stage>=6?1:0);
+  var r={x:best.x,y:best.y,path:[],state:'approach',hp:_rhp,maxhp:_rhp,loot:null,amount:0,
     bob:simRandom()*6,dir:-1,flash:0,ownerId:1,name:'Banita Seweryna',targetWh:w};
   if(best.path) setPath(r,best.path);
   else if(w){

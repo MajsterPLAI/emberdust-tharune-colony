@@ -125,7 +125,7 @@ var CAMPAIGN=[
   opt:[['time',780,'Ukończ misję w 13 minut'],
        ['noStolen',0,'Nic nie ukradziono: żaden banita nie wyniósł łupu']]},
  {id:'m4',req:['m3'],act:'Akt II',map:'wyspy',mode:'standard',opp:'none',goal:90,who:'tomasz',title:'Wyspy popielisk',
-  brief:'Tomasz z Ciosu mierzy groble między wyspami: „Każda wyspa to osobne lenno, kasztelanie. Postaw drugi skład na wschodniej wyspie, a tragarze przestaną tracić dzień na marsz.”',
+  brief:'Brama Popielisk otwiera się po raz pierwszy na inny świat: Morze Rosy zalewa wyspy mgłą i turkusem, a jego karta odkrycia czeka w panelu Bramy. Tomasz z Ciosu mierzy groble między wyspami: „Każda wyspa to osobne lenno, kasztelanie. Postaw drugi skład na wschodniej wyspie, a tragarze przestaną tracić dzień na marsz.”',
   epi:'Groble tętnią życiem, a wschodnia wyspa ma własny skład. Tomasz wbija ostatni palik i uśmiecha się pod wąsem.',
   obj:[['spice',90,'Zgromadź daninę: 90 żaropyłu'],
        ['build','warehouse',2,'Postaw drugi skład kupiecki na wyspie'],
@@ -165,7 +165,7 @@ var CAMPAIGN=[
   opt:[['quiet',70,'Cisza w kraterze: hałas nigdy nie przekroczy 70%'],
        ['noEaten',0,'Nikt nie zginął: żaden tragarz pożarty']]},
  {id:'m9',req:['m7','m8'],act:'Akt III',map:'korona',mode:'wyzwanie',opp:'ai',goal:150,who:'auron',title:'Ostatnia danina',
-  brief:'Finał na Koronie Aurona: dwa skalne ramiona i korytarz popieliska między nimi, a najbogatsze złoże na samym wschodzie. Auron żąda daniny większej niż kiedykolwiek, Kazimir ściga się o nią z tobą, a banici idą wcześniej niż zwykle. Wszystko, czego nauczyłeś się na Tharune, przyda się teraz naraz.',
+  brief:'Światy łączą się w jedno lenno: dorobek dawnych misji — zapasy, tragarze i budynki — przechodzi pod jeden sztandar, a ziemia Korony nosi barwy wszystkich światów naraz. Finał na Koronie Aurona: dwa skalne ramiona i korytarz popieliska między nimi, a najbogatsze złoże na samym wschodzie. Auron żąda daniny większej niż kiedykolwiek, Kazimir ściga się o nią z tobą, a banici idą wcześniej niż zwykle. Wszystko, czego nauczyłeś się na Tharune, przyda się teraz naraz.',
   epi:'„Radomirze, kasztelanie Tharune. Danina przyjęta. Lenno jest twoje — na zawsze.” Kronika zamyka się, a pod popiołem ryjowiec śpi dalej.',
   obj:[['spice',150,'Zgromadź ostatnią daninę: 150 żaropyłu'],
        ['build','warehouse',2,'Dwa składy kupieckie na ramionach korony'],
@@ -305,8 +305,11 @@ function missionStars(mission){
 }
 
 /* ---------- postacie i kronika (cała historia lenna) ----------
-   Portrety rysowane wektorowo z parametrów postaci: twarz, włosy,
-   strój/zbroja, godło i atrybut — ten sam styl co sylwetki na mapie. */
+   Portrety postaci: malowane, szczegółowe obrazy
+   assets/portrait-<id>.webp (560×672) — wczesne średniowiecze
+   spotyka kosmos, ta sama paleta co keyart i sprite'y budynków.
+   Parametry skin/hair/cloth/emblem opisują tożsamość postaci
+   (kolory, godło, atrybut) i dawny wektorowy zastępnik poniżej. */
 var CHARACTERS={
   auron:{name:'Auron Vey',role:'Senior gwiezdny, władca Tharune',skin:'#d9a878',hair:'#e8e2d4',hairStyle:'beard',cloth:'#4a2c4e',trim:'#e8ac5c',emblem:'sun',quote:'„Lenno to nie dar. Lenno to próba.”',
     bio:'Władca, którego głos słyszysz w intro. Nadał ci płaskowyż Tharune i żąda daniny żaropyłu, zanim kupcy Gildii zamkną sezon. Sprawiedliwy, ale bezlitosny dla tych, którzy zawodzą.'},
@@ -356,6 +359,11 @@ var UNIT_TYPES={
 };
 var portraitSeq=0;
 function portraitSVG(kind){
+  /* malowane portrety postaci kroniki (nie sprite'y z mapy) */
+  if(CHARACTERS[kind]){
+    return '<img class="charPortrait" src="assets/portrait-'+kind+'.webp" alt="Portret: '+
+      CHARACTERS[kind].name+'" decoding="async">';
+  }
   /* malowane sprite'y dla jednostek i budynków z mapy */
   if(['knight','spearman','archer','porter','builder','raider','warehouse','house',
       'wind','cistern','refinery','bakery','greenhouse','quarry','barracks','tower',

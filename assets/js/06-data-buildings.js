@@ -107,7 +107,10 @@ var NEW_BUILDINGS=[
  ['stajnia','Stajnia','wojsko',17,4,11,'hall','#8a6238','swords','wojsko +8% szybciej, tragarze +3%','boksy, siodła i wozy zaprzężone w muły popieliskowe',{soldier:0.08,porter:0.03}],
  ['obserwatorium','Obserwatorium','wojsko',28,7,15,'dome','#4a2c4e','coin','zasięg wież +0,3','kopuła z mosiężnym teleskopem Gildii',{tower:0.3}],
  ['pomnik','Pomnik seniora','wojsko',24,8,15,'crystal','#e8ac5c','coin','morale +5','obelisk z bazaltu ze złotym słońcem Aurona',{morale:5}],
- ['latarnia','Latarnia żaropyłu','wojsko',26,6,14,'tower','#ff8f2e','flame','zasięg wież +0,4, morale +2','wieża z płomieniem żaropyłu widocznym z popielisk',{tower:0.4,morale:2}]
+ ['latarnia','Latarnia żaropyłu','wojsko',26,6,14,'tower','#ff8f2e','flame','zasięg wież +0,4, morale +2','wieża z płomieniem żaropyłu widocznym z popielisk',{tower:0.4,morale:2}],
+ /* ✦ budynek wyłącznie z karty odkrycia (moduł 25): w katalogu tylko
+    w etapie, w którym wylosowano Zbrojownię pierścienia */
+ ['zbrojownia','Zbrojownia pierścienia','podstawowe',18,5,12,'hall','#a83226','swords','✦ odkrycie: szkolenie +8%, wojsko +4% (łańcuch broni)','stojaki włóczni i łuków, skórzane tarcze i kuźnia pierścienia',{train:0.08,soldier:0.04}]
 ];
 NEW_BUILDINGS.forEach(function(n){
   DEFS[n[0]]={name:n[1],cat:n[2],cost:n[3],stone:n[4],time:n[5],shape:n[6],color:n[7],
@@ -138,6 +141,9 @@ function lateToolsUnlocked(){
   return !!(typeof S!=='undefined'&&S&&SCENARIOS[S.scenario]&&SCENARIOS[S.scenario].lateTools);
 }
 function toolAvailable(t){
+  if(t==='zbrojownia')
+    return !!(typeof S!=='undefined'&&S&&S.discoveries&&
+      S.discoveries.indexOf('zbrojownia')>=0);
   if(CORE_TOOLS.indexOf(t)>=0) return true;
   if(CUT_TOOLS.indexOf(t)>=0) return false;
   return lateToolsUnlocked()&&LATE_TOOLS.indexOf(t)>=0;
@@ -149,7 +155,8 @@ function refreshBuildCatalog(){
   if(!late) buildCat='podstawowe';
   setBuildCat(buildCat);
   var head=document.querySelector('#buildHead .bhTitle');
-  if(head) head.textContent=late?'🔨 Budowa — rdzeń + dodatki (odblokowane na stałe)':'🔨 Budowa — 12 narzędzi lenna';
+  var disc=toolAvailable('zbrojownia');
+  if(head) head.textContent=late?'🔨 Budowa — rdzeń + dodatki (odblokowane na stałe)'+(disc?' + ✦ Zbrojownia':''):'🔨 Budowa — 12 narzędzi lenna'+(disc?' + ✦ Zbrojownia pierścienia':'');
 }
 /* suma efektów nowych budynków (tylko podłączone drogą), z limitami */
 var _fxCache=null,_fxAt=-9,_fxCount=-1,_fxFor=null;
@@ -163,6 +170,15 @@ function bldFx(){
     if(!buildingConnected(b)) return;
     Object.keys(d.fx).forEach(function(k){ fx[k]=(fx[k]||0)+d.fx[k]; });
   });
+  if(typeof discoveryFx==='function'){
+    var dfx=discoveryFx();
+    Object.keys(dfx).forEach(function(k){ fx[k]=(fx[k]||0)+dfx[k]; });
+  }
+  if(typeof gateSynergy==='function'){
+    var gfx=gateSynergy().fx;
+    Object.keys(gfx).forEach(function(k){ fx[k]=(fx[k]||0)+gfx[k]; });
+    if(S.gateGuardT>0) fx.raiderSlow=(fx.raiderSlow||0)+0.08;
+  }
   var caps={work:0.25,porter:0.35,builder:0.35,soldier:0.30,train:0.60,prod:0.30,
             morale:18,tower:1.6,noiseDecay:0.9,drinkSave:0.35,eatSave:0.35,raiderSlow:0.25};
   Object.keys(caps).forEach(function(k){ if(fx[k]>caps[k])fx[k]=caps[k]; });

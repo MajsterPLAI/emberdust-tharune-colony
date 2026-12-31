@@ -35,6 +35,24 @@ var PERF_MOBILE = (window.matchMedia&&matchMedia('(pointer:coarse)').matches)||
   window.innerWidth<=980||(navigator.deviceMemory&&navigator.deviceMemory<=4)||
   (navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||
   (navigator.connection&&navigator.connection.saveData);
-if(PERF_MOBILE) dprCap=1.5;
+if(PERF_MOBILE) dprCap=1.75; /* było 1,5: canvas był rozciągany przez przeglądarkę i cała plansza miękka */
 var PERF_STATS={fps:0,drawMs:0,frames:0,lastReport:0,fogBakes:0,fogMs:0};
+/* Ostrość przy zbliżeniu: malowane sprite'y mają 480–640 px, czyli więcej
+   niż budynek zajmuje na ekranie telefonu nawet przy dużym zoomie —
+   miękkość brała się z wypieków kompozytów ograniczonych do ss=1,5
+   niezależnie od zooma (przy zoomie 2,2 potrzeba ss≈3,3). renderSS
+   liczy supersampling z zooma i DPR, z sufitem zależnym od kosztu
+   warstwy: małe kompozyty (budynek, podwórko, prop) idą wysoko, wielkie
+   warstwy całej planszy (klify) ostrożniej, miękkie (terytorium) nisko.
+   Kubełek co 0,5, więc szczypanie nie wypieka co klatkę. */
+var dprBoost=0, dprBoostBlockedUntil=0;
+function renderSS(mobileCap,desktopCap){
+  var z=(typeof cam!=='undefined'&&cam&&cam.zoom)||1;
+  var cap=PERF_MOBILE?mobileCap:desktopCap;
+  return Math.min(cap,Math.max(1,Math.round(z*DPR*2)/2));
+}
+function sharpCtx(g){
+  g.imageSmoothingEnabled=true;
+  try{ g.imageSmoothingQuality='high'; }catch(e){}
+}
 

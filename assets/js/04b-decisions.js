@@ -493,8 +493,8 @@ function renderDecisionTree(){
     var ev=chosenOption('ev-'+m.id);
     return '<span class="treeNode'+(done?' done':(unlocked?' open':' locked'))+'" title="'+m.title+'">'+
       (done?'✓':(unlocked?'▶':'🔒'))+' '+(x.i+1)+'. '+m.title+
-      (dec?'<span class="treeDec">🌳 '+dec.title+'</span>':'')+
-      (ev?'<span class="treeDec ev">✦ '+ev.title+'</span>':'')+
+      (dec&&dec.title?'<span class="treeDec">🌳 '+dec.title+'</span>':'')+
+      (ev&&ev.title?'<span class="treeDec ev">✦ '+ev.title+'</span>':'')+
       '</span>';
   }
   function byId(id){

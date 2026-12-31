@@ -178,10 +178,12 @@ function expeditionReward(e){
     else { var fd=18+Math.round(simRandom()*12); S.food=Math.min(foodCap(),S.food+fd); gain='+'+fd+' żywności od kupców zza bramy'; }
   }
   log('◉ Ekspedycja wraca przez bramę ze świata „'+dest.name+'” ('+dest.addr+'): '+gain+'.');
+  if(typeof gateExpeditionReturned==='function') gateExpeditionReturned(e.team);
   hintFlash('◉ Ekspedycja wróciła: '+gain+'.');
 }
 function expeditionTick(dt){
   if(S.expeditionCd>0) S.expeditionCd-=dt;
+  if(S.gateGuardT>0) S.gateGuardT-=dt;
   if(S.workBoostT>0) S.workBoostT-=dt;
   var e=S.expedition;
   if(!e) return;
@@ -260,6 +262,8 @@ function renderExpedition(force){
     info.textContent='Adres tego świata: '+(SCENARIOS[S.scenario].addr||'')+
       '. Zwiad wraca z mapą i ciszą, handel z zapasami, naukowcy z wiedzą. Daniny brama nie przywozi — noszą ją tragarze.';
   }
+  if(typeof gateSynergySummary==='function')
+    info.textContent+=' '+gateSynergySummary();
 }
 /* ---------- Echo Talu: eksperyment komunikacyjny ----------
    Samotna misja i obcy sojusznik: Talu odpowiada trzema tonami,
@@ -403,7 +407,8 @@ function openOverlay(id){
 function closeOverlay(id){
   document.getElementById(id).hidden=true;
   var startOpen=!document.getElementById('ovStart').hidden;
-  if(S.started&&!S.over&&!startOpen&&document.getElementById('ovStoryEvent').hidden){
+  var pauseOpen=!document.getElementById('ovPause').hidden;
+  if(S.started&&!S.over&&!startOpen&&!pauseOpen&&document.getElementById('ovStoryEvent').hidden){
     S.paused=false;
     var bp=document.getElementById('btnPause');
     bp.textContent='❚❚'; bp.classList.remove('on');
@@ -450,6 +455,7 @@ function stepSim(dt){
   updateMilitary(dt);
   storyTick(dt);
   updateOpponent(dt);
+  if(typeof updateEndless==='function') updateEndless(dt); /* ♾ dyrektor SI i chunki (moduł 23) */
   updateInspirations(dt);
   compactInPlace(S.floats,function(f){ f.t+=dt; return f.t<1.6; });
   compactInPlace(S.parts,function(p){
@@ -488,6 +494,12 @@ function drawEndChart(){
 }
 function endGame(won,reason){
   if(S.over) return;
+  /* ♾ endless: danina i rywal nie kończą gry — domykają etap,
+     mapa rośnie o chunk (moduł 23). Kończy tylko wyschnięcie. */
+  if(S.endless&&!S.mission&&(won||reason==='rival')&&
+     typeof endlessStageComplete==='function'){
+    endlessStageComplete(won,reason); return;
+  }
   /* danina gotowa, ale cele główne misji jeszcze nie: gra toczy się dalej,
      a chip celu pokazuje, czego brakuje (checkMission domknie misję) */
   if(won&&S.mission){
@@ -540,6 +552,7 @@ function endGame(won,reason){
     if(won){
       var stars=missionStars(mission);
       var availBefore=availableMissions();
+      if(typeof saveInheritance==='function') saveInheritance();
       CAMP.done[mission.id]=true;
       CAMP.stars[mission.id]=Math.max(CAMP.stars[mission.id]||0,stars);
       campSave();

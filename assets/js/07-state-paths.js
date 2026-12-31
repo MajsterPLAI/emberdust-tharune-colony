@@ -8,17 +8,38 @@ function newGame(scenarioId,modeId,opponentId,missionId){
   var sc=SCENARIOS[scenarioId||chosenScenario]||SCENARIOS.lenno;
   var md=MODES[modeId||chosenMode]||MODES.standard;
   var mission=missionId?missionById(missionId):null;
-  genTerrain(sc);
+  /* ♾ endless (moduł 23): mapa mogła urosnąć chunkami w poprzedniej
+     grze — każda nowa gra zaczyna od bazowych 48×34, a chunkami
+     rośnie tylko tryb endless w wolnej grze (nie kampania).
+     Seed świata zmienia teren bazowy i wszystkie chunki, więc ten
+     sam seed u znajomego daje ten sam świat (duch rywala). */
+  GW=48; GH=34;
+  if(_bfsPrev.length!==GW*GH){
+    _bfsPrev=new Int16Array(GW*GH); _bfsSeen=new Int32Array(GW*GH);
+    _bfsQueue=new Int16Array(GW*GH); _bfsGen=0;
+  }
+  var endlessInit=null, scEff=sc;
+  if(!mission&&typeof chosenEndless!=='undefined'&&chosenEndless){
+    var seedTxt=(typeof chosenSeed!=='undefined'&&chosenSeed)?String(chosenSeed).trim():'';
+    if(!seedTxt) seedTxt='tharune-'+Math.floor(Math.random()*90000+10000);
+    endlessInit={seed:seedTxt,seedNum:hashStr(seedTxt),stage:1,dirs:[],
+      factions:[],directorT:75,expandCd:0,gw:GW,gh:GH,events:0,
+      ghost:(typeof ghostTarget!=='undefined'&&ghostTarget&&ghostTarget.seed===seedTxt)?ghostTarget:null};
+    scEff={}; for(var _k in sc) scEff[_k]=sc[_k];
+    scEff.seed=endlessInit.seedNum;
+  }
+  genTerrain(scEff);
   S = {
     t:0, tick:0, speed:1, paused:true, over:false, won:false, started:false,
     scenario:scenarioId||chosenScenario, mode:modeId||chosenMode,
     opponent:opponentId||chosenOpponent, mission:mission?mission.id:null,
+    endless:endlessInit,
     missionDone:{}, maxNoise:0, expedition:null, expeditionCd:0,
     rival:{spice:0,influence:34,strategy:'rozpoznanie',difficulty:1,thinkT:4,actT:14,feast:0},
     metrics:{builds:0,roads:0,towers:0,economy:0,firstSpiceT:null,style:'nieznany',skill:0.5},
     goal:mission?mission.goal:Math.round(sc.goal*md.goalMul), noiseMul:md.noiseMul, raidsOn:md.raids,
     priority:'balanced',
-    rngState:sc.seed>>>0,
+    rngState:(endlessInit?endlessInit.seedNum:sc.seed)>>>0,
     water:sc.water, food:sc.food, stone:sc.stone, spice:0, noise:0, thirst:45, morale:85,
     buildings:[], roads:{}, queue:[], porters:[], soldiers:[], raiders:[], projectiles:[],
     militaryMode:'guard', trainType:'knight', selSoldiers:[], pendingOrder:null, patrolFirst:null,
@@ -33,6 +54,7 @@ function newGame(scenarioId,modeId,opponentId,missionId){
     alarm:false, lastAttack:null, idleIdx:0, milestoneTier:0,
     heroRespawn:0, heroLevel:1, heroXp:0, popularity:52, popWhy:'', popT:0,
     commandLog:[], connDirty:true, connRoads:{}, history:[], histT:0, beacon:null,
+    discoveries:[], biome:null, gateCharge:0, /* odkrycia, świat za bramą, ładunek adresu (moduły 24–25) */
     buildWaterNet:0, recruitFoodNet:0, /* jednorazowe wydatki — bilans HUD je pomija */
     tut:{active:false, step:0}
   };
@@ -48,6 +70,10 @@ function newGame(scenarioId,modeId,opponentId,missionId){
   for(var i=0;i<4;i++) spawnPorter(8.5,9);
   S.builder={name:'Tomasz z Ciosu',x:7,y:9,path:[],job:null,buildT:0,phase:'idle',bob:0,dir:1,ownerId:0};
   S.mods=null; S.eventShown=false;
+  /* Misja 1 uczy obiegu huta -> oranżeria: zapas żywności ma starczyć
+     na spokojną realizację celów po kolei, bez kryzysu głodu przed
+     pierwszą oranżerią (6 ludzi je 1/26 s: 36 żywności = ~2,5 min) */
+  if(mission&&mission.id==='m1') S.food+=20;
   if(mission&&typeof applyCampMods==='function') applyCampMods();
   spawnHero();
   if(S.opponent==='ai'&&PLAYER_PROFILE.games>0){
@@ -65,6 +91,12 @@ function newGame(scenarioId,modeId,opponentId,missionId){
   if(mission){
     log('⚔ Misja kampanii: '+mission.title+' ('+sc.name+'). Cele: '+
       mission.obj.map(function(o){return objParts(o).txt;}).join(' · ')+'.');
+  } else if(S.endless){
+    log('♾ Endless: '+sc.name+', seed „'+S.endless.seed+'”. Etap 1: danina '+S.goal+
+      ' — potem mapa urośnie o chunk, a cel wzrośnie. Koniec gry tylko przez wyschnięcie.');
+    if(S.endless.ghost) log('👻 Duch rywala na tym seedzie: etap '+S.endless.ghost.stage+
+      ', żaropył '+S.endless.ghost.spice+' w czasie '+Math.floor(S.endless.ghost.t/60)+':'+
+      (Math.floor(S.endless.ghost.t%60)<10?'0':'')+Math.floor(S.endless.ghost.t%60)+'. Pobić go!');
   } else log('Lenno nadane: '+sc.name+'. Zbuduj hutę żaropyłu przy drodze.');
   if(typeof resetFog==='function') resetFog();
   if(typeof refreshBuildCatalog==='function') refreshBuildCatalog();

@@ -181,7 +181,10 @@ function setBuildOpen(open){
   window.__openSideDrawer=openSide;
   window.__closeSideDrawer=closeSide;
   if(menu) menu.addEventListener('click',function(){
-    document.body.classList.toggle('ctrl-open'); sync();
+    /* ☰ Menu otwiera menu gry (pauza, wyjście, zmiana trybu,
+       ustawienia — moduł 15), nie siatkę ikonek sterowania */
+    document.body.classList.remove('ctrl-open'); sync();
+    if(typeof openPauseMenu==='function') openPauseMenu();
   });
   if(panels) panels.addEventListener('click',function(){
     if(document.body.classList.contains('side-open')) closeSide(); else openSide();
@@ -690,7 +693,7 @@ function refreshLogisticsExtras(){
     setHudText(pi,'Wydajność: '+Math.round(PERF_STATS.fps||0)+' FPS · rysowanie '+
       (PERF_STATS.drawMs||0).toFixed(1)+' ms · mgła '+(PERF_STATS.fogMs||0).toFixed(2)+
       ' ms/wypiek · canvas '+cv.width+'×'+cv.height+
-      ' · profil '+(PERF_MOBILE?'telefon (DPR ≤1,5, bez filtrów)':'pełny')+
+      ' · profil '+(PERF_MOBILE?'telefon (DPR ≤2,25 przy zbliżeniu, bez filtrów)':'pełny')+
       '. Jeśli gra przycina, zgłoś te liczby.');
   }
 }
@@ -959,9 +962,10 @@ function updateHUD(){
       setHudText(el.selName,d.name);
       setHudText(el.selBody,d.kind==='building'?buildingStatus(d.ref):
         (d.kind==='porter'?porterStatus(d.ref):d.body));
-      var pk=d.kind==='soldier'||d.kind==='squad'?(d.ref?figureSpriteFor(d.ref,d.ref.type):'knight'):
+      var pk=(d.kind==='soldier'&&d.ref&&d.ref.hero)?'kasztelan':
+        (d.kind==='soldier'||d.kind==='squad'?(d.ref?figureSpriteFor(d.ref,d.ref.type):'knight'):
         (d.kind==='porter'?figureSpriteFor(d.ref,'porter'):(d.kind==='raider'?figureSpriteFor(d.ref,'raider'):
-        (d.kind==='builder'?'builder':(d.kind==='building'?d.ref.type:null))));
+        (d.kind==='builder'?'builder':(d.kind==='building'?d.ref.type:null)))));
       if(pk){
         if(portraitEl.dataset.kind!==pk){ portraitEl.innerHTML=portraitSVG(pk); portraitEl.dataset.kind=pk; }
         portraitEl.hidden=false;
@@ -1009,7 +1013,9 @@ function drawMinimap(){
     if(spiceAmt[y][x]>0){ g.fillStyle='rgba(255,143,46,0.85)'; g.fillRect(x*cw+1,y*ch+1,cw-2,ch-2); }
     if(isRoad(x,y)){ g.fillStyle='#7a5a3c'; g.fillRect(x*cw+1,y*ch+ch/2-1,cw-2,2); }
     if(typeof fogVisible==='function'&&!fogVisible(x,y)){
-      g.fillStyle='rgba(12,9,24,0.48)'; g.fillRect(x*cw,y*ch,cw+0.5,ch+0.5);
+      /* pamięć na minimapie też wyraźnie ciemniejsza od wzroku;
+         własne budynki i ludzie rysowani są potem na jasno */
+      g.fillStyle='rgba(10,8,22,0.62)'; g.fillRect(x*cw,y*ch,cw+0.5,ch+0.5);
     }
   }
   S.buildings.forEach(function(b){
@@ -1078,7 +1084,7 @@ function resize(force){
   TW=tw; TH=TW/2;
   STAGE_W=w; STAGE_H=h;
   DETAIL=TW>=30?2:(TW>=22?1:0);
-  DPR=Math.min(dprCap,window.devicePixelRatio||1);
+  DPR=Math.min(dprCap+(typeof dprBoost!=='undefined'?dprBoost:0),window.devicePixelRatio||1);
   var pw=Math.round(w*DPR), ph=Math.round(h*DPR);
   var sizeChanged=(cv.width!==pw||cv.height!==ph);
   if(sizeChanged){ cv.width=pw; cv.height=ph; }
@@ -1089,11 +1095,14 @@ function resize(force){
   bgGrad=ctx.createLinearGradient(0,0,0,h);
   bgGrad.addColorStop(0,'#3a2440'); bgGrad.addColorStop(0.45,'#2c1c30'); bgGrad.addColorStop(1,'#1a1020');
   clampCam();
-  /* zmiana rozmiaru canvasu czyści go; pod nakładką startową pętla
-     rysuje rzadko, więc bez tego mapa nad arkuszem znikała do
-     następnego cyklu — przerysuj od razu */
-  if(sizeChanged&&typeof S!=='undefined'&&S&&typeof draw==='function'){
-    try{ if(fullOverlayOpen()) draw(); }catch(e){}
+  /* zmiana rozmiaru canvasu czyści go do przezroczystości (widać
+     samo ciemne tło CSS canvasu = „czarna plansza” przy żywym
+     HUD). Pętla pod nakładką rysuje rzadko, a na telefonie rAF
+     potrafi być przyduszony po starcie z GitHub Pages — przerysuj
+     od razu zawsze, nie tylko pod nakładką. */
+  if(sizeChanged&&typeof S!=='undefined'&&S&&typeof draw==='function'&&
+     !(typeof _menuCamFraming!=='undefined'&&_menuCamFraming)){
+    try{ draw(); }catch(e){}
   }
 }
 var resizeQueued=false;

@@ -45,52 +45,294 @@ function rotateCam(dir){ rotateCamBy(dir*Math.PI/2); }
    rozdzielczości, więc przy 5× na telefonie widać twarze, fryzury,
    dachówki, beczki i detale fasad */
 function zoomMax(){ return STAGE_W<700?5.2:4.4; }
+function zoomMin(){ return (typeof S!=='undefined'&&S&&S.endless)?0.12:0.20; } /* cała mapa 48×34 na telefonie ma fit ≈0,21 — min. zoom nie może go ucinać */
+function mapBBoxAt(angle){
+  var saved=cam.angle; cam.angle=angle;
+  var pts=[iso(-1.5,-1.5),iso(GW+0.5,-1.5),iso(-1.5,GH+0.5),iso(GW+0.5,GH+0.5)];
+  cam.angle=saved;
+  var bb={minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9};
+  pts.forEach(function(pt){
+    if(pt[0]<bb.minX)bb.minX=pt[0]; if(pt[0]>bb.maxX)bb.maxX=pt[0];
+    if(pt[1]<bb.minY)bb.minY=pt[1]; if(pt[1]>bb.maxY)bb.maxY=pt[1];
+  });
+  return bb;
+}
 function clampCam(){
-  cam.tz=clamp(cam.tz,0.42,zoomMax());
-  /* limity z rozmiaru dużej planszy: kamera ma dojechać do wschodnich
-     i południowych rubieży za mgłą, nie tylko wokół środka mapy */
-  var limX=Math.max(STAGE_W*0.35,(GW+GH)*TW/4*cam.tz-STAGE_W*0.16);
-  var limY=Math.max(STAGE_H*0.35,(GW+GH)*TH/4*cam.tz-STAGE_H*0.16);
-  cam.ttx=clamp(cam.ttx,-limX,limX);
-  cam.tty=clamp(cam.tty,-limY,limY);
+  cam.tz=clamp(cam.tz,zoomMin(),zoomMax());
+  /* granice z rzutu planszy przy bieżącym kącie: mapa zawsze trzyma
+     się kadru (nie ląduje mała w rogu nad pustą mgłą), a przy dużym
+     zoomie kamera nadal dojeżdża do rubieży za mgłą */
+  var bb=mapBBoxAt(cam.tAngle), z=cam.tz;
+  cam.ttx=clamp(cam.ttx,STAGE_W*0.10-bb.maxX*z,STAGE_W*0.90-bb.minX*z);
+  cam.tty=clamp(cam.tty,STAGE_H*0.08-bb.maxY*z,STAGE_H*0.92-bb.minY*z);
 }
 function zoomAt(mx,my,factor){
   var before=screenToBase(mx,my);
-  cam.tz=clamp(cam.tz*factor,0.42,zoomMax());
+  cam.tz=clamp(cam.tz*factor,zoomMin(),zoomMax());
   cam.ttx=mx-before[0]*cam.tz;
   cam.tty=my-before[1]*cam.tz;
   clampCam();
 }
 function camFit(){
-  /* cała duża plansza w kadrze (⌂ / Home): zoom dopasowany do
-     izometrycznego rombu 48×34, środek mapy na środku ekranu */
-  var fitW=STAGE_W/((GW+GH)*TW/2+TW*1.5);
-  var fitH=STAGE_H/((GW+GH)*TH/2+TW*2.2);
-  cam.tz=clamp(Math.min(fitW,fitH),0.42,1);
-  cam.ttx=0; cam.tty=0; cam.velX=0; cam.velY=0; cam.rotVel=0;
-  /* wyprostuj do najbliższej północy najkrótszą drogą */
-  cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
+  /* cała plansza w kadrze (⌂ / Home / kompas): fit liczony z rzutu
+     narożników mapy przy docelowym kącie, środek rzutu na środku
+     ekranu — mapa jest bohaterem, nie znaczkiem w rogu nad mgłą */
+  cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2; /* północ */
+  var bb=mapBBoxAt(cam.tAngle);
+  var bw=Math.max(1,bb.maxX-bb.minX), bh=Math.max(1,bb.maxY-bb.minY);
+  cam.tz=clamp(Math.min(STAGE_W*0.98/bw,STAGE_H*0.96/bh),zoomMin(),1);
+  cam.ttx=STAGE_W/2-(bb.minX+bb.maxX)/2*cam.tz;
+  cam.tty=STAGE_H/2-(bb.minY+bb.maxY)/2*cam.tz;
+  cam.velX=0; cam.velY=0; cam.rotVel=0;
+  clampCam();
 }
 /* start mobilny: arkusz zajmuje dół ekranu, więc kamera menu pokazuje
-   osadę w widocznym pasku mapy nad arkuszem, nie pusty horyzont */
+   osadę w widocznym pasku mapy nad arkuszem, nie pusty horyzont.
+   Kadr liczymy z rzeczywistej geometrii po ułożeniu layoutu, nie ze
+   stałego procentu wysokości: uproszczony arkusz startowy zaczyna się
+   ok. 60% wysokości (nie 43%), a po „Więcej opcji” albo z przyciskiem
+   „Kontynuuj” rośnie — stały kadr zostawiał szeroki czarny pas mgły
+   między osadą a arkuszem. Mierzymy więc arkusz, canvas i listwę
+   zasobów, środek odkrytej osady stawiamy w środku widocznego paska
+   między listwą a górną krawędzią arkusza, a zoom dobieramy do
+   wysokości paska, żeby odkryta ziemia go wypełniała. */
+/* proporcje malowanych sprite'ów budynków (wys./szer. plików
+   spr-*.webp): przy pierwszym kadrze menu grafiki mogą jeszcze nie
+   być wczytane (naturalWidth=0), a dach i tak ma się zmieścić —
+   bez tego kadr liczony przed load ucinał dachy u góry paska */
+var _menuSpriteAspect={warehouse:.942,house:.648,wind:1.488,cistern:.823,
+  refinery:.923,bakery:.947,greenhouse:.916,quarry:.856,barracks:.791,
+  tower:1.684,construction:.773,studnia:.867,akwedukt:.854,fontanna:.94,
+  sad:.892,spichlerz:.943,mlyn:1.021,wedzarnia:.998,pasieka:.803,
+  ciesielnia:.869,cegielnia:.972,kuznia:1.071,warsztat:.763,szklarnia:.909,
+  destylarnia:1.071,mennica:.983,karczma:1.024,targ:.774,kaplica:1.114,
+  szkola:1.075,laznia:.994,teatr:.83,ratusz:1.094,dzwonnica:1.208,
+  baszta:.947,palisada:.854,lazaret:.904,stajnia:.974,obserwatorium:1.198,
+  pomnik:1.026,latarnia:1.388,zbrojownia:1.071};
+function menuSettlementBBox(){
+  /* bbox odkrytej ziemi wokół osady (rdzeń do ~10 pól od składu):
+     dalszy zwiad i chunk-i endless nie oddalają kadru menu od osady,
+     a skan mgły idzie tylko przy przekadrowaniu menu, nie co klatkę */
+  var bb={minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9}, found=false;
+  if(typeof fogExploredArr!=='undefined'&&fogExploredArr){
+    for(var y=0;y<GH;y++)for(var x=0;x<GW;x++){
+      if(!fogExploredArr[y*GW+x]) continue;
+      var dx=x-9, dy=y-8;
+      if(dx*dx+dy*dy>100) continue;
+      var p=iso(x,y);
+      if(p[0]<bb.minX)bb.minX=p[0]; if(p[0]>bb.maxX)bb.maxX=p[0];
+      if(p[1]<bb.minY)bb.minY=p[1]; if(p[1]>bb.maxY)bb.maxY=p[1];
+      found=true;
+    }
+  }
+  if(!found){ /* mgła jeszcze niegotowa: kadr na samą osadę startową */
+    var a=iso(3.5,2.5), b=iso(16.5,13.5);
+    bb={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),
+        maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])};
+  }
+  /* romb kafla u góry; u dołu NIE dokładamy klifu ani skrajnych
+     kafli odkrytej ziemi: dół kadru ma wyznaczać jasny teren
+     w zasięgu wzroku, nie przyciemniona mgłą pamięci ziemia ani
+     wschodni korytarz drogi poza prawą krawędzią ekranu — inaczej
+     pod osadą zostaje szeroki ciemny pas mgły nad arkuszem, choć
+     bbox formalnie dochodzi do arkusza */
+  bb.minX-=TW*0.55; bb.maxX+=TW*0.55;
+  bb.minY-=TH*0.5;
+  var visMaxY=null;
+  if(typeof fogVisibleArr!=='undefined'&&fogVisibleArr){
+    for(var vy=0;vy<GH;vy++)for(var vx=0;vx<GW;vx++){
+      if(!fogVisibleArr[vy*GW+vx]) continue;
+      var vdx=vx-9, vdy=vy-8;
+      if(vdx*vdx+vdy*vdy>100) continue;
+      var vp=iso(vx,vy);
+      if(visMaxY===null||vp[1]>visMaxY) visMaxY=vp[1];
+    }
+  }
+  /* południowa krawędź wzroku leży na popielisku pod klifem
+     płaskowyżu i tonie w gradiencie mgły — kotwicą dołu jest
+     podnóże klifu osady, ok. 1,2·TW powyżej krawędzi wzroku,
+     inaczej między jasnym płaskowyżem a arkuszem zostaje pas mgły */
+  bb.maxY=(visMaxY!==null?visMaxY:bb.maxY)+TH*0.5-TW*1.2;
+  /* dachy budynków rdzenia osady: prostokąt malowanego sprite'a
+     jak w drawBuildingFull (kąt kamery 0 w menu), z zapasową
+     proporcją pliku, dopóki grafika się nie wczyta */
+  if(typeof S!=='undefined'&&S&&S.buildings){
+    S.buildings.forEach(function(bd){
+      var ddx=bd.x+0.5-9, ddy=bd.y+0.5-8;
+      if(ddx*ddx+ddy*ddy>196) return;
+      var c=iso(bd.x+0.5,bd.y+0.5);
+      var img=(typeof SPRITES!=='undefined'&&SPRITES)?SPRITES[bd.type]:null;
+      var aspect=(img&&img.naturalWidth>0)?img.naturalHeight/img.naturalWidth
+        :(_menuSpriteAspect[bd.type]||0.95);
+      var dk=(typeof depthK==='function')?depthK(bd.x+0.5,bd.y+0.5):1;
+      var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[bd.type])||2.55)*dk;
+      var roofY=c[1]+TW*0.54-w*aspect-TW*0.16;
+      if(roofY<bb.minY)bb.minY=roofY;
+    });
+  }
+  return bb;
+}
+var _menuCamFraming=false;
+var _menuStripKey='';
 function menuCamPreview(){
   if(window.innerWidth>700) return;
+  var ov=document.getElementById('ovStart');
+  if(!ov||ov.hidden) return; /* resize w grze nie rusza kamery gracza */
+  /* pierwszy kadr menu liczony synchronicznie, w tej samej klatce
+     co pierwsze rysowanie mapy: arkusz jest już w DOM, wymuszamy
+     layout i dopiero mierzymy — bez czekania na load, fonty ani
+     strażnika geometrii (ten zostaje tylko jako zabezpieczenie).
+     resize() w trakcie kadrowania nie rysuje mapy starą kamerą. */
+  void ov.offsetHeight;
+  _menuCamFraming=true;
+  try{ if(typeof resize==='function') resize(true); }
+  finally{ _menuCamFraming=false; }
+  var sheetEl=ov.querySelector('.sheet');
+  if(sheetEl) void sheetEl.offsetHeight;
   cam.angle=0; cam.tAngle=0;
-  cam.tz=1.26;
-  var c=iso(10.8,8.0); /* osada na zachodzie, nie środek mgły */
-  /* szuflada startowa ma 48dvh: osada ma siedzieć w środku widocznego
-     paska mapy nad nią (canvas zaczyna się pod listwą zasobów ~92 px),
-     nie pod szufladą ani przy samej górnej krawędzi */
-  var sheetTop=window.innerHeight*0.43;
-  var stripY=clamp((sheetTop-92)/2,60,260);
-  cam.ttx=STAGE_W/2-c[0]*cam.tz;
-  cam.tty=stripY-c[1]*cam.tz;
+  cam.velX=0; cam.velY=0; cam.rotVel=0; cam.zoomVel=0; cam.angleVel=0;
+  var sheet=ov.querySelector('.sheet');
+  var cvR=cv.getBoundingClientRect();
+  var shR=sheet?sheet.getBoundingClientRect():null;
+  var tb=document.getElementById('topbar');
+  var tbR=tb?tb.getBoundingClientRect():null;
+  /* widoczny pasek mapy w pikselach viewportu: od dołu listwy
+     zasobów (canvas zaczyna się tuż pod nią) do górnej krawędzi
+     arkusza; bez arkusza albo przy arkuszu poniżej canvasu pasek
+     kończy się na dole canvasu */
+  var stripTopVp=Math.max(cvR.top,tbR?tbR.bottom:cvR.top);
+  var stripBotVp=Math.min(cvR.bottom,shR?shR.top:cvR.bottom);
+  _menuStripKey=[Math.round(stripTopVp),Math.round(stripBotVp),
+    Math.round(cvR.top),window.innerWidth,window.innerHeight].join('|');
+  if(stripBotVp-stripTopVp<70){ /* arkusz prawie na cały ekran */
+    stripTopVp=cvR.top;
+    stripBotVp=Math.min(cvR.bottom,stripTopVp+Math.max(70,window.innerHeight*0.18));
+  }
+  /* przeliczenie na współrzędne canvasu (STAGE_W/H). Kadr jest
+     kotwiczony, nie centrowany: wizualny dół odkrytej ziemi
+     (kafel + klif) ląduje tuż nad arkuszem — zostaje tylko cienki
+     gradient mgły ~10 px, bez szerokiego czarnego pasa — a zoom
+     dopasowany do wysokości bboxa (dachy + teren + klif) trzyma
+     dachy pod górną krawędzią paska. Dzięki kotwicy kadr jest
+     poprawny od pierwszego rysowania, także gdy arkusz zmieni
+     wysokość o kilka pikseli po wczytaniu fontów: dół dalej
+     dochodzi do arkusza, a dachy nie wychodzą za pasek. */
+  var sy=cvR.height>0?STAGE_H/cvR.height:1;
+  var stripTop=(stripTopVp-cvR.top)*sy, stripBot=(stripBotVp-cvR.top)*sy;
+  var topGap=8, botGap=10;
+  var availH=Math.max(48,stripBot-stripTop-topGap-botGap);
+  var bb=menuSettlementBBox();
+  var bh=Math.max(1,bb.maxY-bb.minY);
+  /* sufit 4,55: bbox to już wizualny rdzeń (dachy + płaskowyż),
+     więc przy 390×844 osada wypełnia pasek jak bohater, a dachy
+     i podnóże klifu mieszczą się w nim w całości; przy wyższym
+     pasku nadwyżka zostaje jako niebo nad dachami, dół dalej
+     trzyma się arkusza */
+  cam.tz=clamp(Math.min(availH/bh,4.55),zoomMin(),zoomMax());
+  cam.ttx=STAGE_W/2-(bb.minX+bb.maxX)/2*cam.tz;
+  cam.tty=(stripBot-botGap)-bb.maxY*cam.tz;
+  /* gdyby bbox przy minimalnym zoomie i tak nie mieścił się
+     w pasku (bardzo niski pasek), dachy mają pierwszeństwo:
+     teren schodzi pod arkusz zamiast zostawiać pas mgły */
+  var topY=bb.minY*cam.tz+cam.tty;
+  if(topY<stripTop+topGap) cam.tty+=stripTop+topGap-topY;
+  /* rdzeń osady (budynki przy składzie) nie może wyjechać bokiem
+     poza ekran, gdy odkryta ziemia jest szersza niż pasek */
+  if(typeof S!=='undefined'&&S&&S.buildings&&S.buildings.length){
+    var cMin=1e9,cMax=-1e9;
+    S.buildings.forEach(function(bd){
+      var ddx=bd.x+0.5-9, ddy=bd.y+0.5-8;
+      if(ddx*ddx+ddy*ddy>196) return;
+      var p=iso(bd.x+0.5,bd.y+0.5);
+      if(p[0]-TW*1.35<cMin)cMin=p[0]-TW*1.35;
+      if(p[0]+TW*1.35>cMax)cMax=p[0]+TW*1.35;
+    });
+    if(cMax>cMin){
+      var lo=6-cMax*cam.tz, hi=STAGE_W-6-cMin*cam.tz;
+      if(lo<=hi) cam.ttx=clamp(cam.ttx,lo,hi);
+    }
+  }
   clampCam();
   cam.zoom=cam.tz; cam.tx=cam.ttx; cam.ty=cam.tty;
+  /* jeden rysunek od razu po przekadrowaniu: pętla pod nakładką
+     rysuje rzadko (~0,9 s), a arkusz zmienił wysokość teraz.
+     Sam ruch kamery nie wypieka tła od nowa (cache terenu). */
+  if(typeof draw==='function'&&typeof S!=='undefined'&&S){
+    try{ draw(); }catch(e){}
+  }
 }
+/* przekadrowanie po zmianie wysokości arkusza, sklejone do jednej
+   klatki: „Więcej opcji”, pojawienie się „Kontynuuj”, obrót telefonu
+   i resize nie mierzą layoutu co klatkę ani przy przeciąganiu */
+var _menuCamQueued=false,_menuCamTimer=null;
+function menuCamPreviewSoon(){
+  if(_menuCamQueued) return;
+  _menuCamQueued=true;
+  var done=false;
+  function run(){
+    if(done) return;
+    done=true; _menuCamQueued=false;
+    if(_menuCamTimer){ clearTimeout(_menuCamTimer); _menuCamTimer=null; }
+    menuCamPreview();
+  }
+  requestAnimationFrame(run);
+  /* zapas na przydławiony rAF pod nakładką (telefon oszczędza
+     baterię w menu, a kadr ma się poprawić od razu po zmianie
+     arkusza, nie przy następnym odświeżeniu mapy) */
+  _menuCamTimer=setTimeout(run,80);
+}
+(function(){
+  var ov=document.getElementById('ovStart');
+  var sheet=ov?ov.querySelector('.sheet'):null;
+  if(typeof ResizeObserver!=='undefined'){
+    /* arkusz i listwa zasobów zmieniają się też bez kliknięcia:
+       fonty po wczytaniu, język, dolny pasek aplikacji, powrót
+       z intro — pasek mapy między nimi zmienia wtedy wysokość */
+    /* synchronicznie przed następną klatką: zmiana rozmiaru arkusza
+       (fonty, Kontynuuj, dolny pasek) nie może zostawić starego
+       kadru do czasu rAF/timera — pierwszy stabilny kadr ma być
+       poprawny od razu. Pomiar tylko przy otwartym menu. */
+    var ro=new ResizeObserver(function(){ menuCamPreview(); });
+    if(sheet) ro.observe(sheet);
+    var tb=document.getElementById('topbar');
+    if(tb) ro.observe(tb);
+  }
+  /* zmiana geometrii okna (obrót, pasek przeglądarki, zmiana
+     viewportu) przekadrowuje synchronicznie w tej samej klatce —
+     inaczej pierwszy kadr po zmianie pokazuje stary, zły kadr do
+     czasu rAF/timera. Pomiar tylko przy otwartym menu mobilnym
+     (menuCamPreview samo wraca w grze i na desktopie). */
+  window.addEventListener('resize',function(){ menuCamPreview(); });
+  window.addEventListener('orientationchange',function(){ menuCamPreview(); });
+  window.addEventListener('load',function(){ menuCamPreview(); });
+  if(document.fonts&&document.fonts.ready&&document.fonts.ready.then)
+    document.fonts.ready.then(function(){ menuCamPreview(); });
+  /* strażnik późnych zmian layoutu w menu: pasek przeglądarki,
+     fonty i dolny pasek aplikacji potrafią przesunąć arkusz albo
+     listwę bez resize i bez zmiany rozmiaru arkusza. Trzy odczyty
+     rect co 350 ms tylko przy otwartym arkuszu startowym i tylko
+     przekadrowanie, gdy pasek mapy zmienił się o ponad 3 px —
+     żadnych pomiarów co klatkę ani podczas przeciągania. */
+  setInterval(function(){
+    if(window.innerWidth>700||!ov||ov.hidden) return;
+    var cvR=cv.getBoundingClientRect();
+    var shR=sheet?sheet.getBoundingClientRect():null;
+    var tb=document.getElementById('topbar');
+    var tbR=tb?tb.getBoundingClientRect():null;
+    var key=[Math.round(Math.max(cvR.top,tbR?tbR.bottom:cvR.top)),
+      Math.round(Math.min(cvR.bottom,shR?shR.top:cvR.bottom)),
+      Math.round(cvR.top),window.innerWidth,window.innerHeight].join('|');
+    if(key!==_menuStripKey) menuCamPreview();
+  },350);
+})();
 function camHome(){
   /* start na osadzie (zachód planszy), cała mapa pod przyciskiem ⌂;
-     telefon bliżej, żeby malowane postacie i budynki były w kadrze */
+     telefon bliżej, żeby malowane postacie i budynki były w kadrze.
+     resize(true) najpierw: kadr liczony z rozmiaru planszy sprzed
+     zamknięcia arkusza startowego (albo sprzed schowania paska
+     przeglądarki na GitHub Pages) potrafił pokazać pustą mgłę
+     zamiast osady, choć HUD i menu działały normalnie. */
+  if(typeof resize==='function') resize(true);
   cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
   cam.tz=STAGE_W<700?2.7:1.25;
   var c=iso(10.4,8.6);
@@ -99,6 +341,30 @@ function camHome(){
   cam.velX=0; cam.velY=0; cam.rotVel=0;
   clampCam();
   cam.zoom=cam.tz; cam.tx=cam.ttx; cam.ty=cam.tty;
+}
+/* Start gry/misji/zapisu: kamera na osadzie od razu i jeszcze raz
+   po ułożeniu layoutu (arkusz startowy znika, pasek przeglądarki
+   chowa się, canvas dostaje docelowy rozmiar). Powtórka działa
+   tylko, gdy gracz w międzyczasie nie ruszył kamery ani alarm
+   jej nie przejął — cel kamery musi być ten sam co po starcie.
+   Bez tego na telefonie (GitHub Pages) pierwszy kadr potrafił
+   zostać na pustej/czarnej planszy przy żywym HUD. */
+var _camHomeSoonToken=0;
+function camHomeSoon(){
+  camHome();
+  var tok=++_camHomeSoonToken;
+  var want={tx:cam.ttx,ty:cam.tty,tz:cam.tz};
+  [60,240,700].forEach(function(ms){
+    setTimeout(function(){
+      if(tok!==_camHomeSoonToken) return;
+      if(!S||!S.started||S.over) return;
+      if(Math.abs(cam.ttx-want.tx)>2||Math.abs(cam.tty-want.ty)>2||
+         Math.abs(cam.tz-want.tz)>0.01) return; /* gracz/alarm przejął kamerę */
+      camHome();
+      want={tx:cam.ttx,ty:cam.tty,tz:cam.tz};
+      if(typeof draw==='function'){ try{ draw(); }catch(e){} }
+    },ms);
+  });
 }
 function updateCam(dt){
   if(dt<=0)return;
@@ -140,6 +406,11 @@ function updateCam(dt){
      bez gumowego opóźnienia plansza nie pływa i nie trzęsie się pod ręką */
   var direct=(typeof dragState!=='undefined')&&dragState&&
     (dragState.mode==='pinch'||(dragState.mode==='maybePan'&&dragState.moved));
+  /* kotwica obrotu: punkt świata pod środkiem ekranu przed zmianą
+     kąta ma zostać pod środkiem po obrocie (⟲⟳, kompas, Q/E) */
+  var anchorWorld=(!direct&&Math.abs(cam.tAngle-cam.angle)>0.0004)
+    ? pickTileFloat(STAGE_W/2,STAGE_H/2) : null;
+  var anchorTx=cam.tx, anchorTy=cam.ty, anchorAngle=cam.angle;
   if(direct){
     cam.tx=cam.ttx; cam.ty=cam.tty; cam.zoom=cam.tz; cam.angle=cam.tAngle;
     cam.zoomVel=0; cam.angleVel=0;
@@ -150,7 +421,7 @@ function updateCam(dt){
     cam.angleVel+=((cam.tAngle-cam.angle)*52-cam.angleVel*13.5)*dt;
     cam.angle+=cam.angleVel*dt;
     cam.zoomVel+=((cam.tz-cam.zoom)*46-cam.zoomVel*12.2)*dt;
-    cam.zoom=clamp(cam.zoom+cam.zoomVel*dt,0.38,zoomMax()*1.04);
+    cam.zoom=clamp(cam.zoom+cam.zoomVel*dt,zoomMin()*0.92,zoomMax()*1.04);
     cam.tx+=(cam.ttx-cam.tx)*kP;
     cam.ty+=(cam.tty-cam.ty)*kP;
     /* dociągnij do celu, gdy różnica jest podpikselowa — inaczej kamera
@@ -159,6 +430,17 @@ function updateCam(dt){
     if(Math.abs(cam.tty-cam.ty)<0.05)cam.ty=cam.tty;
     if(Math.abs(cam.tz-cam.zoom)<0.0004&&Math.abs(cam.zoomVel)<0.002){cam.zoom=cam.tz;cam.zoomVel=0;}
     if(Math.abs(cam.tAngle-cam.angle)<0.0004&&Math.abs(cam.angleVel)<0.002){cam.angle=cam.tAngle;cam.angleVel=0;}
+    if(anchorWorld&&Math.abs(cam.angle-anchorAngle)>0.00001){
+      /* kompensacja tylko obrotu: oczekiwany przesuw (pan) zostaje,
+         punkt świata spod środka wraca pod środek ekranu */
+      var expTx=anchorTx+(cam.ttx-anchorTx)*kP;
+      var expTy=anchorTy+(cam.tty-anchorTy)*kP;
+      var ap=iso(anchorWorld[0],anchorWorld[1]);
+      var adx=STAGE_W/2-(ap[0]*cam.zoom+expTx);
+      var ady=STAGE_H/2-(ap[1]*cam.zoom+expTy);
+      cam.tx+=adx; cam.ty+=ady; cam.ttx+=adx; cam.tty+=ady;
+      clampCam();
+    }
   }
   if(updateCam._na==null||Math.abs(updateCam._na-cam.angle)>0.0004){
     updateCam._na=cam.angle;
@@ -179,7 +461,7 @@ function dragTile(e,p){
   if(e.pointerType==='touch') return pickTile(p[0],p[1]-58);
   return pickTile(p[0],p[1]);
 }
-var pointers={}, dragState=null;
+var pointers={}, dragState=null, lastTap=null;
 var placeLock=null, pendingRally=false; /* duch budynku zatwierdzany przyciskiem Postaw */
 var lastPointerType=(window.matchMedia&&window.matchMedia('(pointer:fine)').matches)?'mouse':'touch';
 /* dobre miejsca pod bieżące narzędzie: zielone = przy drodze do składu,
@@ -307,7 +589,7 @@ function refreshHint(){
     (pendingRally?'⚑ Stuknij pole, w którym mają zbierać się rekruci z tych koszar.':
     (S.pendingOrder?(S.pendingOrder==='attackmove'?'⚔ Atakuj: stuknij cel — oddział walczy po drodze.':'➜ Idź: stuknij miejsce docelowe. Oddział nie ściga banitów.'):
     (S.selSoldiers.length?'Oddział: '+S.selSoldiers.length+' żołnierzy.':
-    (narrow?'Stuknij obiekt · przeciągaj mapę · skręt dwoma palcami obraca planszę.':
+    (narrow?'Stuknij obiekt · przeciągaj mapę · podwójne stuknięcie przybliża · skręt dwoma palcami obraca.':
     'Stuknięcie wybiera obiekt · przeciąganie przesuwa · skręt dwoma palcami obraca planszę · szczypanie przybliża.'))));
 }
 /* tooltip tylko na żądanie: Alt, przytrzymanie kursora ~0,7 s
@@ -550,6 +832,17 @@ cv.addEventListener('pointerup',function(e){
     return;
   }
   if(ds.mode==='maybePan'&&!ds.moved){
+    /* podwójne stuknięcie: kamera przybliża do palca albo wraca —
+       gest znany z map mobilnych, bez szukania przycisków +/− */
+    var nowTap=performance.now();
+    if(ds.pointerType==='touch'&&lastTap&&nowTap-lastTap.t<340&&
+       dist(p[0],p[1],lastTap.x,lastTap.y)<52&&!S.pendingOrder&&!pendingRally){
+      lastTap=null;
+      zoomAt(p[0],p[1],cam.tz<1.9?1.9:0.53);
+      haptic(10);
+      return;
+    }
+    lastTap={t:nowTap,x:p[0],y:p[1]};
     /* stuknięcie ma jedno znaczenie: wybór obiektu. Wyjątki to tylko
        jawnie włączone tryby: oczekujący rozkaz albo punkt zbiórki. */
     if(!inMap(t[0],t[1])) return;
@@ -596,6 +889,7 @@ window.addEventListener('keydown',function(e){
     if(!document.getElementById('ovStoryEvent').hidden){ e.preventDefault(); closeStoryEvent(false); return; }
     if(!document.getElementById('ovChronicle').hidden){ e.preventDefault(); closeOverlay('ovChronicle'); return; }
     if(!document.getElementById('ovRules').hidden){ e.preventDefault(); closeOverlay('ovRules'); return; }
+    if(!document.getElementById('ovPause').hidden){ e.preventDefault(); closePauseMenu(); return; }
     if(!document.getElementById('ovStart').hidden&&S.started&&!S.over){ e.preventDefault(); closeStartMenu(); return; }
   }
   /* skróty gry nie działają pod menu/kroniką/końcem gry — spacja nie
@@ -659,7 +953,14 @@ window.addEventListener('keydown',function(e){
     }
     return;
   }
-  if(e.key==='Escape'){ setBuildOpen(false); setTool(null); S.selected=null; S.selSoldiers=[]; S.pendingOrder=null; pendingRally=false; refreshArmyButtons(); refreshHint(); hideTooltip(); }
+  if(e.key==='Escape'){
+    /* czysty Esc w trakcie misji = menu gry; z narzędziem, zaznaczeniem
+       albo otwartą szufladą Esc najpierw je zamyka, jak dotąd */
+    var _dirty=S.tool||S.selected||(S.selSoldiers&&S.selSoldiers.length)||S.pendingOrder||
+      document.body.classList.contains('build-open')||document.body.classList.contains('side-open');
+    if(!_dirty&&S.started&&!S.over&&typeof openPauseMenu==='function'){ openPauseMenu(); return; }
+    setBuildOpen(false); setTool(null); S.selected=null; S.selSoldiers=[]; S.pendingOrder=null; pendingRally=false; refreshArmyButtons(); refreshHint(); hideTooltip();
+  }
   else if(k==='f'&&S.soldiers.length){ selectSoldiers(S.soldiers,false); hintFlash('Całe wojsko zaznaczone: '+S.selSoldiers.length+'.'); }
   else if(['m','n'].indexOf(k)>=0&&S.selSoldiers.length){
     S.pendingOrder={m:'move',n:'attackmove'}[k]; refreshArmyButtons(); refreshHint();
@@ -692,6 +993,25 @@ window.addEventListener('blur',function(){ keysHeld={}; tipState.alt=false; hide
 document.getElementById('camIn').addEventListener('click',function(){ zoomAt(STAGE_W/2,STAGE_H/2,1.35); });
 document.getElementById('camOut').addEventListener('click',function(){ zoomAt(STAGE_W/2,STAGE_H/2,0.74); });
 document.getElementById('camFit').addEventListener('click',camFit);
+/* jeden przycisk kamery (⌖): rozwija ⟲⟳−⌂+, sam zwija się po chwili
+   bezczynności, żeby plansza była czysta; gesty (szczypanie, skręt,
+   przeciąganie) działają zawsze, bez rozwijania */
+(function(){
+  var box=document.getElementById('camBtns'), grp=document.getElementById('camGroup'),
+      tog=document.getElementById('camToggle'), timer=null;
+  if(!box||!grp||!tog) return;
+  function setOpen(open){
+    grp.hidden=!open;
+    box.classList.toggle('open',open);
+    tog.setAttribute('aria-expanded',open?'true':'false');
+    if(timer){ clearTimeout(timer); timer=null; }
+    if(open) timer=setTimeout(function(){ setOpen(false); },5000);
+  }
+  tog.addEventListener('click',function(){ setOpen(grp.hidden); });
+  grp.addEventListener('pointerdown',function(){
+    if(timer){ clearTimeout(timer); timer=setTimeout(function(){ setOpen(false); },5000); }
+  });
+})();
 (function(){
   var comp=document.getElementById('compass'), cDrag=null;
   comp.addEventListener('pointerdown',function(e){
