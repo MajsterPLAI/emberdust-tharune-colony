@@ -625,3 +625,24 @@ body.ctrl-open #ctrls #btnCtrlMenu{display:none!important}
   /* trzy przyciski ostatniego rzędu: panele, kronika, zasady */
   .pauseRow3{grid-template-columns:repeat(3,1fr)}
 }
+
+/* ===== wolna gra: „Graj” ma zarezerwowane miejsce, nie przykrywa kart =====
+   Sticky #playRow pływał nad kartami plansz, gdy arkusz miał
+   przycisk „Kontynuuj” i rozwinięte „Więcej opcji” (panel niższy,
+   karty pod przyciskiem). Teraz panel to kolumna: przewijalny
+   obszar opcji (.freeScroll) i stopka z „Graj” w normalnym
+   układzie — miejsce stopki jest zarezerwowane zawsze, karty
+   przewijają się wyłącznie nad nią i nigdy pod nią nie wchodzą.
+   min-height panelu sprawia, że przy „Kontynuuj” arkusz przewija
+   się do panelu zamiast ściskać karty do paska. */
+@media (max-width:700px){
+  #freePanel{display:flex;flex-direction:column;padding-bottom:0}
+  #freePanel[hidden]{display:none}
+  body.start-more #freePanel{min-height:264px;flex:1 1 auto}
+  .freeScroll{flex:1 1 auto;min-height:0;overflow-y:auto;
+    overscroll-behavior:contain;padding-right:2px;
+    scroll-padding-bottom:8px}
+  #playRow{position:static;flex:none;margin-top:8px;padding:10px 0 2px;
+    background:linear-gradient(180deg,rgba(24,13,6,0),rgba(24,13,6,.97) 34%)}
+  #playRow .bigbtn,#playRow .ghostbtn{min-height:48px;margin-top:0}
+}

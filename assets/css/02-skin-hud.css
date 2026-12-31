@@ -54,10 +54,12 @@
   #selPortrait svg{width:100%;height:100%;display:block}
   #selPortrait{background:linear-gradient(180deg,#4a3040,#241610)}
   .sprPortrait{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+  /* malowany portret postaci: wypełnia ramkę, twarz zostaje w kadrze */
+  .charPortrait{width:100%;height:100%;object-fit:cover;object-position:center 16%;display:block}
   #selPortrait[hidden]{display:none}
   .charGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
   .charCard{border:1px solid #8a6a42;border-radius:6px;padding:8px;background:linear-gradient(180deg,rgba(61,44,32,.92),rgba(32,21,15,.92))}
-  .charCard .port{height:118px;border-radius:4px;overflow:hidden;border:1px solid rgba(232,172,92,.5)}
+  .charCard .port{height:clamp(158px,44vw,196px);border-radius:4px;overflow:hidden;border:1px solid rgba(232,172,92,.5);background:#241610}
   .charCard .port svg{width:100%;height:100%;display:block}
   .charCard b{display:block;font-family:"Cinzel",serif;color:var(--ochre);margin-top:7px;font-size:14px}
   .charCard .role{font-size:11.5px;color:var(--turq);text-transform:uppercase;letter-spacing:.06em}
@@ -73,10 +75,10 @@
   .sheet.wide{max-width:860px}
   .sheet h3{font-family:"Cinzel",serif;color:var(--ochre);margin:18px 0 4px;font-size:18px;border-bottom:1px solid rgba(232,172,92,.4);padding-bottom:4px}
   kbd{background:#241610;border:1px solid #8a6a42;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:inherit;font-size:12px}
-  #storySheet .storyFlex{display:flex;gap:16px;align-items:flex-start}
-  #storyPortrait{flex:0 0 150px;width:150px;height:180px;border:2px solid #a97f4a;border-radius:6px;overflow:hidden}
-  #storyPortrait svg{width:100%;height:100%;display:block}
-  @media (max-width:600px){#storySheet .storyFlex{flex-direction:column}#storyPortrait{width:120px;height:144px;flex-basis:144px}}
+  #storySheet .storyFlex,#decisionSheet .storyFlex{display:flex;gap:16px;align-items:flex-start}
+  #storyPortrait,#decisionPortrait{flex:0 0 150px;width:150px;height:180px;border:2px solid #a97f4a;border-radius:6px;overflow:hidden;background:#241610}
+  #storyPortrait svg,#decisionPortrait svg{width:100%;height:100%;display:block}
+  @media (max-width:600px){#storySheet .storyFlex{flex-direction:column}#storyPortrait,#decisionPortrait{width:120px;height:144px;flex-basis:144px}}
   @media (max-width:540px){
     #ctrls{flex:1 1 100%}
     #ctrls .cbtn{flex:1 1 auto;padding:6px 8px;font-size:13.5px;min-width:38px}
