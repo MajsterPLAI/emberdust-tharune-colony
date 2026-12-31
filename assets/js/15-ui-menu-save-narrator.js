@@ -16,8 +16,12 @@ function startGame(withTutorial,forceNew){
   document.getElementById('ovIntro').hidden=true;
   stopIntroAudio();
   var changed=S.scenario!==chosenScenario||S.mode!==chosenMode||S.opponent!==chosenOpponent||
-    (S.mission||null)!==(chosenMission||null);
-  if(forceNew||S.over||!S.started||changed){
+    (S.mission||null)!==(chosenMission||null)||
+    /* ♾ przełączenie endless/seeda w menu też zaczyna nową grę */
+    (!!S.endless)!==(typeof chosenEndless!=='undefined'&&!!chosenEndless&&!chosenMission)||
+    (S.endless&&typeof chosenSeed!=='undefined'&&chosenSeed&&chosenSeed!==S.endless.seed);
+  var _freshStart=forceNew||S.over||!S.started||changed;
+  if(_freshStart){
     /* świadomy start nowej gry/misji kończy oczekiwanie na decyzję
        z poprzedniego ekranu (przeładowanie strony go nie kasuje) */
     if(typeof clearPendingDecision==='function') clearPendingDecision();
@@ -34,6 +38,7 @@ function startGame(withTutorial,forceNew){
     setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHome();
   }
   S.started=true;
+  if(_freshStart&&typeof applyStartSystems==='function') applyStartSystems();
   document.getElementById('goalLab').textContent=S.goal;
   updateChronCard();
   refreshBuildCatalog();
@@ -60,7 +65,8 @@ function drawMapPreview(canvas,sc){
   /* podgląd planszy z prawdziwego generatora terenu: skała, popielisko,
      złoża żaropyłu i droga startowa; stan gry wraca po rysowaniu */
   var saved={rock:rock,spiceAmt:spiceAmt,spiceMax:spiceMax,SPICE_START:SPICE_START,
-             valleyMask:valleyMask,passTiles:passTiles};
+             valleyMask:valleyMask,passTiles:passTiles,gw:GW,gh:GH};
+  GW=48; GH=34; /* podgląd zawsze bazowa plansza, też po grze endless */
   genTerrain(sc);
   var g=canvas.getContext('2d'), cw=canvas.width/GW, ch=canvas.height/GH;
   g.fillStyle='#241610'; g.fillRect(0,0,canvas.width,canvas.height);
@@ -73,11 +79,12 @@ function drawMapPreview(canvas,sc){
     }
   }
   if(sc.tint){ g.fillStyle=sc.tint; g.fillRect(0,0,canvas.width,canvas.height); }
-  /* podgląd też pod mgłą: znana jest osada i wschodnia droga,
-     pogranicze zostaje tajemnicą do odkrycia w grze */
+  /* podgląd tylko lekko przyciemniony na pograniczu: plansze mają
+     być odróżnialne w menu (zablokowane poznasz po kłódce i nazwie),
+     a mgła wojny zaczyna się dopiero w grze */
   for(var fy=0;fy<GH;fy++)for(var fx=0;fx<GW;fx++){
     var fd=Math.min(dist(fx,fy,10,8.6),Math.abs(fy-9)+Math.max(0,fx-(sc.roadEnd||15))*0.7);
-    var fa=clamp((fd-9)/9,0,0.92);
+    var fa=clamp((fd-11)/14,0,0.34);
     if(fa>0){ g.fillStyle='rgba(9,7,18,'+fa+')'; g.fillRect(fx*cw,fy*ch,cw+0.5,ch+0.5); }
   }
   g.fillStyle='#7a5a3c';
@@ -86,6 +93,7 @@ function drawMapPreview(canvas,sc){
   g.strokeStyle='rgba(36,22,16,0.85)'; g.strokeRect(8*cw+0.5,7*ch+0.5,cw*2-2,ch*2-2);
   rock=saved.rock; spiceAmt=saved.spiceAmt; spiceMax=saved.spiceMax;
   SPICE_START=saved.SPICE_START; valleyMask=saved.valleyMask; passTiles=saved.passTiles;
+  GW=saved.gw; GH=saved.gh;
   terrainDirty=true;
 }
 function buildSelectors(){
@@ -137,6 +145,16 @@ function buildSelectors(){
     '<p class="mdWho">'+who.name+' · '+SCENARIOS[m.map].name+' · adres bramy '+SCENARIOS[m.map].addr+' · '+MODES[m.mode].name+
     (m.opp==='ai'?' · rywal: baron Kazimir':'')+'</p></div></div>'+
     '<p class="mdBrief">'+m.brief+'</p>'+
+    ((typeof MISSION_WORLDS!=='undefined'&&MISSION_WORLDS[m.id]&&
+      typeof BIOMES!=='undefined'&&BIOMES[MISSION_WORLDS[m.id]])
+      ? '<p class="fine">◉ Świat za bramą: <b>'+BIOMES[MISSION_WORLDS[m.id]].ico+' '+
+        BIOMES[MISSION_WORLDS[m.id]].name+'</b> — '+
+        BIOMES[MISSION_WORLDS[m.id]].chunk+'; zagrożenie: '+
+        BIOMES[MISSION_WORLDS[m.id]].threat+
+        '. Plansza przybierze barwę i florę tego świata, a jego karta będzie wśród odkryć misji.</p>'
+      : (chosenMissionIdx<3
+        ? '<p class="fine">◉ Misje 1–3 uczą podstaw lenna. Pierwszy inny świat otworzy brama w misji 4, a łączenie światów w jedno lenno nastąpi w misji 9.</p>'
+        : ''))+
     '<p class="fine">Danina misji: <b>'+(m.goal+campMods().goal)+'</b>'+
     (campMods().goal?' (bazowa '+m.goal+', decyzje '+(campMods().goal>0?'+':'')+campMods().goal+')':'')+
     ' · plansza w wolnej grze: danina '+SCENARIOS[m.map].goal+
@@ -239,9 +257,65 @@ function buildSelectors(){
   }
   row('modeRow',MODES,chosenMode,function(id){chosenMode=id;chosenMission=null;});
   row('opponentRow',OPPONENTS,chosenOpponent,function(id){chosenOpponent=id;chosenMission=null;});
+  if(typeof syncEndlessUI==='function') syncEndlessUI(); /* ♾ toggle/seed (moduł 23) */
+  if(typeof syncModeCards==='function') syncModeCards();
 }
 document.querySelectorAll('#startTabs button').forEach(function(b){
   b.addEventListener('click',function(){ startTab=b.dataset.starttab; buildSelectors(); });
+});
+/* start mobilny: 3 karty trybu + jedno wielkie Graj, reszta pod
+   „Więcej opcji”. Karty sterują tym samym stanem co zakładki i
+   przełącznik endless — zero drugiej logiki startu. */
+function currentModeCard(){
+  if(startTab==='campaign') return 'campaign';
+  return (typeof chosenEndless!=='undefined'&&chosenEndless)?'endless':'free';
+}
+function syncModeCards(){
+  var mode=currentModeCard();
+  document.querySelectorAll('#modeCards button').forEach(function(b){
+    var on=b.dataset.modecard===mode;
+    b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false');
+  });
+  var sum=document.getElementById('modeSummary'), big=document.getElementById('btnBigPlay');
+  var cont=document.getElementById('btnContinue');
+  var hasSave=cont&&!cont.hidden;
+  if(sum){
+    if(mode==='campaign'){
+      var m=CAMPAIGN[chosenMissionIdx];
+      sum.textContent='⚔ Misja '+(chosenMissionIdx+1)+': '+m.title+' · danina '+(m.goal+campMods().goal)+' żaropyłu · '+SCENARIOS[m.map].name;
+    } else if(mode==='endless'){
+      sum.textContent='♾ Endless: etapy daniny bez końca, mapa rośnie chunkami z seeda, dyrektor SI i duch rywala. Przegrywasz tylko, gdy lenno wyschnie.';
+    } else {
+      sum.textContent='🗺 '+SCENARIOS[chosenScenario].name+' · '+MODES[chosenMode].name+' · '+OPPONENTS[chosenOpponent].name+' · danina '+SCENARIOS[chosenScenario].goal;
+    }
+  }
+  if(big) big.innerHTML=hasSave?'▶ &nbsp;Kontynuuj zapis'
+    :(mode==='campaign'?'▶ &nbsp;Graj — misja '+(chosenMissionIdx+1)
+      :(mode==='endless'?'▶ &nbsp;Graj — Endless':'▶ &nbsp;Graj — wolna gra'));
+}
+document.querySelectorAll('#modeCards button').forEach(function(b){
+  b.addEventListener('click',function(){
+    var mode=b.dataset.modecard;
+    if(mode==='campaign'){ startTab='campaign'; }
+    else{
+      startTab='free'; chosenMission=null;
+      if(typeof chosenEndless!=='undefined') chosenEndless=(mode==='endless');
+    }
+    buildSelectors();
+  });
+});
+document.getElementById('btnBigPlay').addEventListener('click',function(){
+  var cont=document.getElementById('btnContinue');
+  if(cont&&!cont.hidden){ cont.click(); return; }
+  if(startTab==='campaign'){
+    var sm=document.getElementById('btnStartMission');
+    if(sm) sm.click();
+  } else document.getElementById('btnPlay').click();
+});
+document.getElementById('btnMoreStart').addEventListener('click',function(){
+  var open=document.body.classList.toggle('start-more');
+  this.setAttribute('aria-expanded',open?'true':'false');
+  this.textContent=open?'⚙ Mniej opcji':'⚙ Więcej opcji: misje, plansze, seed, przeciwnik';
 });
 /* wybrana misja startowa: pierwsza nieukończona odblokowana */
 for(var _mi=0;_mi<CAMPAIGN.length;_mi++){
@@ -311,9 +385,11 @@ function readAutosave(){
        i dokładamy pogranicze z generatora przy wczytaniu */
     var oldMap=d.spiceAmt.length===23&&d.spiceAmt[0]&&d.spiceAmt[0].length===32;
     if(!oldMap){
-      if(d.spiceAmt.length!==GH) return null;
-      for(var y=0;y<GH;y++)
-        if(!Array.isArray(d.spiceAmt[y])||d.spiceAmt[y].length!==GW) return null;
+      /* ♾ zapis endless ma większą mapę (chunki): wymiary z S.endless */
+      var ew=(st.endless&&st.endless.gw)||48, eh=(st.endless&&st.endless.gh)||34;
+      if(d.spiceAmt.length!==eh) return null;
+      for(var y=0;y<eh;y++)
+        if(!Array.isArray(d.spiceAmt[y])||d.spiceAmt[y].length!==ew) return null;
     }
     return d;
   }catch(e){ return null; }
@@ -333,18 +409,36 @@ function refreshContinueBtn(){
   var mm=Math.floor(d.S.t/60), ss=Math.floor(d.S.t%60);
   b.hidden=false;
   var mSave=d.S.mission?missionById(d.S.mission):null;
-  b.textContent='▶ Kontynuuj zapis'+(mSave?' — misja „'+mSave.title+'”':'')+' — '+mm+':'+(ss<10?'0':'')+ss+', żaropył '+Math.floor(d.S.spice)+'/'+d.S.goal;
+  b.textContent='▶ Kontynuuj zapis'+(mSave?' — misja „'+mSave.title+'”':(d.S.endless?' — ♾ endless etap '+d.S.endless.stage+', seed „'+d.S.endless.seed+'”':''))+' — '+mm+':'+(ss<10?'0':'')+ss+', żaropył '+Math.floor(d.S.spice)+'/'+d.S.goal;
 }
 function loadAutosave(){
   var d=readAutosave(); if(!d) return false;
   chosenScenario=d.S.scenario; chosenMode=d.S.mode; chosenOpponent=d.S.opponent;
   chosenMission=d.S.mission||null;
   if(chosenMission) chosenMissionIdx=CAMPAIGN.indexOf(missionById(chosenMission));
+  /* ♾ zapis endless: ten sam seed i odtworzenie chunków w tej samej
+     kolejności daje identyczny teren; złoża i mgła wracają z zapisu */
+  if(typeof chosenEndless!=='undefined'){
+    chosenEndless=!!(d.S.endless&&!chosenMission);
+    if(d.S.endless) chosenSeed=d.S.endless.seed;
+    if(typeof syncEndlessUI==='function') syncEndlessUI();
+  }
   buildSelectors();
-  genTerrain(SCENARIOS[chosenScenario]);
+  GW=48; GH=34;
+  var _scLoad=SCENARIOS[chosenScenario];
+  if(d.S.endless&&!chosenMission){
+    _scLoad={}; for(var _lk in SCENARIOS[chosenScenario]) _scLoad[_lk]=SCENARIOS[chosenScenario][_lk];
+    _scLoad.seed=d.S.endless.seedNum;
+  }
+  genTerrain(_scLoad);
   S=d.S;
+  if(S.endless&&!S.mission&&typeof expandEndlessChunk==='function'){
+    (S.endless.dirs||[]).forEach(function(dir,i){ expandEndlessChunk(dir,i+1,true); });
+  }
   if(d.spiceAmt.length===GH&&d.spiceAmt[0]&&d.spiceAmt[0].length===GW){
     spiceAmt=d.spiceAmt;
+    for(var _sy=0;_sy<GH;_sy++) for(var _sx=0;_sx<GW;_sx++)
+      spiceMax[_sy][_sx]=Math.max(spiceMax[_sy][_sx],spiceAmt[_sy][_sx]);
   } else {
     /* migracja zapisu 32×23: stare złoża wracają na swoje pola,
        pogranicze większej planszy zostaje z generatora */
@@ -356,6 +450,12 @@ function loadAutosave(){
      brakujące tablice/obiekty wracają jako puste, liczby jako
      bezpieczne wartości, zamiast undefined w środku symulacji */
   ['respawn','history'].forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
+  /* odkrycia/świat/ładunek bramy: stare zapisy bez tych pól wracają
+     z pustymi kartami zamiast undefined w panelu Bramy */
+  if(!Array.isArray(S.discoveries)) S.discoveries=[];
+  S.discoveries=S.discoveries.filter(function(id){ return typeof id==='string'; });
+  if(typeof S.biome!=='string') S.biome=null;
+  if(typeof S.gateCharge!=='number'||!isFinite(S.gateCharge)) S.gateCharge=0;
   ['missionDone','storySeen','connRoads'].forEach(function(k){
     if(!S[k]||typeof S[k]!=='object') S[k]={}; });
   if(!S.rival||typeof S.rival!=='object')
@@ -410,6 +510,12 @@ function loadAutosave(){
   document.getElementById('ovEnd').hidden=true;
   document.getElementById('goalLab').textContent=S.goal;
   setTool(null); resize(); camHome(); updateChronCard(); refreshBuildCatalog();
+  if(typeof renderDiscoveries==='function') renderDiscoveries();
+  /* podświetlenia tempa i priorytetów logistyki zgodne z zapisem */
+  document.querySelectorAll('.spd').forEach(function(x){
+    x.classList.toggle('on',+x.dataset.spd===S.speed); });
+  document.querySelectorAll('#prioBtns button').forEach(function(x){
+    x.classList.toggle('on',x.dataset.prio===S.priority); });
   S.paused=false; btnPause.textContent='❚❚'; btnPause.classList.remove('on');
   stopTutorial(); refreshHint(); updateHUD();
   log('Wczytano autosave lenna. Powodzenia, kasztelanie!');
@@ -544,6 +650,10 @@ document.getElementById('btnHelp').addEventListener('click',function(){
   menuWasPaused=!!S.paused;
   document.getElementById('ovStart').hidden=false;
   if(!S.over) S.paused=true;
+  /* nad arkuszem menu ma być osada, nie puste tło/mgła z miejsca,
+     gdzie kamera stała w grze */
+  if(window.innerWidth<=700&&typeof menuCamPreview==='function') menuCamPreview();
+  else if(typeof centerCam==='function') centerCam(10.4,8.6);
 });
 document.getElementById('btnBackToGame').addEventListener('click',closeStartMenu);
 document.getElementById('ovStart').addEventListener('click',function(e){
@@ -579,6 +689,7 @@ document.getElementById('btnAgain').addEventListener('click',function(){
     startMission(mi); return;
   }
   logEl.innerHTML='';
+  if(S.endless&&typeof chosenSeed!=='undefined') chosenSeed=S.endless.seed; /* ten sam świat jeszcze raz */
   newGame(chosenScenario,chosenMode,chosenOpponent,null); S.started=true; clearAutosave();
   document.getElementById('goalLab').textContent=S.goal;
   setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHome();
@@ -606,14 +717,27 @@ document.getElementById('tutSkip').addEventListener('click',function(){
    Intro ma podkład: niski dron, wiatr i bęben pod każdą kwestią,
    przyciszenie tła pod głosem. Ten sam głos komentuje zdarzenia;
    kolejka, cooldown na każde zdarzenie, wyłącznik w pasku u góry. */
+/* Lektor PL/EN: polskie nagrania (narrator-v3-*.mp3) są chronione
+   i niezmieniane. Angielskie kwestie nagrano tym samym głębokim,
+   filmowym głosem władcy (Boomy Mountain) z tą samą obróbką:
+   wolne tempo, kompresja i pogłos kamiennej sali, a intro z tym
+   samym podkładem (dron, wiatr, bęben pod kwestią). Pliki
+   narrator-en-*.mp3 przełączają się językiem gry. */
+var NARRATOR_EN_RECORDED=true;
+function narratorLang(){ return (typeof LANG!=='undefined'&&LANG==='en')?'en':'pl'; }
 var NARRATOR_LINES={
   /* lektor tylko przy ważnych alarmach; intro ma własny głos.
      Reszta zdarzeń mówi obrazem: banner, chip celu, ikony przestoju. */
-  attack:{file:'assets/narrator-v3-attack.mp3',text:'Kasztelanie! Banici atakują składy. Do broni!',cd:60},
-  wormHunt:{file:'assets/narrator-v3-worm-hunt.mp3',text:'Ryjowiec poluje! Zbieracze — uciekajcie na skałę!',cd:60},
-  waterEmpty:{file:'assets/narrator-v3-water-empty.mp3',text:'Woda się skończyła. To ostatnie chwile lenna. Ratuj je!',cd:90},
-  win:{file:'assets/narrator-v3-win.mp3',text:'Danina przyjęta. Lenno Tharune... należy do ciebie, kasztelanie.',cd:9999},
-  lose:{file:'assets/narrator-v3-lose.mp3',text:'Lenno upadło. A kronika... zamyka się przedwcześnie.',cd:9999}
+  attack:{file:'assets/narrator-v3-attack.mp3',text:'Kasztelanie! Banici atakują składy. Do broni!',cd:60,
+    en:{file:'assets/narrator-en-attack.mp3',text:'Castellan! Bandits are attacking the stores. To arms!'}},
+  wormHunt:{file:'assets/narrator-v3-worm-hunt.mp3',text:'Ryjowiec poluje! Zbieracze — uciekajcie na skałę!',cd:60,
+    en:{file:'assets/narrator-en-worm-hunt.mp3',text:'The burrower hunts! Gatherers — run for the rock!'}},
+  waterEmpty:{file:'assets/narrator-v3-water-empty.mp3',text:'Woda się skończyła. To ostatnie chwile lenna. Ratuj je!',cd:90,
+    en:{file:'assets/narrator-en-water-empty.mp3',text:'The water is gone. These are the colony’s last moments. Save it!'}},
+  win:{file:'assets/narrator-v3-win.mp3',text:'Danina przyjęta. Lenno Tharune... należy do ciebie, kasztelanie.',cd:9999,
+    en:{file:'assets/narrator-en-win.mp3',text:'The tribute is accepted. The Tharune Colony... is yours, castellan.'}},
+  lose:{file:'assets/narrator-v3-lose.mp3',text:'Lenno upadło. A kronika... zamyka się przedwcześnie.',cd:9999,
+    en:{file:'assets/narrator-en-lose.mp3',text:'The colony has fallen. And the chronicle... closes too soon.'}}
 };
 var narratorOn=AUDIO_PREFS.narrator, narratorQueue=[], narratorBusy=false, narratorLast={};
 var narratorGen=0;
@@ -636,6 +760,15 @@ function narrate(id){
      odrzucony duplikat/limit nie może uciszyć późniejszego alarmu */
   if(narratorQueue.length>=3||narratorQueue.indexOf(id)>=0) return;
   narratorLast[id]=now;
+  if(narratorLang()==='en'&&!NARRATOR_EN_RECORDED){
+    log('🎙 Chronicler: “'+NARRATOR_LINES[id].en.text+'” (EN voice recording pending)');
+    return;
+  }
+  if(narratorLang()!=='en'&&!NARRATOR_LINES[id].file){
+    /* kwestia tylko tekstowa po polsku (endless): kronikarz w dzienniku */
+    log('🎙 Kronikarz: „'+NARRATOR_LINES[id].text+'”');
+    return;
+  }
   narratorQueue.push(id);
   playNextNarration();
 }
@@ -656,8 +789,11 @@ function playNextNarration(){
   if(!a) return;
   narratorBusy=true;
   var gen=++narratorGen;
-  a.src=NARRATOR_LINES[id].file;
-  log('🎙 Kronikarz: „'+NARRATOR_LINES[id].text+'”');
+  var line=narratorLang()==='en'?NARRATOR_LINES[id].en:NARRATOR_LINES[id];
+  a.src=line.file;
+  log(narratorLang()==='en'
+    ? '🎙 Chronicler: “'+line.text+'”'
+    : '🎙 Kronikarz: „'+line.text+'”');
   duckGameAudio(true);
   var finished=false;
   var done=function(){ if(finished||gen!==narratorGen) return; finished=true;
@@ -700,11 +836,22 @@ var INTRO_LINES=[
   'Zgromadź daninę, zanim wyschnie ostatnia cysterna. Zawiedziesz — lenno przejdzie w inne ręce.'
 ];
 /* starty kwestii w nagraniu (s) — napisy idą za głosem, nie za znakami */
+var INTRO_LINES_EN=[
+  'At the edge of the world... where water is life, and ash remembers ancient forests... lies the Tharune Colony.',
+  'I, Auron Vey, place it in your hands, castellan. In return I demand tribute: emberdust.',
+  'Build roads. Send porters onto the ashlands. And gather emberdust before the merchants close the season.',
+  'Feed your subjects. Guard the stores against Black Seweryn’s bandits.',
+  'But remember... every step on the ashlands echoes. And beneath the ash... the burrower sleeps.',
+  'Gather the tribute before the last cistern runs dry. Fail — and the colony passes to other hands.'
+];
+var INTRO_AUDIO_EN='assets/narrator-en-intro.mp3'; /* nagrane tym samym głosem */
 var INTRO_TIMES=[0.9,9.58,18.06,27.12,33.75,43.33];
+/* starty kwestii w angielskim nagraniu (s) — napisy idą za głosem EN */
+var INTRO_TIMES_EN=[0.9,11.68,21.64,31.44,38.44,47.33];
 var introTimer=null, introStart=0, introPausedAt=0, introLineIdx=-1;
 function introDuration(){
   var a=document.getElementById('narrator');
-  return (a&&isFinite(a.duration)&&a.duration>5)?a.duration:52.8;
+  return (a&&isFinite(a.duration)&&a.duration>5)?a.duration:(narratorLang()==='en'?59.6:52.8);
 }
 function playIntro(){
   document.getElementById('ovStart').hidden=true;
@@ -717,7 +864,17 @@ function playIntro(){
   document.getElementById('introSub').textContent='';
   document.getElementById('introPause').textContent='❚❚ Pauza';
   duckGameAudio(true);
-  if(a){ a.currentTime=0; var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){}); }
+  if(a){
+    if(narratorLang()==='en'&&!NARRATOR_EN_RECORDED){
+      /* wersja EN bez nagrania: angielskie napisy na czas intro,
+         polski głos milczy — nie udajemy angielskiego nagrania */
+      a.pause(); a.currentTime=0;
+      log('🎙 Intro EN: subtitles only — English voice recording pending (narrator-en-intro.mp3).');
+    } else {
+      a.src=narratorLang()==='en'?INTRO_AUDIO_EN:'assets/narrator-v3-intro.mp3';
+      a.currentTime=0; var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){});
+    }
+  }
   if(introTimer) clearInterval(introTimer);
   introTimer=setInterval(updateIntro,120);
   updateIntro();
@@ -727,13 +884,14 @@ function updateIntro(){
   var dur=introDuration();
   var t=(a&&!a.paused)||(a&&a.currentTime>0)?a.currentTime:(performance.now()-introStart)/1000;
   if(introPausedAt) t=introPausedAt;
+  var times=narratorLang()==='en'?INTRO_TIMES_EN:INTRO_TIMES;
   var idx=0;
-  for(var i=0;i<INTRO_TIMES.length;i++) if(t>=INTRO_TIMES[i]-0.15) idx=i;
+  for(var i=0;i<times.length;i++) if(t>=times[i]-0.15) idx=i;
   if(idx!==introLineIdx){
     introLineIdx=idx;
     var sub=document.getElementById('introSub');
     sub.classList.add('fade');
-    (function(line){ setTimeout(function(){ sub.textContent=line; sub.classList.remove('fade'); },190); })(INTRO_LINES[idx]);
+    (function(line){ setTimeout(function(){ sub.textContent=line; sub.classList.remove('fade'); },190); })((narratorLang()==='en'?INTRO_LINES_EN:INTRO_LINES)[idx]);
   }
   document.getElementById('introBar').style.width=clamp(t/dur*100,0,100)+'%';
   if(t>=dur-0.15) endIntro();

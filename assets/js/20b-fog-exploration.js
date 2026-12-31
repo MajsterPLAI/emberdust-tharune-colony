@@ -1,8 +1,11 @@
 /* Żaropył — moduł JS 20b: mgła wojny i odkrywanie mapy (jak w K&M).
-   Plansza jest większa niż osada: poza zasięgiem wzroku ludzi i budynków
-   leży czarna, nieodkryta ziemia. Odkryty teren zostaje w pamięci
-   przyciemniony, a w zasięgu wzroku jest jasny. Banici i ryjowiec
-   wychodzą z mgły — widać ich dopiero, gdy wejdą w zasięg wzroku.
+   Mgła leży tam, gdzie nie było jeszcze ludzików: nieodkryty teren
+   jest czarny, odkryty poza zasięgiem wzroku zostaje w pamięci
+   wyraźnie przyciemniony, a w zasięgu wzroku jest jasny. Własne
+   budynki i ludzie są ZAWSZE widoczni — mgła kryje teren i wrogów,
+   nie osadę (renderer dorysowuje ich nad mgłą, gdyby kafel był
+   poza bieżącym wzrokiem). Banici i ryjowiec wychodzą z mgły —
+   widać ich dopiero, gdy wejdą w zasięg wzroku.
    Zwiad: kasztelan i wojsko widzą najdalej, wieże jeszcze dalej.
    Moduł ładowany przed pętlą główną (21), po rendererze (20):
    funkcje wołane są w czasie gry, nie przy ładowaniu. */
@@ -24,6 +27,20 @@ function fogVisible(x,y){
 function fogExploredPct(){
   return Math.round(100*fogExploredCount/(GW*GH));
 }
+function fogClearAround(x,y,r){
+  /* czy całe otoczenie bytu jest w zasięgu wzroku: wysoki sprite
+     budynku sięga ekranowo nad kafle za nim, więc mgła tych kafli
+     przygaszałaby jego wierzchołek, choć własny kafel jest jasny.
+     Renderer dorysowuje nad mgłą byty bez czystego otoczenia. */
+  if(!fogVisibleArr) return true;
+  var x0=Math.max(0,Math.floor(x-r)), x1=Math.min(GW-1,Math.ceil(x+r));
+  var y0=Math.max(0,Math.floor(y-r)), y1=Math.min(GH-1,Math.ceil(y+r));
+  for(var yy=y0;yy<=y1;yy++) for(var xx=x0;xx<=x1;xx++){
+    var dx=xx-x, dy=yy-y;
+    if(dx*dx+dy*dy<=r*r&&!fogVisibleArr[fogIdx(xx,yy)]) return false;
+  }
+  return true;
+}
 function fogStamp(arr,cx,cy,r,val){
   var x0=Math.max(0,Math.floor(cx-r)), x1=Math.min(GW-1,Math.ceil(cx+r));
   var y0=Math.max(0,Math.floor(cy-r)), y1=Math.min(GH-1,Math.ceil(cy+r));
@@ -40,6 +57,11 @@ function fogBuildingSight(b){
   return 5;
 }
 function resetFog(){
+  /* mapa endless mogła zmienić rozmiar: bufory wypieku mgły o starym
+     rozmiarze muszą powstać od nowa, inaczej mgła nie trzyma kafli */
+  if(_fogSmall&&(_fogSmall.width!==GW||_fogSmall.height!==GH)){
+    _fogSmall=null; _fogSmallCtx=null; _fogImg=null; _fogClassPrev=null; fogCanvas=null;
+  }
   fogExploredArr=new Uint8Array(GW*GH);
   fogVisibleArr=new Uint8Array(GW*GH);
   _fogVisNext=new Uint8Array(GW*GH);
@@ -54,10 +76,10 @@ function resetFog(){
      Budować nadal można tylko na odkrytej skale. */
   if(S&&S.roads) Object.keys(S.roads).forEach(function(k){
     var p=k.split(',');
-    fogStamp(fogExploredArr,+p[0],+p[1],3.4,1);
+    fogStamp(fogExploredArr,+p[0],+p[1],3.0,1);
   });
   if(S&&S.buildings) S.buildings.forEach(function(b){
-    fogStamp(fogExploredArr,b.x+0.5,b.y+0.5,fogBuildingSight(b)+3.2,1);
+    fogStamp(fogExploredArr,b.x+0.5,b.y+0.5,fogBuildingSight(b)+2.0,1);
   });
   updateFog(true);
   _fogSuppressLog=false;
@@ -164,11 +186,14 @@ function fogWritePixel(x,y){
   _fogClassPrev[i]=fogVisibleArr[i]?0:(fogExploredArr[i]?1:2);
   if(fogVisibleArr[i]){ d[o]=0; d[o+1]=0; d[o+2]=0; d[o+3]=0; }
   else if(fogExploredArr[i]){
-    /* pamięć terenu czytelniejsza przy osadzie: grunt, drogi
-       i klify widać spod przyciemnienia, mgła nadal jest mgłą */
-    d[o]=18+h*10; d[o+1]=14+h*8; d[o+2]=30+h*12; d[o+3]=92;
+    /* pamięć terenu: grunt i drogi widać spod przyciemnienia, ale
+       różnica wobec jasnego zasięgu wzroku ma być oczywista na
+       telefonie — wcześniej alfa 92 zlewała pamięć z widokiem
+       i mgła wyglądała na zgubioną */
+    d[o]=12+h*8; d[o+1]=11+h*7; d[o+2]=28+h*10; d[o+3]=158;
   } else {
-    d[o]=8+h*14; d[o+1]=6+h*10; d[o+2]=16+h*16; d[o+3]=250;
+    /* nieodkryte: pełna czerń mgły, teren i wrogowie niewidoczni */
+    d[o]=5+h*7; d[o+1]=5+h*6; d[o+2]=12+h*9; d[o+3]=255;
   }
 }
 function bakeFogCanvas(){
@@ -218,7 +243,7 @@ function bakeFogCanvas(){
      prostokąta; gradienty w pełnych współrzędnych, wypełnienie
      tylko przerysowywanego prostokąta */
   g.globalCompositeOperation='destination-out';
-  var edge=FOG_TS*1.1, grad;
+  var edge=FOG_TS*0.5, grad;
   grad=g.createLinearGradient(0,0,0,edge);
   grad.addColorStop(0,'rgba(0,0,0,1)'); grad.addColorStop(1,'rgba(0,0,0,0)');
   g.fillStyle=grad; g.fillRect(dx0,dy0,dx1-dx0,Math.min(dy1,edge)-dy0>0?Math.min(dy1,edge)-dy0:0);
@@ -281,7 +306,7 @@ function deriveFogFromState(){
   resetFog();
   if(S&&S.roads) Object.keys(S.roads).forEach(function(k){
     var p=k.split(',');
-    fogStamp(fogExploredArr,+p[0],+p[1],3.5,1);
+    fogStamp(fogExploredArr,+p[0],+p[1],3.0,1);
   });
   if(S) S.buildings.forEach(function(b){
     fogStamp(fogExploredArr,b.x+0.5,b.y+0.5,fogBuildingSight(b)+2,1);

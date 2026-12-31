@@ -190,6 +190,33 @@ function draw(){
     ctx.stroke();
   }
   if(typeof drawFog==='function') drawFog();
+  /* własne budynki i ludzie nigdy za mgłą: mgła kryje nieodkryty
+     teren i wrogów, a odkryty teren przyciemnia poza wzrokiem —
+     osada ma być jasna. Wysoki sprite budynku przy krawędzi wzroku
+     sięga nad kafle za nim i mgła przygaszałaby jego wierzchołek,
+     więc nad mgłą dorysowujemy każdy własny byt, którego otoczenie
+     nie jest w pełni widoczne (fogClearAround). W głębi osady
+     otoczenie jest czyste i dorysowanie jest puste — telefon nie
+     płaci za podwójne rysowanie całej osady. */
+  if(typeof fogClearAround==='function'){
+    for(var qi2=0;qi2<S.queue.length;qi2++){
+      var qq2=S.queue[qi2];
+      if(inView(qq2.x+0.5,qq2.y+0.5)&&!fogClearAround(qq2.x+0.5,qq2.y+0.5,3))
+        drawConstruction(qq2);
+    }
+    for(i=0;i<_ents.length;i++){
+      var e2=_ents[i];
+      if(e2.kind==='building'){
+        if(!fogClearAround(e2.ref.x+0.5,e2.ref.y+0.5,3)) drawBuilding(e2.ref);
+      } else if(e2.kind==='porter'){
+        if(!fogClearAround(e2.ref.x,e2.ref.y,1.6)) drawUnit(e2.ref,false);
+      } else if(e2.kind==='soldier'){
+        if(!fogClearAround(e2.ref.x,e2.ref.y,1.6)) drawSoldier(e2.ref);
+      } else if(e2.kind==='builder'){
+        if(!fogClearAround(e2.ref.x,e2.ref.y,1.6)) drawUnit(e2.ref,true);
+      }
+    }
+  }
   drawGhost();
   for(i=0;i<S.parts.length;i++){
     var pt=S.parts[i];
