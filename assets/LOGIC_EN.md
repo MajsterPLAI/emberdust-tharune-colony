@@ -68,8 +68,12 @@ The fog lies where your people have not been yet, K&M style:
 undiscovered land is solid black (terrain and enemies hidden),
 discovered land outside sight stays as clearly dimmed memory, and
 land in sight is bright. Your own buildings, construction sites and
-people are always drawn bright above the fog — the fog covers
-terrain and enemies, not the settlement. Sight: buildings 5 (store
+people are always drawn bright above the fog: the renderer redraws
+them whenever fog covers part of the sprite silhouette (a tall roof
+reaches several tiles behind the building on screen, beyond its own
+sight range, so testing the building's tile alone let fog dim the
+rooftops) — the fog covers terrain and enemies, not the settlement.
+Sight: buildings 5 (store
 6, tower/bastion/lantern 8.5, observatory 10), builder 4, porter
 3.4, soldier 5, castellan 6, roads 1.6. Start: a discovered
 corridor along the starting roads (radius 3) plus ground around the
@@ -109,3 +113,22 @@ a buildable building unlocked only by its discovery card for that
 stage; the full weapon chain requires it built. Autosave loading
 normalizes discoveries/biome/gate charge and refreshes the Gate
 panel and build catalog.
+
+## Phone test (2026-12-31, "test it on a phone yourself")
+Played at a 390×844 touch viewport: mobile start → mission 1 →
+placed the emberdust hut (Place button) → camera rotate/zoom →
+2×/3× speed, pause/resume → panels drawer (goals update: hut 1/1,
+22% discovered) → hut built, chronicle chapter → page reload:
+autosave offers "Continue saved game". No console errors, no
+horizontal scrolling, touch targets ≥44 px.
+Bug found: after tapping the Endless/Free-play card the big button
+still continued the campaign save, because the save overrode the
+mode choice and the separate save button was hidden on phones.
+Fix: until a card is tapped the big button continues the save;
+after a card tap it plays the chosen mode and the save returns as
+a second button above the cards (`modeCardPicked`,
+`start-save-secondary` class). The build-queue badge (⏳ n) hid
+under the hint bar; it now sits inside the Build button.
+Still needs a physical phone: real FPS and heat on a late board —
+the in-game "Performance: FPS · drawing ms · canvas · phone
+profile" readout (More panel) is there to report numbers.

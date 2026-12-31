@@ -363,8 +363,11 @@ logistyki, dzwonem alarmowym i liczbą chat.
   pełna czerń (teren i wrogowie niewidoczni), odkryte poza wzrokiem =
   wyraźnie przyciemniona pamięć, w zasięgu wzroku = jasne. Własne
   budynki, place budowy i ludzie są zawsze widoczni na jasno:
-  renderer dorysowuje ich nad mgłą, gdyby ich kafel był poza bieżącym
-  wzrokiem — mgła kryje teren i wrogów, nie osadę. Wzrok: budynki 5
+  renderer dorysowuje ich nad mgłą, gdy mgła przykrywa część
+  sylwetki sprite'a (wysoki dach sięga ekranowo kilka kafli za
+  budynek, poza jego własny zasięg wzroku, więc test samego kafla
+  nie wystarczał i mgła przygaszała wierzchołki) — mgła kryje teren
+  i wrogów, nie osadę. Wzrok: budynki 5
   (skład 6, wieża/baszta/latarnia 8,5, obserwatorium 10), budowniczy
   4, tragarz 3,4, żołnierz 5, kasztelan 6, drogi 1,6. Start: odkryty
   korytarz wzdłuż startowych dróg (promień 3) oraz grunt wokół
@@ -785,3 +788,26 @@ o przetrwanie, a nie tylko o tempo daniny.
 - **Zapis:** autosave normalizuje `discoveries`/`biome`/`gateCharge`
   (stare zapisy bez pól), a panel Bramy i katalog budowy odświeżają
   się po wczytaniu. Szczegóły misji w menu pokazują świat za bramą.
+
+### Test na telefonie (31.12.2026, „sam testuj na tel”)
+
+- **Przebieg testu (widok telefonu 390×844, dotyk):** start mobilny
+  → misja 1 → postawienie huty żaropyłu (przycisk Postaw) → obrót
+  i przybliżenie kamery → tempo 2×/3×, pauza/wznowienie → szuflada
+  paneli (cele aktualizują się: huta 1/1, odkryto 22%) → huta
+  zbudowana, rozdział kroniki → przeładowanie strony: autosave
+  oferuje „Kontynuuj zapis”. Bez błędów konsoli, bez poziomego
+  przewijania, cele dotyku ≥44 px.
+- **Znaleziony błąd startu:** po stuknięciu karty Endless/Wolna gra
+  wielki przycisk nadal kontynuował zapis kampanii, bo zapis
+  nadpisywał wybór trybu, a osobny przycisk zapisu był na telefonie
+  schowany. Poprawka: dopóki gracz nie wybierze karty, wielki
+  przycisk kontynuuje zapis; po wyborze karty gra wybrany tryb,
+  a zapis wraca jako drugi przycisk nad kartami
+  (`modeCardPicked`, klasa `start-save-secondary`).
+- **Znacznik kolejki budowy** (⏳ n) na przycisku Buduj chował się
+  pod paskiem podpowiedzi; przeniesiony do środka przycisku.
+- **Nadal wymaga fizycznego telefonu:** realne FPS i nagrzewanie
+  pod obciążeniem późnej planszy — w grze jest licznik
+  „Wydajność: FPS · rysowanie ms · canvas · profil telefon”
+  (panel Więcej), do zgłoszenia liczb, gdyby przycinało.
