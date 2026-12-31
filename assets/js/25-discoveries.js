@@ -63,6 +63,21 @@ var BIOMES={
    chunk:'kuźnia głębi: +18 budulca i bogatsze złoża',threat:'ziemia drży: hałas +14%'},
  /* misja 9: nie kolejny biom, tylko wszystkie światy pod jednym
     sztandarem — barwa planszy miesza cztery światy ćwiartkami */
+ burzowy:{name:'Świat burzy: Pustynia burz',ico:'🌪',fx:{prod:0.03,porter:0.03},
+   tint:'rgba(232,180,90,0.20)',
+   chunk:'wiatr pustyni: produkcja i tragarze szybsi',threat:'burze zasypują zapasy'},
+ glebinowy:{name:'Świat głębi: Kopalnie głębin',ico:'⛏',fx:{builder:0.04,noiseDecay:0.08},
+   tint:'rgba(70,52,96,0.20)',
+   chunk:'chodniki głębi: budowa szybsza i ciszej',threat:'zawały grożą zapasom'},
+ handlowy:{name:'Świat handlu: Miasto Gildii',ico:'✦',fx:{morale:3,porter:0.03},
+   tint:'rgba(255,170,70,0.16)',
+   chunk:'kontrakty miasta: morale i ruch kupców',threat:'Kazimir ściga się o daninę'},
+ oblezny:{name:'Świat oblężenia: Twierdza',ico:'♜',fx:{tower:0.3,raiderSlow:0.04},
+   tint:'rgba(88,94,116,0.18)',
+   chunk:'mury twierdzy: wieże dalej widzą',threat:'fale banitów Seweryna'},
+ frakcyjny:{name:'Świat frakcji: Arena sztandarów',ico:'⚔',fx:{morale:3,train:0.04},
+   tint:'rgba(150,60,90,0.16)',
+   chunk:'sztandary frakcji: morale i szkolenie',threat:'wojna frakcji i wyścig Kazimira'},
  zlaczone:{name:'Jedno lenno: światy połączone',ico:'🏰',
    fx:{waterCap:20,eatSave:0.03,noiseDecay:0.08,prod:0.03,morale:3},
    tint:'rgba(255,170,80,0.10)',
@@ -74,7 +89,10 @@ var BIOMES={
    a misja 9 łączy światy w jedno lenno. Karta tego świata zawsze
    jest wśród odkryć misji, więc gracz wie, dokąd otworzyła się brama. */
 var MISSION_WORLDS={m4:'wodny',m5:'zielony',m6:'wulkaniczny',
-  m7:'lodowy',m8:'wulkaniczny',m9:'zlaczone',m10:'wodny'};
+  m7:'lodowy',m8:'wulkaniczny',m9:'zlaczone',m10:'wodny',
+  m11:'lodowy',m12:'wulkaniczny',m13:'wodny',m14:'burzowy',
+  m15:'glebinowy',m16:'handlowy',m17:'oblezny',m18:'zielony',
+  m19:'frakcyjny',m20:'zlaczone'};
 function missionWorld(){
   return (S&&S.mission&&MISSION_WORLDS[S.mission])||null;
 }
@@ -142,7 +160,7 @@ function drawDiscoveries(seedStr,label,forceWorld){
   if(typeof refreshBuildCatalog==='function') refreshBuildCatalog();
 }
 function biomeFor(seedNum,stage){
-  var keys=Object.keys(BIOMES).filter(function(k){return k!=='zlaczone';});
+  var keys=['wodny','zielony','lodowy','wulkaniczny']; /* chunki endless: światy z kartami odkryć */
   var h=Math.imul((seedNum||1)^(stage*2654435761),1274126177)>>>0;
   return keys[h%keys.length];
 }
@@ -202,7 +220,7 @@ function applyInheritance(){
   /* część budynków zostaje: do dwóch, przy drodze do składu,
      z dociągniętą automatyczną drogą — nowa misja dokłada problem,
      nie kasuje dorobku */
-  var prefer=['bakery','greenhouse','cistern','quarry','refinery','tower','barracks','zbrojownia','house','wind'];
+  var prefer=['icecistern','lavaforge','boatport','stormmill','deepmine','guildbank','keep','greengate','arena','bakery','greenhouse','cistern','quarry','refinery','tower','barracks','zbrojownia','house','wind'];
   var inherited=[];
   prefer.forEach(function(type){
     if(inherited.length>=(merge?4:2)) return;

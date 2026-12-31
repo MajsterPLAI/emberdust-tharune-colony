@@ -26,6 +26,15 @@ var FLORA={
   zielony:{tall:[['acacia',2.2],['pine',1.2],['deadtree',0.2]], stone:[['crystal',0.7],['boulders',0.6]], low:[['grass',7],['bush',5.4],['agave',0.5]], rock:[['grass',5.4],['bush',3.6],['pine',2.8]]},
   lodowy: {tall:[['pine',2.6],['spire',1.2],['deadtree',0.8]], stone:[['boulders',2.4],['crystal',1.2]], low:[['grass',2],['bush',1.4],['agave',0.4]], rock:[['pine',3.2],['grass',2],['bush',1]]},
   wulkaniczny:{tall:[['spire',2.4],['deadtree',1.6],['acacia',0.2]], stone:[['crystal',2.8],['boulders',2.2]], low:[['agave',3.6],['grass',1.2],['bush',0.8]], rock:[['grass',1.6],['bush',0.8],['pine',0.3]]},
+  burza:  {tall:[['spire',2.0],['deadtree',1.4],['acacia',0.3]], stone:[['boulders',2.0],['crystal',1.0]], low:[['agave',3.6],['grass',1.4],['bush',0.8]], rock:[['grass',2.0],['bush',1.2],['pine',0.4]]},
+  kopalnie:{tall:[['spire',2.2],['deadtree',1.2],['acacia',0.3]], stone:[['crystal',3.0],['boulders',1.8]], low:[['grass',1.8],['agave',1.6],['bush',1.0]], rock:[['grass',2.0],['bush',1.2],['pine',0.6]]},
+  miasto: {tall:[['acacia',1.8],['pine',1.0],['spire',0.6]], stone:[['boulders',1.2],['crystal',1.0]], low:[['grass',4.0],['bush',3.0],['agave',1.2]], rock:[['grass',3.6],['bush',2.4],['pine',1.4]]},
+  frakcje:{tall:[['deadtree',1.6],['spire',1.4],['acacia',0.6]], stone:[['boulders',2.0],['crystal',1.2]], low:[['bush',2.6],['grass',2.6],['agave',1.6]], rock:[['pine',2.0],['grass',2.6],['bush',1.6]]},
+  burzowy:{tall:[['spire',2.0],['deadtree',1.4],['acacia',0.3]], stone:[['boulders',2.0],['crystal',1.0]], low:[['agave',3.6],['grass',1.4],['bush',0.8]], rock:[['grass',2.0],['bush',1.2],['pine',0.4]]},
+  glebinowy:{tall:[['spire',2.2],['deadtree',1.2],['acacia',0.3]], stone:[['crystal',3.0],['boulders',1.8]], low:[['grass',1.8],['agave',1.6],['bush',1.0]], rock:[['grass',2.0],['bush',1.2],['pine',0.6]]},
+  handlowy:{tall:[['acacia',1.8],['pine',1.0],['spire',0.6]], stone:[['boulders',1.2],['crystal',1.0]], low:[['grass',4.0],['bush',3.0],['agave',1.2]], rock:[['grass',3.6],['bush',2.4],['pine',1.4]]},
+  oblezny:{tall:[['spire',1.6],['deadtree',1.2],['acacia',0.4]], stone:[['boulders',2.4],['crystal',0.6]], low:[['bush',2.4],['grass',2.4],['agave',1.4]], rock:[['pine',2.4],['grass',2.6],['bush',1.4]]},
+  frakcyjny:{tall:[['deadtree',1.6],['spire',1.4],['acacia',0.6]], stone:[['boulders',2.0],['crystal',1.2]], low:[['bush',2.6],['grass',2.6],['agave',1.6]], rock:[['pine',2.0],['grass',2.6],['bush',1.6]]},
   zlaczone:{tall:[['acacia',1.6],['pine',1.2],['spire',1.2],['deadtree',0.6]], stone:[['crystal',1.8],['boulders',1.4]], low:[['grass',4.6],['bush',3.2],['agave',1.8]], rock:[['grass',3.6],['bush',2.2],['pine',1.8]]}
 };
 function pickFlora(list,h2){

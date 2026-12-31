@@ -1135,7 +1135,7 @@ Object.assign(EN_DICT,{
 'w tej statycznej wersji gry — kod gry jest przygotowany pod lockstep (komendy z playerId i deterministyczny seed), ale wymagałby serwera.':'in this static version of the game — the code is prepared for lockstep (commands with playerId and a deterministic seed), but it would need a server.',
 'Język / Language':'Language / Język',
 'Wybór jest trwały w tej kampanii: zmienia reputację frakcji i kolejne misje.':'The choice is permanent in this campaign: it changes faction reputation and later missions.',
-', gdy w składach kupieckich zgromadzisz daninę żaropyłu wymaganą w scenariuszu (zależnie od planszy 70–150; w wolnej grze w trybie Wyzwanie o 20% więcej), zanim rywal zrobi to pierwszy.':', when you gather the emberdust tribute required by the scenario in the merchant stores (70–150 depending on the board; in free play Challenge mode 20% more), before the rival does it first.',
+', gdy w składach kupieckich zgromadzisz daninę żaropyłu wymaganą w scenariuszu (zależnie od planszy 70–150; w wolnej grze w trybie Wyzwanie o 20% więcej), zanim rywal zrobi to pierwszy.':', when you gather the emberdust tribute required by the scenario in the merchant stores (70–170 depending on the board; in free play Challenge mode 20% more), before the rival does it first.',
 ', gdy woda spadnie do zera i przez 45 sekund nie wróci ani kropla — lenno wysycha. W trybie z rywalem przegrywasz też, gdy rywal-lennik (SI albo gracz 2) zgromadzi daninę przed tobą.':', when water falls to zero and not a drop returns for 45 seconds — the colony dries out. In rival mode you also lose when the rival vassal (AI or player 2) gathers the tribute before you.',
 'Kampania nie jest linią misji. Akty II i III mają':'The campaign is not a line of missions. Acts II and III have',
 'gałęzie równoległe':'parallel branches',
@@ -1827,7 +1827,11 @@ function i18nNode(node){
   var val=node.nodeValue;
   if(val==null||!val.trim()) return;
   var rec=i18nTextRec.get(node);
-  if(rec&&rec.out===val&&rec.lang===LANG) return; /* nasz zapis w tym języku */
+  /* nasz zapis w tym języku — chyba że słownik urósł po pierwszym
+     tłumaczeniu (moduł 26 dokłada EN misji 11-20 po starcie i18n),
+     wtedy tłumaczymy jeszcze raz z polskiego źródła */
+  if(rec&&rec.out===val&&rec.lang===LANG&&
+     (LANG!=='en'||trText(rec.src)===val)) return;
   if(!rec||(rec.src!==val&&rec.out!==val)){ rec={src:val,out:null,lang:null}; i18nTextRec.set(node,rec); }
   var out=LANG==='en'?trText(rec.src):rec.src;
   rec.out=out; rec.lang=LANG;
@@ -1850,7 +1854,8 @@ function i18nAttrs(el){
     var val=el.getAttribute(attr);
     if(val==null) return;
     var r=rec[attr];
-    if(r&&r.out===val&&r.lang===LANG) return;
+    if(r&&r.out===val&&r.lang===LANG&&
+       (LANG!=='en'||trText(r.src)===val)) return;
     if(!r||(r.src!==val&&r.out!==val)){ r={src:val,out:null,lang:null}; rec[attr]=r; }
     var out=LANG==='en'?trText(r.src):r.src;
     r.out=out; r.lang=LANG;
