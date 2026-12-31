@@ -359,15 +359,24 @@ logistyki, dzwonem alarmowym i liczbą chat.
   masywów, więc każda misja ma inny szkielet pogranicza. Generator
   gwarantuje łączność: masyw odcięty od osady dostaje dogroblę w kształcie
   L (budowniczy chodzi tylko po skale).
-- Mgła wojny: nieodkryte = czarne, odkryte = przyciemniona pamięć,
-  w zasięgu wzroku = jasne. Wzrok: budynki 5 (skład 6, wieża 8,5),
-  budowniczy 4, tragarz 3,4, żołnierz 5, kasztelan 6, drogi 1,6.
-  Start: odkryty korytarz wzdłuż startowych dróg oraz grunt wokół
-  startowych budynków (skład, chaty, wieża rosy) w promieniu wzroku
-  +3,2 pola — osada stoi na znanej ziemi, reszta planszy nadal za
-  mgłą. Banici i ryjowiec wychodzą z mgły. Koniec gry odsłania całą
-  planszę. Na telefonie warstwa mgły ma połowę rozdzielczości,
-  odświeża się co ~320 ms i wypieka tylko zmieniony obszar.
+- Mgła wojny: mgła leży tam, gdzie nie było ludzików — nieodkryte =
+  pełna czerń (teren i wrogowie niewidoczni), odkryte poza wzrokiem =
+  wyraźnie przyciemniona pamięć, w zasięgu wzroku = jasne. Własne
+  budynki, place budowy i ludzie są zawsze widoczni na jasno:
+  renderer dorysowuje ich nad mgłą, gdyby ich kafel był poza bieżącym
+  wzrokiem — mgła kryje teren i wrogów, nie osadę. Wzrok: budynki 5
+  (skład 6, wieża/baszta/latarnia 8,5, obserwatorium 10), budowniczy
+  4, tragarz 3,4, żołnierz 5, kasztelan 6, drogi 1,6. Start: odkryty
+  korytarz wzdłuż startowych dróg (promień 3) oraz grunt wokół
+  startowych budynków w promieniu wzroku +2 pola — osada stoi na
+  znanej ziemi, reszta planszy za mgłą, a minimapa pokazuje procent
+  odkrycia (czarne = nieodkryte, przyciemnione = pamięć, jasne =
+  wzrok, własne budynki i ludzie zawsze na jasno). Banici i ryjowiec
+  wychodzą z mgły: widać ich tylko w zasięgu wzroku. Koniec gry
+  odsłania całą planszę. Na telefonie warstwa mgły ma połowę
+  rozdzielczości, odświeża się co ~320 ms i wypieka tylko zmieniony
+  obszar. Zapis trzyma odkrytą ziemię; chunk endless dokłada nowe
+  kafle jako nieodkryte.
 - Budować, kłaść drogi i zbierać żaropył można tylko na odkrytej ziemi,
   więc zwiad kasztelanem/wojskiem jest częścią ekonomii, nie ozdobą.
 
@@ -457,6 +466,8 @@ grze, a cel misji 9 (150) równa się daninie planszy Korona Aurona.
 | # | Misja (plansza, tryb, rywal) | Danina | Cele główne | Cele dodatkowe (gwiazdki) |
 |---|---|---:|---|---|
 | 1 | Nadanie lenna (lenno, spokojny) | 40 | huta, oranżeria | ≤10 min; 2 chaty |
+
+Misja 1 startuje z +20 żywności ponad planszę (56), żeby realizacja celów po kolei (huta → oranżeria) nie kończyła się kryzysem głodu przed pierwszą oranżerią.
 | 2 | Dolina rosy (dolina, spokojny) | 60 | cysterna, 2 chaty | hałas <70%; 40 żywności |
 | 3 | Popielne równiny (solne, standard) | 80 | piekarnia, kamieniołom | ≤13 min; nic nie ukradziono |
 | 4 | Wyspy popielisk (wyspy, standard) | 90 | 2 składy, wieża | ≥55 pól drogi; ≥8 tragarzy |
@@ -644,7 +655,49 @@ Dopiero potem balans: podnieść zużycie wody/żywności albo obniżyć
 produkcję wieży rosy i oranżerii, jeśli lenno ma naprawdę walczyć
 o przetrwanie, a nie tylko o tempo daniny.
 
-## 14. Gdzie co mieszka w kodzie
+## 14. ♾ Endless, dyrektor SI i multiplayer (31.12.2026)
+
+- **Endless** to opcja wolnej gry (nie kampanii). Danina i rywal nie
+  kończą gry: domykają **etap**, cel rośnie o `40 + etap×10`, a mapa
+  rośnie o **chunk** (wschód +14 kolumn / południe +10 wierszy na
+  przemian), generowany deterministycznie z seeda świata: masywy skały
+  z groblą do starej ziemi, złoża bogatsze z odległością, frakcja
+  chunka. Chunk odsłania też zwiad przy ≥78% odkrytej planszy.
+  Limit mapy 104×74 (pamięć telefonu; rozdzielczość wypieku terenu
+  spada z polem mapy) — po limicie etapy odsłaniają świeże złoża.
+  Przegrana tylko przez wyschnięcie. Wygrany etap: +20 wody, +16
+  żywności, +14 budulca; etap rywala: podatek −15 żaropyłu i najazd.
+- **Frakcje chunków** (z seeda): Gildia (karawany budulca), Talu
+  (szybszy zanik hałasu), Lud (morale), Senior (zapasy), Seweryn
+  (bogatsze złoża, presja najazdów), Kazimir (rywal przyspiesza).
+  Najazdy rosną z etapem (liczba do 6, HP banitów +1 od etapu 3 i 6),
+  trudność rywala +0,04/etap (maks. 1,35).
+- **Dyrektor zdarzeń SI** co ~55–130 s waży zdarzenia pod styl gracza
+  i stan lenna: susza, karawana, zwiadowcy Seweryna, niespokojny
+  ryjowiec, echo Talu, kontrakt Gildii, osadnicy, sztorm rosy.
+  Kontrowanie: rush dostaje hałas, obrona wyścig/karawanę, gospodarka
+  suszę i najazdy — grind jedną strategią przestaje działać. Co drugie
+  zdarzenie to **decyzja gracza** (kontrakt Gildii, osadnicy, racje
+  wody, myto Seweryna, pieśń Talu): dwa warianty z konsekwencją
+  w panelu Więcej → Rywal, 45 s na wybór, potem wariant pierwszy;
+  oczekująca decyzja przeżywa autosave (rejestr po id).
+- **Multiplayer:** działa wspólny **seed** (ten sam teren bazowy
+  i chunki), **duch rywala** (tempo z seeda albo z kodu znajomego)
+  i **kod wyniku ZAR1.seed.plansza.tryb.przeciwnik.etap.żaropył.czas**
+  do wymiany (wyścig asynchroniczny) oraz hot-seat na jednym
+  urządzeniu. **Sieciowy multiplayer na żywo nie działa** w wersji
+  statycznej (brak serwera); granica pod lockstep istnieje
+  (deterministyczny seed, `dispatchCommand` z `playerId`, dziennik).
+- **Lektor PL/EN:** polskie nagrania `narrator-v3-*.mp3` bez zmian.
+  Wersja EN ma nagrania `narrator-en-*.mp3` tym samym głębokim głosem
+  władcy (intro z podkładem, alarmy, kwestie endless/multiplayer),
+  przełączane językiem gry (`NARRATOR_EN_RECORDED=true`, moduł 15);
+  napisy intro EN idą za własnymi czasami kwestii (`INTRO_TIMES_EN`).
+- **Zapis:** autosave trzyma `S.endless` (seed, etap, kierunki
+  chunków, frakcje, wymiary); wczytanie odtwarza teren replayem
+  chunków, złoża i mgła wracają z zapisu.
+
+## 15. Gdzie co mieszka w kodzie
 
 | Temat | Moduł |
 |---|---|
@@ -662,3 +715,73 @@ o przetrwanie, a nie tylko o tempo daniny.
 | Menu, autosave, lektor | `assets/js/15-ui-menu-save-narrator.js` |
 | Mgła wojny | `assets/js/20b-fog-exploration.js` |
 | Pętla gry | `assets/js/21-main-loop.js` |
+| Endless, dyrektor SI, duch rywala, kod ZAR1 | `assets/js/23-endless-multiplayer.js` |
+| Synergie Bramy, rezonans, ładunek adresu | `assets/js/24-gate-synergy.js` |
+| Odkrycia, kodeks, biomy, łańcuch broni, dziedziczenie | `assets/js/25-discoveries.js` |
+| Animacje budowy i pracy budynków | `assets/js/19-render-buildings.js` (`drawBuildingLife`, `drawConstruction`) |
+| Start mobilny: 3 karty + wielkie Graj | `index.html` + `assets/js/15-ui-menu-save-narrator.js` + `assets/css/05-mobile-final.css` |
+
+## 16. Brama-synergie, odkrycia, światy i łączenie lenna (31.12.2026)
+
+- **Brama jako rdzeń synergii (moduł 24):** pary łańcucha z co najmniej
+  jednym budynkiem przy pierścieniu (promień 6,5 pola) i oboma końcami
+  w lenna budzą rezonans: Karawana bramna (skład+targ), Rosa wrót
+  (wieża rosy+cysterna), Spichlerz światów (oranżeria+piekarnia),
+  Kuźnia pierścienia (huta+kuźnia), Pieśń Talu (kaplica+domy), Straż
+  wrót (wieża+koszary). Poziomy: uśpiona/przebudzona/rezonująca/
+  śpiewająca. Efekty przez `bldFx()` z limitami; łańcuchy produkcji
+  wzmacniane bramą, daniny brama nie przywozi.
+- **Ładunek adresu:** ekspedycje i aktywacja wrót ładują bramę (0–3).
+  W endless adres znaków otwiera bogatszy chunk; powrót ekspedycji i
+  dyrektor SI reagują handlem, sojusznikiem Talu albo zagrożeniem
+  (zwiadowca Seweryna); decyzja dyrektora „Aktywacja wrót” ma trzy
+  warianty z konsekwencją.
+- **Odkrycia (moduł 25):** każda misja i chunk endless losuje 2–3 karty
+  tylko na ten etap z puli 12: zbrojownia (łańcuch broni), jednostki
+  (jeźdźcy, procarze Talu, strażnicy wrót, medycy), ekonomia (ruda,
+  karawana, kryształ) i światy. Karty i kodeks odkryć: panel
+  Więcej → Brama. Losowanie deterministyczne z seeda misji/etapu.
+- **Światy/biomy:** wodny (Morze Rosy), zielony (Ogrody Talu), lodowy
+  (Cisza lodu), wulkaniczny (Kuźnia głębi) — własna ekonomia (fx),
+  bonus chunka i zagrożenie. W endless biom zmienia się co chunk,
+  ekspedycja wraca z bonusem świata docelowego.
+- **Kolejność kampanii (korekta Mar):** misje 1–3 uczą podstaw (karty
+  bez światów), **misja 4 = pierwszy inny świat**, **misja 9 = łączenie
+  światów w jedno lenno**: dopiero wtedy dziedziczenie przenosi część
+  zapasów, tragarzy i do czterech budynków (z auto-drogą) pod jeden
+  sztandar. Wcześniej każda misja zaczyna od podstaw.
+- **Łańcuch broni:** ruda (kamieniołom) → huta → kuźnia → zbrojownia
+  (karta odkrycia) → koszary; pełny łańcuch dokłada +10% szkolenia.
+  Postęp łańcucha widać w panelu Bramy.
+- **Animacje:** budowa etapami (fundament → rusztowanie → ściany →
+  dach, kurz, iskry młotka, budowniczy przy pracy) na malowanych
+  sprite'ach; działające budynki: dym, iskry huty, rosa wieży, fale
+  wody, skrzydła młyna, światło okien, proporce, ruch przy wejściach.
+  Przestój gasi animację. Cząstki deterministyczne, tylko w kadrze
+  (culling), mniej na telefonie, pauza przy reduced-motion.
+- **Start i sterowanie mobilne:** jeden ekran — 3 karty (Kampania /
+  Endless / Wolna gra), podsumowanie, wielkie Graj, reszta pod
+  „Więcej opcji”. Podwójne stuknięcie przybliża kamerę, cele dotyku
+  min. 44–54 px, szybkie cofanie ↩ po zamówieniu, duch budynku
+  z auto-drogą i znakiem ✓/!/✗.
+
+### Doprecyzowanie światów i Zbrojowni (31.12.2026, etap „według planu”)
+
+- **Stały świat misji:** m4 wodny (Morze Rosy, pierwszy inny świat),
+  m5 zielony, m6 wulkaniczny, m7 lodowy, m8 wulkaniczny,
+  m9 `zlaczone` (łączenie światów w jedno lenno), m10 wodny.
+  Mapa `MISSION_WORLDS` w module 25; karta świata misji jest zawsze
+  wśród 2–3 odkryć, a w misji 9 wchodzą karty wodna i zielona.
+  W endless karta biomu chunka też jest gwarantowana.
+- **Świat widać na planszy:** biom barwi ziemię (tint wypiekany raz
+  w bazę terenu, moduł 16; misja 9 miesza cztery światy ćwiartkami)
+  i zmienia skład flory (moduł 17). Sprite'y budynków i ludzi bez
+  zmian. Zmiana biomu unieważnia bazę terenu przez klucz wypieku.
+- **Zbrojownia to budynek:** karta odkrycia odblokowuje Zbrojownię
+  pierścienia w katalogu budowy tylko na ten etap (18 wody + 5
+  budulca, szkolenie +8%, wojsko +4%, iskry kuźni w animacji pracy,
+  synergia Kuźnia pierścienia). Pełen łańcuch broni wymaga
+  postawionej zbrojowni, nie samej karty; karta sama daje +4%/+2%.
+- **Zapis:** autosave normalizuje `discoveries`/`biome`/`gateCharge`
+  (stare zapisy bez pól), a panel Bramy i katalog budowy odświeżają
+  się po wczytaniu. Szczegóły misji w menu pokazują świat za bramą.
