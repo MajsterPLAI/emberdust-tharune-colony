@@ -34,10 +34,10 @@
       <button class="cbtn on" id="btnNarrator" data-label="lektor" aria-pressed="true" title="Lektor: tylko intro i ważne alarmy — kliknij, by wyłączyć" aria-label="Włącz lub wyłącz lektora (intro i ważne alarmy)">🎙</button>
       <button class="cbtn" id="btnStory" data-label="kronika" title="Kronika lenna: historia i postacie">📜</button>
       <button class="cbtn" id="btnRules" data-label="zasady" title="Zasady gry i kodeks wojska">⚖</button>
-      <button class="cbtn" id="btnHelp" data-label="menu" title="Menu, intro i samouczek" aria-label="Menu">?</button>
+      <button class="cbtn" id="btnHelp" data-label="menu" title="Menu gry: wyjście, zmiana trybu, restart i ustawienia (Esc)" aria-label="Menu gry">☰ Menu</button>
       <button class="cbtn" id="btnLang" data-label="język" title="Language / Język" aria-label="Switch language / Zmień język">EN</button>
       <button class="cbtn" id="btnPanels" type="button" aria-expanded="false" title="Cel, wojsko, dziennik i logistyka">☰ Panele: cel · wojsko · dziennik</button>
-      <button class="cbtn" id="btnCtrlMenu" type="button" aria-expanded="false" aria-label="Sterowanie: tempo, dźwięk, lektor, język i panele" title="Sterowanie">☰</button>
+      <button class="cbtn" id="btnCtrlMenu" type="button" aria-haspopup="dialog" aria-controls="ovPause" aria-label="Menu gry: wyjście, zmiana trybu, restart i ustawienia" title="Menu gry">☰ Menu</button>
     </div>
   </div>
 
@@ -63,11 +63,14 @@
         <div class="dots" id="tutDots"></div>
       </div>
       <div id="camBtns">
-        <button id="camRotL" type="button" title="Obróć planszę w lewo: stuknij = 45°, przytrzymaj = płynnie (Q)" aria-label="Obróć kamerę w lewo">⟲</button>
-        <button id="camRotR" type="button" title="Obróć planszę w prawo: stuknij = 45°, przytrzymaj = płynnie (E)" aria-label="Obróć kamerę w prawo">⟳</button>
-        <button id="camOut" type="button" title="Oddal (−)" aria-label="Oddal">−</button>
-        <button id="camFit" type="button" title="Pokaż całą mapę (Home)" aria-label="Cała mapa">⌂</button>
-        <button id="camIn" type="button" title="Przybliż (+)" aria-label="Przybliż">+</button>
+        <div id="camGroup" hidden>
+          <button id="camRotL" type="button" title="Obróć planszę w lewo: stuknij = 45°, przytrzymaj = płynnie (Q)" aria-label="Obróć kamerę w lewo">⟲</button>
+          <button id="camRotR" type="button" title="Obróć planszę w prawo: stuknij = 45°, przytrzymaj = płynnie (E)" aria-label="Obróć kamerę w prawo">⟳</button>
+          <button id="camOut" type="button" title="Oddal (−)" aria-label="Oddal">−</button>
+          <button id="camFit" type="button" title="Pokaż całą mapę (Home)" aria-label="Cała mapa">⌂</button>
+          <button id="camIn" type="button" title="Przybliż (+)" aria-label="Przybliż">+</button>
+        </div>
+        <button id="camToggle" type="button" aria-expanded="false" aria-controls="camGroup" title="Kamera: obrót, zoom i cała mapa" aria-label="Kamera">⌖</button>
       </div>
       <button id="sideEdgeTab" type="button" aria-expanded="false" aria-controls="side" title="Wysuń szufladę paneli: cel, wojsko, logistyka">☰ Panele</button>
     </div>
@@ -101,7 +104,7 @@
       </div>
       <div class="card" data-panel="cel"><h3>🎯 Następny cel</h3><ul id="tasks"></ul>
         <ul id="queueList" aria-label="Kolejka budowy"></ul>
-        <p class="fine" style="margin-top:7px">Ikona nad budynkiem = przyczyna przestoju: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny, czeka na tragarza · 🍞 brak żywności.</p>
+        <p class="fine" style="margin-top:7px">Ikona nad budynkiem = przyczyna przestoju: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny, czeka na tragarza · 🍞 brak żywności. Ikona nad tragarzem: 🧺 czeka na robotę · 💧/🍞 lenno bez wody/żywności.</p>
         <div class="legend"><span><i></i>trasa po żaropył</span><span><i class="w"></i>woda</span><span><i class="f"></i>żywność</span><span><i style="border-color:#b9a7c9"></i>budulec</span></div>
       </div>
       <div class="card" data-panel="cel"><h3>Mapa lenna <span id="fogLab" class="fine"></span></h3><canvas id="minimap" width="228" height="162" title="Kliknij, aby przenieść kamerę" role="img" aria-label="Minimapa lenna — kliknij, aby przenieść kamerę"></canvas>
@@ -289,6 +292,49 @@
   </div>
 </div>
 
+<div class="overlay" id="ovPause" hidden role="dialog" aria-modal="true" aria-label="Menu gry">
+  <div class="sheet" id="pauseSheet">
+    <img class="bgimg" src="assets/intro-keyart.webp" alt="">
+    <div class="shade"></div>
+    <div class="inner">
+      <h1 style="font-size:30px">☰ MENU GRY</h1>
+      <h2 id="pauseWhere">Pauza</h2>
+      <button class="bigbtn" id="btnPauseResume" type="button">▶ &nbsp;Wróć do gry</button>
+      <p class="pauseLab">Zmień tryb gry</p>
+      <div class="pauseModes" role="group" aria-label="Zmień tryb gry">
+        <button type="button" data-pausemode="campaign"><b>⚔ Kampania</b><span>misje i historia</span></button>
+        <button type="button" data-pausemode="endless"><b>♾ Endless</b><span>mapa rośnie bez końca</span></button>
+        <button type="button" data-pausemode="free"><b>🗺 Wolna gra</b><span>plansza i przeciwnik</span></button>
+      </div>
+      <div class="rowbtns pauseRow">
+        <button class="ghostbtn" id="btnPauseRestart" type="button">↻ Zacznij od nowa</button>
+        <button class="ghostbtn" id="btnPauseExit" type="button">💾 Zapisz i wyjdź<small>do menu głównego</small></button>
+      </div>
+      <p class="pauseLab">Ustawienia</p>
+      <div class="pauseSet">
+        <div class="pauseSetRow"><span class="pauseSetLab">Tempo gry</span>
+          <span class="pauseSeg" role="group" aria-label="Tempo gry">
+            <button type="button" data-pausespeed="1">1×</button><button type="button" data-pausespeed="2">2×</button><button type="button" data-pausespeed="3">3×</button>
+          </span></div>
+        <div class="pauseSetRow"><span class="pauseSetLab">Efekty dźwiękowe</span>
+          <button type="button" class="pauseTgl" id="btnPauseSound" aria-pressed="true">🔊</button></div>
+        <div class="pauseSetRow"><span class="pauseSetLab">Muzyka <span id="pauseMusicVal">55%</span></span>
+          <input type="range" id="pauseMusicRange" min="0" max="100" step="1" value="55" aria-label="Głośność muzyki"></div>
+        <div class="pauseSetRow"><span class="pauseSetLab">Lektor</span>
+          <button type="button" class="pauseTgl" id="btnPauseNarrator" aria-pressed="true">🎙</button></div>
+        <div class="pauseSetRow"><span class="pauseSetLab">Język / Language</span>
+          <button type="button" class="pauseTgl" id="btnPauseLang">EN</button></div>
+      </div>
+      <div class="rowbtns pauseRow pauseRow3">
+        <button class="ghostbtn" id="btnPausePanels" type="button">☰ Panele: cel · wojsko</button>
+        <button class="ghostbtn" id="btnPauseStory" type="button">📜 Kronika</button>
+        <button class="ghostbtn" id="btnPauseRules" type="button">⚖ Zasady gry</button>
+      </div>
+      <p class="fine" style="margin-top:10px">Gra jest wstrzymana. Postęp zapisuje się sam co 10 s na tym urządzeniu — po wyjściu do menu głównego wrócisz przyciskiem „Kontynuuj zapis”.</p>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="ovEnd" hidden>
   <div class="sheet">
     <img class="bgimg" src="assets/intro-keyart.webp" alt="">
@@ -460,7 +506,7 @@
         <tr><td>Kamera</td><td>Przeciąganie przesuwa mapę; szczypanie przybliża, a skręt dwoma palcami obraca planszę; stuknięcie ⟲ ⟳ obraca o 45°, przytrzymanie płynnie, tak samo klawisze <kbd>Q</kbd>/<kbd>E</kbd> i przeciąganie kompasu w bok; <kbd>Home</kbd> pokazuje całą mapę (klawisz <kbd>0</kbd> wybiera skład kupiecki); minimapa służy tylko kamerze. Alarm sam prowadzi kamerę do problemu, a stuknięcie banera alarmu wraca tam.</td></tr>
         <tr><td>Budowa</td><td><b>Szybkie budowanie:</b> ostatnie narzędzia masz w docku pod mapą — stuknięcie wybiera budynek, drugie stuknięcie tego samego stawia go na proponowanym polu. Albo otwórz arkusz <b>🔨 Buduj</b>: duch od razu stoi na dobrym polu, <b>pierścienie</b> pokazują inne dobre miejsca, a <b>jedno stuknięcie w dobre pole stawia budynek od razu</b> (przeciągnięcie budynku i puszczenie też). <b>Droga dociąga się sama</b>: jasne pola pod duchem to trasa, którą budowniczy zbuduje przed budynkiem — budynek z drogą w jednym zamówieniu, cofnięcie obejmuje cały pakiet. Narzędziem drogi stuknij pole, dokąd ma dojść, a cała trasa wytyczy się sama (podgląd trasy widać przed stuknięciem); przeciąganie maluje ręcznie. Pierwszy slot docku ze znakiem ★ to polecany następny budynek z powodem, przycisk ⟳ Inne pokazuje kolejne dobre miejsce, a stuknięcie tuż obok dobrego pola samo przesuwa ducha na nie. Narzędzie zostaje w ręce, więc postawisz kilka budynków pod rząd, a <b>✕ Zakończ</b> kończy. Klawisze <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> (skład), <kbd>Z</kbd> (koszary), <kbd>X</kbd> (rozbiórka) wybierają narzędzia, <kbd>Tab</kbd> cykluje szybkie narzędzia, <kbd>R</kbd> = inne dobre miejsce albo powrót do ostatniego narzędzia, strzałki przesuwają ducha, <kbd>Enter</kbd> = Postaw, <kbd>Esc</kbd> = Anuluj.</td></tr>
         <tr><td>Cel i przestoje</td><td>Chip 🎯 nad mapą pokazuje zawsze jeden następny cel — stuknięcie zaczyna go realizować; w kryzysie (odcięty budynek, kończąca się woda lub żywność) chip robi się czerwony i pokazuje najpierw kryzys. Pod wodą, żywnością i daniną HUD pokazuje bilans na minutę i prognozę: kiedy zasób się skończy albo kiedy danina będzie gotowa. Ikona nad budynkiem mówi, czemu stoi: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny · 🍞 brak żywności.</td></tr>
-        <tr><td>Gra</td><td><kbd>Spacja</kbd> pauza; przyciski 1×/2×/3× albo <kbd>[</kbd> <kbd>]</kbd> tempo; 🔊 dźwięk; 🎙 lektor (tylko intro i ważne alarmy — można wyłączyć); 📜 kronika; ⚖ zasady.</td></tr>
+        <tr><td>Gra</td><td><b>☰ Menu</b> w pasku gry (albo <kbd>Esc</kbd>) otwiera menu w trakcie misji: wróć do gry, <b>zmiana trybu</b> (kampania / endless / wolna gra), restart, <b>zapisz i wyjdź do menu głównego</b> oraz ustawienia (tempo, efekty, muzyka, lektor, język). <kbd>Spacja</kbd> pauza; przyciski 1×/2×/3× albo <kbd>[</kbd> <kbd>]</kbd> tempo; 🔊 dźwięk; 🎙 lektor (tylko intro i ważne alarmy — można wyłączyć); 📜 kronika; ⚖ zasady.</td></tr>
         <tr><td>Podpowiedzi</td><td>Plansza jest czysta — opis obiektu pokaże się po przytrzymaniu kursora, z <kbd>Alt</kbd> albo długim dotknięciem.</td></tr>
       </table>
       <h3>10. Rdzeń gry</h3>
