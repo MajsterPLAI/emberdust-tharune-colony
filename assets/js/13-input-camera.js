@@ -457,6 +457,20 @@ function canvasPos(e){
    przeciągania ducha celujemy nad palec, żeby budynek było widać
    spod dłoni; po puszczeniu duch zostaje na pokazanym polu. */
 function aimTile(e,p){ return pickTile(p[0],p[1]); }
+var lastPointerPos=null;
+/* chwyt ducha za dach: sylwetka ducha sięga ekranowo nad kafle za
+   placem, więc sam test kafla gubił przeciąganie zaczęte na dachu */
+function ghostSpriteHit(p){
+  if(!placeLock||!S.tool) return false;
+  var cx=placeLock[0]+0.5, cy=placeLock[1]+0.5, c=iso(cx,cy);
+  var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[S.tool])||2.55);
+  var img=(typeof SPRITES!=='undefined'&&SPRITES)?SPRITES[S.tool]:null;
+  var aspect=(img&&img.naturalWidth>0)?img.naturalHeight/img.naturalWidth:0.95;
+  var h=w*aspect, baseY=c[1]+TW*0.54;
+  var sx=c[0]*cam.zoom+cam.tx;
+  var top=(baseY-h)*cam.zoom+cam.ty, bottom=baseY*cam.zoom+cam.ty;
+  return p[1]>=top&&p[1]<=bottom&&Math.abs(p[0]-sx)<=w*0.45*cam.zoom;
+}
 function dragTile(e,p){
   if(e.pointerType==='touch') return pickTile(p[0],p[1]-58);
   return pickTile(p[0],p[1]);
@@ -616,6 +630,7 @@ cv.addEventListener('pointerdown',function(e){
   e.preventDefault();
   cv.setPointerCapture&&e.pointerId!=null&&cv.setPointerCapture(e.pointerId);
   var p=canvasPos(e), t=aimTile(e,p);
+  lastPointerPos=p;
   pointers[e.pointerId]={x:p[0],y:p[1]};
   hideTooltip(); tipState.longPress=false;
   cam.velX=0; cam.velY=0;
@@ -632,7 +647,7 @@ cv.addEventListener('pointerdown',function(e){
     if(S.tool){ setTool(null); return; }
     if(S.pendingOrder||pendingRally){ S.pendingOrder=null; pendingRally=false; refreshArmyButtons(); refreshHint(); return; }
     if(S.selSoldiers.length&&inMap(t[0],t[1])){
-      var rd=describeTile(t);
+      var rd=(typeof describeAtScreen==='function')?describeAtScreen(p,t):describeTile(t);
       if(rd&&rd.kind==='raider') dispatchCommand({type:'attackTarget',target:rd.ref});
       else dispatchCommand({type:'order',kind:'move',x:t[0],y:t[1]});
       hintFlash('Rozkaz przyjęty: '+(rd&&rd.kind==='raider'?'atak na banitę':'idź')+'.');
@@ -646,7 +661,8 @@ cv.addEventListener('pointerdown',function(e){
      przeciąganie zaczęte gdzie indziej przesuwa mapę — jak w grach
      mobilnych, bez trybów do zgadywania */
   var grabGhost=!!(e.pointerType!=='mouse'&&S.tool&&S.tool!=='road'&&S.tool!=='demolish'&&placeLock&&
-    t[0]>=placeLock[0]-1&&t[0]<=placeLock[0]+2&&t[1]>=placeLock[1]-1&&t[1]<=placeLock[1]+2);
+    ((t[0]>=placeLock[0]-1&&t[0]<=placeLock[0]+2&&t[1]>=placeLock[1]-1&&t[1]<=placeLock[1]+2)||
+     (typeof ghostSpriteHit==='function'&&ghostSpriteHit(p))));
   dragState={mode:wantBox?'box':(panMode?'maybePan':'tool'),sx:p[0],sy:p[1],cx:p[0],cy:p[1],lx:p[0],ly:p[1],lt:performance.now(),
              tile:t,lastTile:t,moved:false,button:e.button,vx:0,vy:0,pointerType:e.pointerType,
              grabGhost:grabGhost,panned:false};
@@ -667,6 +683,7 @@ cv.addEventListener('pointerdown',function(e){
 });
 cv.addEventListener('pointermove',function(e){
   var p=canvasPos(e), t=aimTile(e,p);
+  lastPointerPos=p;
   mousePos=e.pointerType==='mouse'?p:null;
   if(pointers[e.pointerId]) pointers[e.pointerId]={x:p[0],y:p[1]};
   if(dragState&&dragState.mode==='pinch'){
@@ -742,6 +759,10 @@ function paintAt(from,to){
     paintRoadLine(from[0],from[1],to[0],to[1]);
     refreshPlaceTilesSoon();
   } else if(S.tool==='demolish'){
+    if(from[0]===to[0]&&from[1]===to[1]&&typeof spriteHitAt==='function'&&lastPointerPos){
+      var dh=spriteHitAt(lastPointerPos[0],lastPointerPos[1]);
+      if(dh&&dh.kind==='building'){ dispatchCommand({type:'demolish',x:dh.ref.x,y:dh.ref.y}); return; }
+    }
     var steps=Math.max(Math.abs(to[0]-from[0]),Math.abs(to[1]-from[1]),1);
     for(var i=0;i<=steps;i++){
       var x=Math.round(from[0]+(to[0]-from[0])*i/steps), y=Math.round(from[1]+(to[1]-from[1])*i/steps);
@@ -765,8 +786,9 @@ cv.addEventListener('pointerup',function(e){
     var x0=Math.min(ds.sx,ds.cx||p[0]),x1=Math.max(ds.sx,ds.cx||p[0]);
     var y0=Math.min(ds.sy,ds.cy||p[1]),y1=Math.max(ds.sy,ds.cy||p[1]);
     if(x1-x0<10&&y1-y0<10){ /* Shift+klik: dodaj żołnierza do wyboru */
-      var dd=inMap(t[0],t[1])?describeTile(t):null;
+      var dd=(typeof describeAtScreen==='function')?describeAtScreen(p,t):null;
       if(dd&&dd.kind==='soldier') selectSoldiers([dd.ref],true);
+      else if(typeof selectAtScreen==='function') selectAtScreen(p,t);
       else selectAt(t);
       return;
     }
@@ -823,7 +845,8 @@ cv.addEventListener('pointerup',function(e){
     var info=placementInfo(S.tool,t[0],t[1]);
     /* jedno stuknięcie/klik w dobre pole stawia budynek od razu, razem
        z automatyczną drogą; złe pole tylko przesuwa ducha i mówi, czemu
-       nie. Cofnij (↩) ratuje pomyłkę, narzędzie zostaje do kolejnego. */
+       nie. Cofnij (↩) ratuje pomyłkę, a tryb stawiania kończy się
+       po postawieniu — drugie stuknięcie nie stawia kopii. */
     if(info.ok){ confirmPlace(); return; }
     if(snapGhostNear(t[0],t[1])){ haptic(12); return; }
     pulse(t[0]+0.5,t[1]+0.5,'#ff6250');
@@ -845,8 +868,8 @@ cv.addEventListener('pointerup',function(e){
     lastTap={t:nowTap,x:p[0],y:p[1]};
     /* stuknięcie ma jedno znaczenie: wybór obiektu. Wyjątki to tylko
        jawnie włączone tryby: oczekujący rozkaz albo punkt zbiórki. */
-    if(!inMap(t[0],t[1])) return;
-    var d0=describeTile(t);
+    if(!inMap(t[0],t[1])&&!(typeof spriteHitAt==='function'&&spriteHitAt(p[0],p[1]))) return;
+    var d0=(typeof describeAtScreen==='function')?describeAtScreen(p,t):describeTile(t);
     if(pendingRally&&S.selected&&S.selected.kind==='building'&&S.selected.ref.type==='barracks'){
       S.selected.ref.rally=[t[0],t[1]]; pendingRally=false;
       var rb=document.getElementById('btnRally'); if(rb)rb.classList.remove('on');
@@ -871,7 +894,7 @@ cv.addEventListener('pointerup',function(e){
       hintFlash((d0.ref.hero?'★ Ser Radomir':UNIT_TYPES[d0.ref.type].name+' '+d0.ref.name)+' gotowy do rozkazu.');
       return;
     }
-    selectAt(t);
+    if(typeof selectAtScreen==='function') selectAtScreen(p,t); else selectAt(t);
     refreshHint();
   }
 });
@@ -1041,7 +1064,10 @@ document.getElementById('btnUndo').addEventListener('click',doUndo);
    odwołanie odroczone do kliknięcia, jak przy setTool poniżej */
 document.getElementById('btnPlaceOk').addEventListener('click',function(){ confirmPlace(); });
 document.getElementById('btnPlaceAlt').addEventListener('click',cycleGhostSpot);
-document.getElementById('btnPlaceCancel').addEventListener('click',function(){ setTool(null); });
+document.getElementById('btnPlaceCancel').addEventListener('click',function(){
+  setTool(null);
+  hintFlash('Tryb stawiania zakończony — stuknięcie mapy wybiera obiekt.');
+});
 document.getElementById('banner').addEventListener('click',jumpToAttack);
 document.getElementById('goalChip').addEventListener('click',function(){
   if(!currentGoal) return;

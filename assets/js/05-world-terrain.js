@@ -252,6 +252,23 @@ function genTerrain(sc){
       carve(cx,cy);
     }
   })();
+  /* gwarancja startowego złoża (softlock misji 2/6/10, test kampanii
+     2026-12-31): tragarze zbierają tylko z ODKRYTYCH pól, a mgła na
+     starcie sięga ~3 pola od wschodniej drogi. Gdy najbliższe pole
+     żaropyłu leżało dalej, huta stała bez surowca i żadna podpowiedź
+     nie mówiła o zwiadzie. Kieszeń popieliska tuż za końcem drogi
+     (odkryta od startu) zawsze niesie startowy zapas; tragarze idący
+     po niego odsłaniają wzrokiem kolejne pola, więc łańcuch nie staje. */
+  (function(){
+    var re2=sc.roadEnd||15;
+    [[re2+1,8],[re2+1,10],[re2+2,8],[re2+2,10]].forEach(function(t){
+      if(!inMap(t[0],t[1])) return;
+      rock[t[1]][t[0]]=false; valleyMask[t[1]][t[0]]=true;
+      if(spiceAmt[t[1]][t[0]]<26)
+        spiceAmt[t[1]][t[0]]=26+Math.round(hash(t[0]*3+sc.seed%13,t[1]*3)*10);
+    });
+    if(inMap(re2+1,9)){ rock[9][re2+1]=false; valleyMask[9][re2+1]=true; }
+  })();
   for(var sy=0;sy<GH;sy++) for(var sx=0;sx<GW;sx++) spiceMax[sy][sx]=spiceAmt[sy][sx];
   SPICE_START = spiceAmt.map(function(r){ return r.slice(); });
 }

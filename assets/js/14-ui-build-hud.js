@@ -36,6 +36,93 @@ function describeTile(t){
   return {kind:'tile',ref:t,name:isRock(t[0],t[1])?'Skała':'Popielisko',
     body:isRock(t[0],t[1])?'Tu możesz budować (wolne pole 2×2 przy drodze).':'Tu leży żaropył i tu śpi ryjowiec. Nie buduj — wysyłaj tragarzy.'};
 }
+/* ---------- hitboxy sylwetek ----------
+   Malowane sprite'y są wysokie: stuknięcie w dach trafiało w kafel ZA
+   budynkiem (skała/mgła/inny obiekt), a stuknięcie w ludzika mijało
+   jednostkę. Wybór idzie więc najpierw po sylwetce na ekranie — tej
+   samej geometrii, którą rysuje drawBuildingSprite/drawUnit — a dopiero
+   potem po kaflu. Sprite'y i ich skala bez zmian. Mgła: banita tylko
+   gdy widoczny; własne budynki i ludzie zawsze wybieralni. */
+function describeRef(kind,ref){
+  if(kind==='building') return {kind:kind,ref:ref,name:DEFS[ref.type].name,body:buildingStatus(ref)};
+  if(kind==='porter') return {kind:kind,ref:ref,name:'Tragarz '+(ref.name||''),body:porterStatus(ref)};
+  if(kind==='soldier') return {kind:kind,ref:ref,
+    name:ref.hero?'★ Ser Radomir — kasztelan':(UNIT_TYPES[ref.type].name+' '+ref.name),
+    body:soldierStatus(ref)};
+  if(kind==='builder') return {kind:kind,ref:ref,name:'Tomasz z Ciosu — mistrz budowniczy',
+    body:ref.job?'Buduje: '+(ref.job.kind==='road'?'drogę':DEFS[ref.job.type].name)+'.'
+      :'Czeka na zamówienia. Wybierz budynek z paska, stuknij skałę przy drodze i potwierdź przyciskiem Postaw.'};
+  if(kind==='raider') return {kind:kind,ref:ref,name:'Banita Czarnego Seweryna',
+    body:(ref.state==='approach'?'Idzie po składy.':'Ucieka na popieliska'+
+      (ref.loot?' z łupem: '+({spice:'żaropył',water:'woda',food:'żywność'}[ref.loot])+'!':'.'))+
+      ' Zdrowie: '+ref.hp+'/'+ref.maxhp+
+      (S.selSoldiers.length?' Aby zaatakować: rozkaz ⚔ Atakuj i stuknij banitę.':'')};
+  return null;
+}
+function spriteHitAt(mx,my){
+  if(!S||typeof cam==='undefined') return null;
+  var best=null;
+  function consider(kind,ref,depth,tile){
+    if(!best||depth>best.depth||(depth===best.depth&&kind!=='building'))
+      best={kind:kind,ref:ref,depth:depth,tile:tile};
+  }
+  function inTaperedRect(cx,top,bottom,halfW,topK){
+    if(my<top||my>bottom) return false;
+    var f=bottom>top?(my-top)/(bottom-top):1; /* 0 = dach/głowa, 1 = podstawa */
+    var hw=halfW*(topK+(1-topK)*f);
+    return Math.abs(mx-cx)<=hw;
+  }
+  for(var i=0;i<S.buildings.length;i++){
+    var b=S.buildings[i], cx=b.x+0.5, cy=b.y+0.5, c=iso(cx,cy);
+    var corners=[[cx-1,cy-1],[cx+1,cy-1],[cx+1,cy+1],[cx-1,cy+1]].map(function(p){return iso(p[0],p[1]);});
+    var xs=corners.map(function(p){return p[0];});
+    var projW=Math.max.apply(null,xs)-Math.min.apply(null,xs);
+    var rotK=0.72+0.28*clamp(projW/(2*TW),0.7,1.15);
+    var profileK=0.80+0.20*Math.abs(Math.cos(cam.angle));
+    var dk=(typeof depthK==='function')?depthK(cx,cy):1;
+    var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[b.type])||2.55)*rotK*profileK*dk;
+    var img=(typeof SPRITES!=='undefined'&&SPRITES)?SPRITES[b.type]:null;
+    var aspect=(img&&img.naturalWidth>0)?img.naturalHeight/img.naturalWidth:0.95;
+    var h=w*aspect, baseY=c[1]+TW*0.54;
+    var sx=c[0]*cam.zoom+cam.tx;
+    var top=(baseY-h)*cam.zoom+cam.ty, bottom=baseY*cam.zoom+cam.ty;
+    /* węższy niż prostokąt pliku: przezroczyste rogi nie kradną
+       stuknięć ziemi za budynkiem, dach zwęża się ku górze */
+    if(inTaperedRect(sx,top,bottom,w*0.43*cam.zoom,0.55))
+      consider('building',b,viewDepth(cx,cy)+0.6,[b.x,b.y]);
+  }
+  function unitHit(kind,u){
+    if(!u) return;
+    var c=iso(u.x,u.y), sx=c[0]*cam.zoom+cam.tx;
+    var top=(c[1]-TW*1.18)*cam.zoom+cam.ty;
+    var bottom=(c[1]+TW*0.16)*cam.zoom+cam.ty;
+    var halfW=Math.max(TW*0.30*cam.zoom,22); /* cel dotyku ≥44 px */
+    if(inTaperedRect(sx,top,bottom,halfW,0.7))
+      consider(kind,u,viewDepth(u.x,u.y),[Math.round(u.x),Math.round(u.y)]);
+  }
+  S.porters.forEach(function(p){ unitHit('porter',p); });
+  S.soldiers.forEach(function(so){ unitHit('soldier',so); });
+  unitHit('builder',S.builder);
+  S.raiders.forEach(function(r){
+    if(typeof fogVisible==='function'&&!fogVisible(r.x,r.y)) return;
+    unitHit('raider',r);
+  });
+  return best;
+}
+function describeAtScreen(p,t){
+  var hit=spriteHitAt(p[0],p[1]);
+  if(hit) return describeRef(hit.kind,hit.ref);
+  return inMap(t[0],t[1])?describeTile(t):null;
+}
+function selectAtScreen(p,t){
+  var hit=spriteHitAt(p[0],p[1]);
+  if(!hit){ selectAt(t); return; }
+  var d=describeRef(hit.kind,hit.ref);
+  if(d.kind==='soldier'){ selectSoldiers([d.ref],false); pulse(hit.tile[0],hit.tile[1],'#35d8c6'); return; }
+  S.selSoldiers=[]; refreshArmyButtons();
+  S.selected=d;
+  pulse(hit.tile[0],hit.tile[1],'#35d8c6');
+}
 /* współdzielone obiekty przyczyn przestoju: rysunek pyta o nie każdy
    budynek co klatkę, więc nie alokujemy nowego obiektu na odpowiedź */
 var IDLE_REASONS={
@@ -47,7 +134,8 @@ var IDLE_REASONS={
   bakeryFull:{icon:'📦',key:'full',label:'pełna — wypieki czekają na tragarza',sev:'warn'},
   bakeryGrain:{icon:'🌾',key:'grain',label:'brak kłosów z oranżerii',sev:'warn'},
   refineryFull:{icon:'📦',key:'full',label:'pełna — gotowy żaropył czeka na tragarza',sev:'warn'},
-  refineryRaw:{icon:'⛏',key:'raw',label:'brak surowego żaropyłu z popieliska',sev:'warn'}
+  refineryRaw:{icon:'⛏',key:'raw',label:'brak surowego żaropyłu z popieliska',sev:'warn'},
+  refineryNoField:{icon:'🔭',key:'nofield',label:'brak odkrytego złoża w zasięgu dróg — wyślij kasztelana na zwiad wzdłuż drogi albo dociągnij drogę do popieliska',sev:'bad'}
 };
 var _idleFoodCache={};
 function buildingIdleReason(b){
@@ -66,7 +154,12 @@ function buildingIdleReason(b){
   }
   if(b.type==='refinery'){
     if(b.refined>=15) return IDLE_REASONS.refineryFull;
-    if(b.raw<5) return IDLE_REASONS.refineryRaw;
+    if(b.raw<5){
+      /* rozróżnij „surowiec w drodze” od cichego softlocka bez złoża */
+      if(b.inRaw<5&&typeof reachableFieldInfo==='function'&&!reachableFieldInfo().any)
+        return IDLE_REASONS.refineryNoField;
+      return IDLE_REASONS.refineryRaw;
+    }
   }
   if(b.type==='barracks'){
     var mine=0;
@@ -119,7 +212,7 @@ function updateTooltip(p,t,pointerType){
     html='<b>'+DEFS[S.tool].name+'</b>'+(DEFS[S.tool].cost?' · '+DEFS[S.tool].cost+' wody':'')+'<br>'+
       (info.ok?(info.connected?'✓ ':'⚠ ')+info.reason:'✗ '+info.reason);
   } else {
-    var d=describeTile(t);
+    var d=describeAtScreen(p,t);
     if(d) html='<b>'+d.name+'</b><br>'+d.body;
   }
   if(!html){ tip.hidden=true; return; }
@@ -328,14 +421,27 @@ function countTool(t){
 function recommendedTool(){
   if(!S||!S.started||S.over) return null;
   var cand=null;
-  if(countTool('refinery')===0) cand={tool:'refinery',reason:'huta przerabia żaropył na daninę'};
-  else if(countTool('wind')===0||S.water<32) cand={tool:'wind',reason:'wody jest mało — wieża rosy ją zbiera'};
-  else if(countTool('greenhouse')===0||S.food<24) cand={tool:'greenhouse',reason:'żywności jest mało — oranżeria daje kłosy'};
-  else if(S.porters.length<=4) cand={tool:'house',reason:'mało tragarzy — chaty dają +2 ludzi'};
-  else if(countTool('quarry')===0&&S.stone<8) cand={tool:'quarry',reason:'budulca jest mało — kamieniołom go daje'};
-  else if(countTool('barracks')===0&&S.soldiers.length<3&&S.t>240) cand={tool:'barracks',reason:'wojsko obroni składy przed banitami'};
-  else if(countTool('cistern')===0&&S.water>waterCap()-18) cand={tool:'cistern',reason:'zbiorniki prawie pełne — cysterna +90 pojemności'};
-  else if(countTool('tower')===0&&S.t>420) cand={tool:'tower',reason:'wieża rycerza pilnuje składów'};
+  /* jedno źródło prawdy: ★ w docku nie może przeczyć chipowi celu ani
+     samouczkowi (test kampanii: chip „cysterna”, dock „oranżeria, bo
+     żywności mało” przy pełnym spichlerzu). Najpierw bieżący krok
+     samouczka, potem narzędzie bieżącego celu z chipa. */
+  if(S.tut&&S.tut.active&&typeof TUT_STEPS!=='undefined'){
+    var st=TUT_STEPS[S.tut.step];
+    if(st&&st.tool&&countTool(st.tool)===0)
+      cand={tool:st.tool,reason:'krok samouczka: '+st.title.toLowerCase()};
+  }
+  if(!cand&&currentGoal&&currentGoal.tool&&currentGoal.tool!=='road')
+    cand={tool:currentGoal.tool,reason:'następny cel z chipa nad mapą'};
+  if(!cand&&countTool('refinery')===0) cand={tool:'refinery',reason:'huta przerabia żaropył na daninę'};
+  else if(!cand&&countTool('wind')===0) cand={tool:'wind',reason:'lenno nie ma jeszcze wieży rosy — woda to życie poddanych'};
+  else if(!cand&&S.water<32) cand={tool:'wind',reason:'wody jest mało — wieża rosy ją zbiera'};
+  else if(!cand&&countTool('greenhouse')===0) cand={tool:'greenhouse',reason:'lenno nie ma jeszcze oranżerii — poddani potrzebują żywności'};
+  else if(!cand&&S.food<24) cand={tool:'greenhouse',reason:'żywności jest mało — oranżeria daje kłosy'};
+  else if(!cand&&S.porters.length<=4) cand={tool:'house',reason:'mało tragarzy — chaty dają +2 ludzi'};
+  else if(!cand&&countTool('quarry')===0&&S.stone<8) cand={tool:'quarry',reason:'budulca jest mało — kamieniołom go daje'};
+  else if(!cand&&countTool('barracks')===0&&S.soldiers.length<3&&S.t>240) cand={tool:'barracks',reason:'wojsko obroni składy przed banitami'};
+  else if(!cand&&countTool('cistern')===0&&S.water>waterCap()-18) cand={tool:'cistern',reason:'zbiorniki prawie pełne — cysterna +90 pojemności'};
+  else if(!cand&&countTool('tower')===0&&S.t>420) cand={tool:'tower',reason:'wieża rycerza pilnuje składów'};
   if(cand&&typeof toolAvailable==='function'&&!toolAvailable(cand.tool)) return null;
   return cand;
 }
@@ -343,7 +449,7 @@ function renderQuickTools(){
   var box=document.getElementById('quickTools'); if(!box) return;
   var rec=recommendedTool();
   var list=(rec?[rec.tool]:[]).concat(quickTools.filter(function(t){return !rec||t!==rec.tool;})).slice(0,4);
-  var key=list.join(',')+'|'+(S?S.tool:'')+'|'+(rec?rec.tool:'')+'|'+
+  var key=list.join(',')+'|'+(S?S.tool:'')+'|'+(rec?rec.tool+':'+rec.reason:'')+'|'+
     list.map(function(t){var d=DEFS[t];return (S&&((d.cost>0&&S.water<d.cost)||(d.stone||0)>S.stone))?'0':'1';}).join('');
   if(box._k===key) return;
   box._k=key;
@@ -515,22 +621,19 @@ function confirmPlace(){
   var name=DEFS[tool].name;
   if(!placeAt(at[0],at[1])){ refreshPlaceBar(); return; }
   if(typeof noteQuickTool==='function') noteQuickTool(tool);
-  refreshPlaceTiles();
   var d=DEFS[tool];
-  var afford=S.water>=d.cost&&S.stone>=(d.stone||0);
-  if(afford){
-    /* narzędzie zostaje w ręce: kilka chat czy wież pod rząd bez
-       otwierania arkusza; duch przeskakuje na kolejne dobre pole */
-    var next=findGhostStart(tool,at);
-    if(dist(next[0],next[1],at[0],at[1])<=9){ placeLock=next; S.hover=[next[0],next[1]]; }
-    refreshPlaceBar(); refreshHint();
-  } else {
-    setTool(null);
-    var miss=[];
-    if(S.water<d.cost) miss.push('brakuje '+Math.ceil(d.cost-S.water)+' wody');
-    if(S.stone<(d.stone||0)) miss.push('brakuje '+Math.ceil((d.stone||0)-S.stone)+' budulca');
-    hintFlash('✓ '+name+' zamówiona.'+(miss.length?' Na kolejną '+miss.join(' i ')+'.':''));
-  }
+  var miss=[];
+  if(S.water<d.cost) miss.push('brakuje '+Math.ceil(d.cost-S.water)+' wody');
+  if(S.stone<(d.stone||0)) miss.push('brakuje '+Math.ceil((d.stone||0)-S.stone)+' budulca');
+  /* tryb stawiania kończy się po postawieniu budynku (raport testu
+     telefonu, UWAGA 4): pasek znika, drugie stuknięcie mapy wybiera
+     obiekt zamiast stawiać drugą kopię i pobierać koszt ponownie.
+     Kolejny budynek wybiera się świadomie w 🔨 Buduj / szybkich
+     narzędziach albo chipem celu. Droga i rozbiórka (malowanie)
+     zostają aktywne jak dotąd — ich nie dotyczy confirmPlace. */
+  setTool(null);
+  hintFlash('✓ '+name+' zamówiona. Tryb stawiania zakończony.'+
+    (miss.length?' Na kolejną '+miss.join(' i ')+'.':''));
 }
 function refreshOrderBar(){
   var bar=document.getElementById('orderBar'); if(!bar||!S) return;
@@ -919,6 +1022,13 @@ function updateHUD(){
     }
     if(disc) nextGoal={txt:'⛓ '+DEFS[disc.type].name+' bez drogi — dociągnij drogę do składu',
       tool:'road',at:[disc.x+0.5,disc.y+0.5],crisis:true};
+    else if(refB&&refB.built&&buildingConnected(refB)&&S.spice<S.goal&&
+      refB.raw+refB.inRaw<5&&typeof reachableFieldInfo==='function'&&!reachableFieldInfo().any)
+      /* cichy softlock z testu kampanii: huta połączona, ale żadne
+         odkryte złoże nie jest osiągalne — chip ma powiedzieć wprost,
+         co zrobić, zamiast kazać budować cysternę */
+      nextGoal={txt:'🔭 Brak odkrytego złoża żaropyłu — wyślij kasztelana na zwiad wzdłuż drogi (rozkaz ➜ Idź) albo dociągnij drogę do popieliska',
+        at:[refB.x+0.5,refB.y+0.5],crisis:true};
     else if(S.water<24){
       var windB=buildingsOf('wind')[0];
       var wEta=(waterRate!=null&&waterRate<-1)?(' · koniec '+fmtEta(S.water/-waterRate)):'';
@@ -932,7 +1042,11 @@ function updateHUD(){
   }
   var tasksHtml;
   if(mission){
+    /* ten sam następny krok co chip nad mapą (huta jako warunek
+       wstępny, kryzys braku złoża/wody) — panel nie może mówić
+       czegoś innego niż mapa */
     tasksHtml='<li class="now obj">⚔ Misja: '+mission.title+'</li>'+
+      (nextGoal?'<li class="now">'+nextGoal.txt+'</li>':'')+
       mission.obj.map(function(o,i){
         var p=objParts(o), st=objState(mission,'m'+i,p);
         return '<li class="obj">'+(st==='done'?'✓ ':'○ ')+p.txt+' <b>'+objProgressTxt(p)+'</b></li>';
@@ -946,6 +1060,8 @@ function updateHUD(){
   }
   if(el.tasks._html!==tasksHtml){ el.tasks._html=tasksHtml; el.tasks.innerHTML=tasksHtml; }
   refreshGoalChip(nextGoal);
+  /* dock ★ liczony PO chipie — ta sama podpowiedź w obu miejscach */
+  if(typeof renderQuickTools==='function') renderQuickTools();
   syncChips();
   refreshPlaceBar(); refreshOrderBar();
   /* wybrany obiekt — opis i portret odświeżane na żywo */

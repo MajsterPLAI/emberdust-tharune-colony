@@ -237,9 +237,11 @@ function placementInfo(tool,x,y){
   }
   if(tool==='demolish') return {ok:true,reason:'stuknij drogę, budynek albo plac budowy'};
   var def=DEFS[tool];
-  var personOn=[].concat(S.porters,S.soldiers,S.raiders,[S.builder]).some(function(u){
-    return u&&Math.round(u.x)>=x&&Math.round(u.x)<x+2&&Math.round(u.y)>=y&&Math.round(u.y)<y+2; });
-  if(personOn) return {ok:false,reason:'ktoś stoi na tym placu — najpierw odsuń ludzi i wojsko'};
+  /* ludzie NIE blokują zamówienia budynku (test kampanii: proponowane
+     dobre pole stawało się „zajęte”, bo tragarz wszedł na nie przed
+     stuknięciem ✓ Postaw, a banita w mgle zdradzał się komunikatem).
+     Po ukończeniu budowy resolveBuildingCollision wypycha postacie
+     spod bryły, więc plac z człowiekiem jest bezpieczny. */
   for(var dy=0;dy<2;dy++)for(var dx=0;dx<2;dx++){
     var tx=x+dx,ty=y+dy;
     if(!inMap(tx,ty)) return {ok:false,reason:'poza mapą'};

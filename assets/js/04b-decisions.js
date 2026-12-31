@@ -73,9 +73,12 @@ var DECISIONS={
    {id:'glos',title:'Głos popielisk',desc:'Oddajesz głos Talu. Cisza niesie statek bezpieczniej niż danina.',rep:{talu:3},mods:{noiseMul:0.80,goal:-5},reqRep:{faction:'talu',n:4,label:'reputacja Talu co najmniej 4'}}]}
 };
 /* wydarzenia w trakcie misji: jedno na misję, wybór od razu zmienia
-   sytuację na planszy i reputację; nie wraca przy powtórce misji. */
+   sytuację na planszy i reputację; nie wraca przy powtórce misji.
+   Triggery oparte o postęp daniny (nie sam czas/hałas): szybki gracz
+   kończył misję 1 w 2:04 i wydarzenie o czasie 150 s nigdy nie
+   wyskakiwało, a cichy gracz omijał wydarzenie misji 8. */
 var MISSION_EVENTS={
- 'm1':{trigger:function(){return S.t>=150;},who:'elowen',title:'Wędrowiec z popielisk',
+ 'm1':{trigger:function(){return S.spice>=15||S.t>=120;},who:'elowen',title:'Wędrowiec z popielisk',
   text:'Na końcu wschodniej drogi stoi człowiek z pustym bukłakiem. „Słyszałem, że kasztelan karmi ludzi. Prawdą to?”',
   options:[
    {id:'przyjac',title:'Przyjąć do lenna',desc:'−6 żywności, ale nowy tragarz od razu bierze się do pracy.',rep:{lud:1},fx:{food:-6,porters:1}},
@@ -87,7 +90,7 @@ var MISSION_EVENTS={
    {id:'racje',title:'Racjonować wodę',desc:'Cysterny pod strażą: +8 wody z oszczędności, −4 morale.',rep:{senior:1},fx:{water:8,morale:-4}},
    {id:'uczta',title:'Uczta dla ludzi',desc:'−10 żywności, ale morale +8 i lud pamięta hojność.',rep:{lud:1},fx:{food:-10,morale:8}},
    {id:'modlitwa',title:'Modlitwa rosy',desc:'Wieże nucą ciszej. Hałas −20, a spod popiołu wraca echo.',rep:{talu:1},fx:{noise:-20}}]},
- 'm3':{trigger:function(){return S.raidWarned||S.stats.raids>0;},who:'seweryn',title:'Posłaniec Seweryna',
+ 'm3':{trigger:function(){return S.raidWarned||S.stats.raids>0||S.spice>=40;},who:'seweryn',title:'Posłaniec Seweryna',
   text:'Banita z białą szmatą na włóczni: „Seweryn mówi: dajcie jeść, a najazd pójdzie bokiem. Albo przyjdźcie po nas sami.”',
   options:[
    {id:'okup',title:'Zapłacić żywnością',desc:'−12 żywności. Najazd opóźnia się o minutę.',rep:{lud:1},fx:{food:-12,raidDelayNow:60}},
@@ -98,7 +101,7 @@ var MISSION_EVENTS={
   options:[
    {id:'schronic',title:'Schronić tragarzy',desc:'Cisza na popielisku: hałas −25, morale +2.',rep:{lud:1},fx:{noise:-25,morale:2}},
    {id:'pracowac',title:'Pracować dalej',desc:'Sztorm odsłania kamień: +10 budulca, ale hałas +20.',rep:{gildia:1},fx:{stone:10,noise:20}}]},
- 'm5':{trigger:function(){return S.t>=240;},who:'auron',title:'Inspekcja seniora',
+ 'm5':{trigger:function(){return S.spice>=50||S.t>=240;},who:'auron',title:'Inspekcja seniora',
   text:'Statek inspektora Aurona zawisa nad granicą. Marszałek dworu żąda raportu, uczty albo… ciszy. Wybierz, co zobaczy senior.',
   options:[
    {id:'warsztaty',title:'Pokazać warsztaty',desc:'Inspektor wraca z pochwałą i budulcem dla granicy (+10).',rep:{senior:1},fx:{stone:10}},
@@ -116,7 +119,7 @@ var MISSION_EVENTS={
    {id:'pojedynek',title:'Przyjąć pojedynek',desc:'Kasztelan wraca z blizną i doświadczeniem (+4 XP).',rep:{senior:1},fx:{heroXP:4}},
    {id:'negocjacje',title:'Negocjować przez Gildię',desc:'−10 żywności na ucztę posłów: danina Kazimira cofa się o 8.',rep:{gildia:1},fx:{food:-10,rivalSpice:-8}},
    {id:'kpina',title:'Publiczna kpina',desc:'Morale +6, ale Kazimir ściga się odtąd szybciej.',rep:{lud:1},fx:{morale:6},mods:{rivalMul:1.06}}]},
- 'm8':{trigger:function(){return S.noise>=70||S.worm.state==='stir';},who:'talu',title:'Echo pod kraterem',
+ 'm8':{trigger:function(){return S.noise>=70||S.worm.state==='stir'||S.spice>=60;},who:'talu',title:'Echo pod kraterem',
   text:'Popielisko drży — ale w drżeniu jest rytm. Trzy tony, pauza, trzy tony. To nie ryjowiec. To pytanie.',
   options:[
    {id:'odpowiedziec',title:'Odpowiedzieć tonami',desc:'Echo wraca spokojniejsze: hałas −30.',rep:{talu:2},fx:{noise:-30}},
@@ -248,6 +251,42 @@ function pendingDecisionDef(){
   if(chosenOption(p.key)) return null;
   return p.kind==='event'?MISSION_EVENTS[p.mission]:DECISIONS[p.key];
 }
+/* niepodjęta decyzja PO misji: przejście dalej (następna misja,
+   powtórka, nowa gra) nie może jej kasować po cichu. Przyciski
+   wyjścia z ekranu końca misji wołają guardPendingPostDecision:
+   pierwsze stuknięcie tylko uzbraja ostrzeżenie i pokazuje panel
+   decyzji, drugie — świadome — pomija decyzję. Bez przycisku
+   (start z menu) guard zwraca true i wołający pokazuje modal. */
+function pendingPostDecision(){
+  var p=CAMP.pendingDecision;
+  return (p&&p.kind==='post'&&pendingDecisionDef())?p:null;
+}
+function guardPendingPostDecision(btn){
+  if(!pendingPostDecision()) return false;
+  if(btn&&btn.dataset&&btn.dataset.skipDecisionArmed){
+    delete btn.dataset.skipDecisionArmed;
+    btn.classList.remove('armed');
+    clearPendingDecision();
+    return false;
+  }
+  var panel=document.getElementById('endDecision');
+  if(panel&&panel.firstChild&&panel.scrollIntoView)
+    panel.scrollIntoView({block:'start'});
+  if(btn&&btn.dataset){
+    var old=btn.textContent;
+    btn.dataset.skipDecisionArmed='1';
+    btn.classList.add('armed');
+    btn.textContent='⚠ Pominąć decyzję kasztelana? Kliknij jeszcze raz — reputacja i skutki przepadną';
+    setTimeout(function(){
+      if(btn.dataset.skipDecisionArmed){
+        delete btn.dataset.skipDecisionArmed;
+        btn.classList.remove('armed');
+        btn.textContent=old;
+      }
+    },5000);
+  }
+  return true;
+}
 function applyCampMods(){
   /* wołane z newGame tylko dla misji kampanii: decyzje z drzewa
      zmieniają start, daninę i zagrożenia tej misji */
@@ -313,12 +352,30 @@ function renderPostMissionDecision(mission,container,onChosen){
     return;
   }
   var who=CHARACTERS[def.who];
-  container.innerHTML='<div class="decisionPanel"><h3>🌳 '+def.title+'</h3>'+
+  container.innerHTML='<div class="decisionPanel"><p class="decisionGate">🌳 Decyzja kasztelana — wybierz jedną gałąź, zanim przejdziesz do kolejnej misji.</p>'+
+    '<h3>'+def.title+'</h3>'+
     '<p class="decisionWho">'+who.name+' — '+who.role+'</p>'+
     '<p>'+def.text+'</p><div class="decisionOpts">'+decisionOptionsHTML(key,def)+'</div>'+
-    '<p class="fine">Wybór jest trwały w tej kampanii i zmienia kolejne misje. Inną gałąź poznasz w nowej kampanii.</p></div>';
+    '<p class="fine">Wybór jest trwały w tej kampanii i zmienia kolejne misje. Inną gałąź poznasz w nowej kampanii.</p>'+
+    '<button type="button" class="ghostbtn decisionSkip" data-skip-decision="1">⚠ Pomiń decyzję — reputacja i skutki przepadną</button></div>';
   wireDecisionButtons(container,function(k,o){
     renderPostMissionDecision(mission,container,onChosen);
+  });
+  var skip=container.querySelector('[data-skip-decision]');
+  if(skip) skip.addEventListener('click',function(){
+    if(!skip.dataset.armed){
+      skip.dataset.armed='1'; skip.classList.add('armed');
+      skip.textContent='⚠ Na pewno pominąć? Kliknij jeszcze raz — decyzji nie da się cofnąć';
+      setTimeout(function(){
+        if(skip.dataset.armed){ delete skip.dataset.armed;
+          skip.classList.remove('armed');
+          skip.textContent='⚠ Pomiń decyzję — reputacja i skutki przepadną'; }
+      },5000);
+      return;
+    }
+    clearPendingDecision();
+    container.innerHTML='<div class="decisionDone">🌳 Decyzja kasztelana pominięta — bez reputacji i skutków dla kolejnych misji.</div>'+repSummaryHTML();
+    if(onChosen) onChosen(null,null);
   });
 }
 /* wydarzenie decyzyjne w trakcie misji (modal, pauza na czas wyboru) */
@@ -351,6 +408,8 @@ function showMissionEvent(){
   document.getElementById('decisionPortrait').innerHTML=portraitSVG(ev.who);
   var opts=document.getElementById('decisionOpts');
   opts.innerHTML=decisionOptionsHTML(key,ev);
+  var skipEv=document.getElementById('btnDecisionSkip');
+  if(skipEv) skipEv.hidden=true; /* wydarzenie w misji: bez pomijania */
   _eventWasPaused=S.paused;
   S.paused=true;
   var bp=document.getElementById('btnPause');
@@ -407,6 +466,27 @@ function showPendingPostDecision(){
   document.getElementById('decisionPortrait').innerHTML=portraitSVG(def.who);
   var opts=document.getElementById('decisionOpts');
   opts.innerHTML=decisionOptionsHTML(p.key,def);
+  var skip=document.getElementById('btnDecisionSkip');
+  if(skip){
+    skip.hidden=false;
+    delete skip.dataset.armed; skip.classList.remove('armed');
+    skip.textContent='⚠ Pomiń decyzję — reputacja i skutki przepadną';
+    skip.onclick=function(){
+      if(!skip.dataset.armed){
+        skip.dataset.armed='1'; skip.classList.add('armed');
+        skip.textContent='⚠ Na pewno pominąć? Kliknij jeszcze raz — decyzji nie da się cofnąć';
+        setTimeout(function(){
+          if(skip.dataset.armed){ delete skip.dataset.armed;
+            skip.classList.remove('armed');
+            skip.textContent='⚠ Pomiń decyzję — reputacja i skutki przepadną'; }
+        },5000);
+        return;
+      }
+      clearPendingDecision();
+      document.getElementById('ovDecision').hidden=true;
+      if(typeof buildSelectors==='function') buildSelectors();
+    };
+  }
   document.getElementById('ovDecision').hidden=false;
   wireDecisionButtons(opts,function(k,o){
     clearPendingDecision();

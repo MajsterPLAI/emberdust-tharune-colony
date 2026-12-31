@@ -279,6 +279,9 @@ function drawPlaceTiles(){
   for(var i=0;i<placeSpots.length;i++){
     var pt=placeSpots[i];
     if(placeLock&&pt[0]===placeLock[0]&&pt[1]===placeLock[1]) continue;
+    /* pierścień liczony przy wyborze narzędzia nie może zostać na polu,
+       które w międzyczasie przestało być dobre (kolejka budowy, droga) */
+    if(!placementInfo(S.tool,pt[0],pt[1]).ok) continue;
     var c=iso(pt[0]+0.5,pt[1]+0.5);
     var sx=c[0]*cam.zoom+cam.tx, sy=c[1]*cam.zoom+cam.ty;
     if(sx<-90||sy<-90||sx>STAGE_W+90||sy>STAGE_H+90) continue;

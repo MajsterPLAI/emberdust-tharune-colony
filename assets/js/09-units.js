@@ -571,6 +571,36 @@ function assignRawJob(p,job){
   else { p.phase='toRefinery'; setPath(p,leg1); }
   return true;
 }
+/* czy z sieci dróg połączonych hut da się dojść odkrytym terenem do
+   złoża ≥5 — jedna prawda dla chipa kryzysowego i przyczyny przestoju
+   huty (softlock misji 2: huta stała, a chip kazał budować cysternę).
+   Wynik cache'owany na sekundę; BFS po planszy 48×34 jest tani. */
+var _fieldReachCache={at:0,total:0,any:false};
+function reachableFieldInfo(){
+  var now=performance.now();
+  if(now-_fieldReachCache.at<1000) return _fieldReachCache;
+  var seen={},q=[],qHead=0,total=0;
+  buildingsOf('refinery').forEach(function(r){
+    if(!r.built) return;
+    connectedRoadTilesFor(r).forEach(function(t){
+      var k=t[0]+','+t[1];
+      if(!seen[k]){ seen[k]=true; q.push(t); }
+    });
+  });
+  while(qHead<q.length){
+    var cur=q[qHead++];
+    if(spiceAmt[cur[1]][cur[0]]>=5&&!isRoad(cur[0],cur[1])) total+=spiceAmt[cur[1]][cur[0]];
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(var i=0;i<4;i++){
+      var nx=cur[0]+dirs[i][0],ny=cur[1]+dirs[i][1],k2=nx+','+ny;
+      if(!inMap(nx,ny)||seen[k2]||!porterWalk(nx,ny)) continue;
+      if(typeof fogExplored==='function'&&!fogExplored(nx,ny)) continue;
+      seen[k2]=true; q.push([nx,ny]);
+    }
+  }
+  _fieldReachCache={at:now,total:total,any:total>=5};
+  return _fieldReachCache;
+}
 function porterArrived(p){
   var job=p.job; if(!job){ p.phase='idle'; return; }
   if(p.phase==='toRefinery'){

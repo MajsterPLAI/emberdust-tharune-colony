@@ -218,7 +218,8 @@ function applyInheritance(){
     }
     if(!best) return;
     var plan=(typeof planAutoRoad==='function')?planAutoRoad(best[0],best[1]):null;
-    if(plan) plan.forEach(function(t){ S.roads[t[0]+','+t[1]]=true; });
+    if(plan&&plan.length){ plan.forEach(function(t){ S.roads[t[0]+','+t[1]]=true; });
+      _roadVersion++; /* cache isRoad/łączności musi widzieć nowe drogi */ }
     var nb=makeBuilding(type,best[0],best[1]);
     nb.flash=1;
     S.buildings.push(nb); _bldVersion++; S.connDirty=true; terrainDirty=true;
