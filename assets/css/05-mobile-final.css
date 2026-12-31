@@ -113,7 +113,9 @@
      w drugim — nic nie jest ucinane. */
   #btnMissionListToggle{display:none}
   #buildToggle{position:relative;overflow:visible}
-  #buildQueueBadge{position:absolute;top:-9px;right:-5px;padding:1px 8px;border-radius:999px;
+  /* znacznik w środku przycisku: nad przyciskiem chował się pod
+     paskiem podpowiedzi (z-index 35 > dock 15) — test tel. 31.12 */
+  #buildQueueBadge{position:absolute;top:3px;right:3px;padding:1px 7px;border-radius:999px;
     background:#ffd9a0;color:#3a2110;font-size:12.5px;font-weight:800;
     box-shadow:0 3px 8px rgba(0,0,0,.5);z-index:2}
   #buildQueueBadge[hidden]{display:none}
@@ -450,3 +452,176 @@
     #ovStart .mdActions #btnStartMission,#btnTutorialMission{min-height:48px}
     .startLinks{margin-top:6px}
   }
+
+/* ♾ endless + multiplayer asynchroniczny (moduł 23) */
+#endlessBox{margin:6px 0 2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(36,26,46,.55)}
+.seedLab{display:block;margin:8px 0 4px;font-size:12.5px;color:var(--ochre)}
+.seedRow{display:flex;gap:6px;flex-wrap:wrap}
+.seedRow input{flex:1 1 180px;min-width:0;min-height:44px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(12,8,20,.85);color:var(--ink);font-size:14px}
+.seedRow .ghostbtn{min-height:44px}
+#endlessInfo{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;line-height:1.45}
+#endlessInfo .eCode{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#endlessInfo .eCode input{flex:1 1 170px;min-width:0;min-height:40px;padding:6px 8px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(12,8,20,.85);color:var(--ink);font-size:12.5px}
+#endlessInfo .eCode button{min-height:40px}
+#endlessInfo .eNarr{font-style:italic;color:var(--ochre)}
+@media (max-width:700px){
+  #endlessRow{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  #endlessRow .selbtn{font-size:11px;padding:7px 6px;text-align:center}
+  #endlessRow .selbtn b{font-size:12.5px}
+}
+#endlessInfo .eDecision{margin-bottom:8px;padding:8px;border:1px solid var(--spice);border-radius:8px;background:rgba(255,143,46,.10)}
+
+/* nocna runda: menu ☰ bez nakładek na chip celu/pasek stawiania
+   i bez zdublowanego hamburgera w otwartym menu */
+body.ctrl-open #goalChip,body.ctrl-open #banner,body.ctrl-open #placeBar,
+body.ctrl-open #storyChip,body.ctrl-open #orderBar{display:none!important}
+body.ctrl-open #ctrls #btnCtrlMenu{display:none!important}
+/* wolna gra: miejsce pod sticky „Graj”, karty nie chowają się pod nim */
+#freePanel{padding-bottom:84px}
+.treeDec:empty,.treeNode:empty{display:none!important}
+#ovStart #endlessRow{grid-template-columns:1fr 1fr}
+
+/* ===== start mobilny uproszczony: 3 karty + wielkie Graj =====
+   Jeden ekran telefonu: tytuł, karty Kampania/Endless/Wolna gra,
+   jednozdaniowe podsumowanie wyboru, wielkie Graj i linki.
+   Misje, plansze, seed i przeciwnik chowają się pod „Więcej opcji”
+   (body.start-more). Desktop zachowuje dotychczasowy układ. */
+#modeCards,#modeSummary,#btnBigPlay,#btnMoreStart{display:none}
+@media (max-width:700px){
+  #ovStart .sheet{height:auto;max-height:78dvh}
+  #ovStart:has(#btnContinue:not([hidden])) .sheet,
+  #ovStart:has(#btnBackToGame:not([hidden])) .sheet{height:auto;max-height:82dvh}
+  body.start-more #ovStart .sheet{height:min(84dvh,max(64dvh,calc(512px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))))}
+  #modeCards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;flex:none}
+  #modeCards button{min-height:66px;border-radius:12px;border:1.5px solid #8a6a42;
+    background:linear-gradient(180deg,rgba(69,50,34,.92),rgba(36,22,16,.95));
+    color:var(--muted);font-family:"Alegreya Sans",system-ui,sans-serif;
+    padding:8px 4px;line-height:1.2}
+  #modeCards button b{display:block;font-size:15px;color:var(--ink)}
+  #modeCards button span{display:block;font-size:11px;margin-top:2px}
+  #modeCards button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);
+    border-color:var(--spice);color:#ffe9d2;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  #modeCards button.on b{color:#fff6e6}
+  #modeSummary{display:block;flex:none;margin:8px 2px 0;font-size:13px;line-height:1.35;color:var(--ink)}
+  #btnBigPlay{display:block;flex:none;width:100%;min-height:62px;margin-top:10px;
+    font-size:21px;border-radius:14px}
+  #btnMoreStart{display:block;flex:none;width:100%;min-height:44px;margin-top:7px;
+    font-size:13px;padding:7px 8px}
+  /* po wyborze karty trybu zapis nie znika: wraca jako drugi przycisk
+     pod wielkim Graj, zamiast je nadpisywać (test tel. 31.12) */
+  body.start-save-secondary:not(.start-more) #btnContinue{display:block!important;
+    flex:none;width:100%;min-height:46px;margin-top:7px;font-size:14px;
+    line-height:1.25;padding:7px 8px}
+  /* reszta schowana do czasu „Więcej opcji” */
+  body:not(.start-more) #startTabs,
+  body:not(.start-more) #btnContinue,
+  body:not(.start-more) .campaignTop,
+  body:not(.start-more) #missionList,
+  body:not(.start-more) .mdActions,
+  body:not(.start-more) #freePanel,
+  body:not(.start-more) #ovStart .startLong,
+  body:not(.start-more) #ovStart .goalLine{display:none!important}
+  body:not(.start-more) #campaignPanel{flex:none;margin-top:6px}
+  body:not(.start-more) #missionDetail{flex:none}
+  body:not(.start-more) #missionDetail .objList{overflow:visible}
+  body.start-more #ovStart .inner{overflow-y:auto;overscroll-behavior:contain}
+  /* cele dotyku: większe przyciski gry i szybkie cofanie nad dockiem */
+  #btnUndo{min-height:52px;padding:8px 18px;font-size:15px;border-radius:12px;
+    box-shadow:0 8px 22px rgba(0,0,0,.55)}
+  #quickTools button{min-height:54px}
+  #actionbar button{min-height:54px}
+  #placeBar #btnPlaceOk,#placeBar #btnPlaceAlt,#placeBar #btnPlaceCancel{min-height:54px}
+  #camBtns button{width:48px;height:48px}
+  .selbtn{min-height:48px}
+  .bbtn{min-height:52px}
+  #buildToggle{min-height:54px}
+}
+
+/* ✦ karty odkryć i kodeks (moduł 25) */
+#discBox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+#discBox h4{margin:4px 0 6px;font-family:"Cinzel",serif;font-size:13px;letter-spacing:.06em;color:var(--ochre)}
+.discGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px}
+.discCard{border:1.5px solid var(--ochre);border-radius:11px;padding:8px 9px;
+  background:linear-gradient(180deg,rgba(90,58,20,.55),rgba(36,22,16,.85))}
+.discCard b{display:block;font-size:13.5px;color:#ffe9c4}
+.discCard p{margin:4px 0 0;font-size:12px;line-height:1.35;color:var(--ink)}
+.discKind{display:block;font-size:10.5px;color:var(--turq);text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
+.discGate{color:var(--muted)!important;font-style:italic}
+@media (max-width:700px){
+  /* prosty start: karta misji to tylko tytuł i cele, bez portretu i metadanych */
+  body:not(.start-more) #missionDetail .mdPort,
+  body:not(.start-more) #missionDetail .mdWho{display:none}
+  body:not(.start-more) #missionDetail h3{font-size:14.5px}
+}
+@media (max-width:700px){
+  /* jeden prosty ekran: cele misji pod „Więcej opcji”, na wierzchu
+     tylko karty, podsumowanie, wielkie Graj i linki */
+  body:not(.start-more) #campaignPanel{display:none!important}
+}
+
+/* jeden przycisk kamery: reszta rozwija się po stuknięciu (⌖) */
+#camBtns{align-items:flex-end}
+#camGroup{display:flex;gap:inherit;flex-direction:inherit}
+#camGroup[hidden]{display:none}
+#camToggle{opacity:.94}
+#camBtns.open #camToggle{border-color:var(--ochre,#e8ac5c);color:var(--ochre,#e8ac5c)}
+@media (max-width:700px){
+  #camBtns{flex-direction:column}
+  #camGroup{flex-direction:column}
+}
+
+/* ===== menu gry w trakcie misji (☰ Menu / Esc) =====
+   Pauza z wyjściem: wróć do gry, zmiana trybu (kampania/endless/
+   wolna gra), restart, zapis i wyjście do menu głównego oraz
+   ustawienia. Przycisk ☰ Menu jest zawsze widoczny w pasku gry —
+   na telefonie obok pauzy i tempa, na desktopie w rzędzie sterowania. */
+#ovPause{z-index:26}
+#pauseSheet{max-width:540px;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;
+  padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#pauseSheet h2{text-transform:none;letter-spacing:.02em;font-size:14px;line-height:1.4}
+.pauseLab{margin:14px 0 6px;font-family:"Cinzel",serif;font-size:12.5px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--ochre)}
+.pauseModes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pauseModes button{min-height:62px;border-radius:12px;border:1.5px solid #8a6a42;
+  background:linear-gradient(180deg,rgba(69,50,34,.92),rgba(36,22,16,.95));
+  color:var(--muted);font-family:"Alegreya Sans",system-ui,sans-serif;padding:8px 4px;line-height:1.2}
+.pauseModes button b{display:block;font-size:14.5px;color:var(--ink)}
+.pauseModes button span{display:block;font-size:11px;margin-top:2px}
+.pauseModes button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);
+  border-color:var(--spice);color:#ffe9d2;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.pauseModes button.on b{color:#fff6e6}
+.pauseRow{margin-top:8px}
+.pauseRow .ghostbtn{margin-top:0;min-height:54px;line-height:1.25}
+.pauseRow .ghostbtn small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
+.pauseRow .ghostbtn.armed{border-color:#ff6250;color:#ffd9d2;background:rgba(110,32,22,.85)}
+.pauseRow .ghostbtn.armed small{color:#ffb9ac}
+#btnPauseResume{min-height:58px;font-size:19px}
+.pauseSet{border:1px solid rgba(138,106,66,.55);border-radius:12px;
+  background:rgba(24,14,8,.55);padding:4px 12px}
+.pauseSetRow{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:52px;padding:4px 0}
+.pauseSetRow+.pauseSetRow{border-top:1px solid rgba(138,106,66,.35)}
+.pauseSetLab{font-size:14.5px;font-weight:700;color:var(--ink)}
+.pauseSeg{display:flex;gap:5px}
+.pauseSeg button{min-width:52px;min-height:46px;border-radius:10px;border:1.5px solid #8a6a42;
+  background:linear-gradient(180deg,#453222,#241610);color:var(--muted);
+  font-family:"Alegreya Sans",system-ui,sans-serif;font-size:15px;font-weight:800}
+.pauseSeg button.on{background:linear-gradient(180deg,#d96c2c,var(--rust));
+  border-color:var(--ochre);color:#fff6e6}
+.pauseTgl{min-width:64px;min-height:46px;border-radius:10px;border:1.5px solid #8a6a42;
+  background:linear-gradient(180deg,#453222,#241610);color:var(--ink);
+  font-family:"Alegreya Sans",system-ui,sans-serif;font-size:16px;font-weight:800}
+.pauseTgl.on{border-color:var(--turq);background:rgba(23,90,82,.55);color:#befff0}
+.pauseTgl:not(.on){opacity:.6}
+#pauseMusicRange{flex:1 1 auto;max-width:220px;min-height:46px;accent-color:var(--spice)}
+@media (max-width:700px){
+  #ovPause{padding:8px;align-items:center}
+  #pauseSheet{width:100%;max-width:none;padding:14px 12px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .pauseModes button b{font-size:13.5px}
+  .pauseRow{grid-template-columns:1fr 1fr;gap:6px}
+  .pauseRow .ghostbtn{font-size:13.5px;padding:8px 6px}
+  /* trzy przyciski ostatniego rzędu: panele, kronika, zasady */
+  .pauseRow3{grid-template-columns:repeat(3,1fr)}
+}
