@@ -344,6 +344,7 @@ function drawBuildingFull(b){
   var h=w*img.naturalHeight/img.naturalWidth;
   var baseY=c[1]+TW*0.54;
   var hit=_buildingFullCache?_buildingFullCache.get(b):null;
+  if(hit&&(!hit.canvas||!hit.canvas.width)) hit=null;
   if(!hit||hit.key!==key){
     if(hit&&hit.canvas){ hit.canvas.width=0; hit.canvas.height=0; }
     var minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;

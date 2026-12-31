@@ -10,10 +10,32 @@
    się nie wczyta. Skala budynku liczona z rzutu footprintu 2x2,
    więc sprite trzyma się planszy także przy obrocie kamery. */
 var SPRITES = {};
+/* grafika rdzenia osady wczytana po pierwszym rysowaniu menu ma
+   od razu wejść w kadr (budynki, tekstury terenu), a nie dopiero
+   przy rzadkim odświeżeniu mapy pod nakładką (~0,9 s) — inaczej
+   pierwszy stabilny kadr pokazuje teren bez budynków. Tylko przy
+   otwartym menu startowym; w grze pętla rysuje i tak co klatkę. */
+var _assetRedrawTimer=null;
+function assetLoadedRedraw(){
+  /* Grafiki z GitHub Pages dochodzą seriami (38 plików rdzenia):
+     wcześniej każdy onload wymuszał pełny draw() z przekadrowaniem
+     menu, a każda tekstura terenu dodatkowo pełny wypiek planszy
+     (kilka canvasów 1960×1400) — na telefonie setki MB alokacji
+     canvasu w pierwszych sekundach i presja GPU, po której render
+     wpadał w awaryjny tryb z gołymi rombami. Redraw sklejamy do
+     jednego po serii wczytań; teren wypieka się raz, z teksturami. */
+  if(_assetRedrawTimer) return;
+  _assetRedrawTimer=setTimeout(function(){
+    _assetRedrawTimer=null;
+    var ov=document.getElementById('ovStart');
+    if(ov&&!ov.hidden&&typeof menuCamPreview==='function') menuCamPreview();
+  },160);
+}
 function loadSprite(name){
   if(SPRITES[name]) return SPRITES[name];
   var img = new Image();
   img.decoding = 'async';
+  img.onload = assetLoadedRedraw;
   img.src = 'assets/spr-' + name + '.webp';
   SPRITES[name] = img;
   return img;
@@ -31,12 +53,13 @@ function loadSprite(name){
 var TEX = {}, PROPIMG = {}, terrainDirty = true;
 ['rock','sand','road','cliff'].forEach(function(name){
   var img = new Image();
-  img.onload = function(){ terrainDirty = true; };
+  img.onload = function(){ terrainDirty = true; assetLoadedRedraw(); };
   img.src = 'assets/tex-' + name + '.webp';
   TEX[name] = img;
 });
 ['pine','acacia','bush','agave','grass','boulders','spire','crystal','deadtree'].forEach(function(name){
   var img = new Image();
+  img.onload = assetLoadedRedraw;
   img.src = 'assets/prop-' + name + '.webp';
   PROPIMG[name] = img;
 });
@@ -53,6 +76,7 @@ bgArt.onload = function(){
     g.drawImage(bgArt, -12, -12, bw0+24, bh0+24);
     g.filter = 'none';
     bgArtSoft = c;
+    assetLoadedRedraw(); /* tło doliny wchodzi w kadr menu od razu */
   }catch(e){ bgArtSoft = null; }
 };
 function spriteReady(name){
@@ -67,25 +91,35 @@ function spriteReady(name){
    ekranie (ta sama grafika, wysoka jakość skalowania); przy dużym
    zoomie wraca oryginał. Cache ma limit i czyści się przy zmianie
    kubełków zooma, więc nie rośnie bez końca. */
-var _scaledSpriteCache={}, _scaledSpriteCount=0;
+var _scaledSpriteCache=(typeof Map!=='undefined')?new Map():null; /* LRU 110, bez czyszczenia całości */
 function scaledSprite(name,img,destW,destH){
   if(!PERF_MOBILE||!img||!img.naturalWidth) return img;
   var zoom=(typeof cam!=='undefined'&&cam&&cam.zoom)||1;
   var pxW=Math.abs(destW)*DPR*zoom, pxH=Math.abs(destH)*DPR*zoom;
   if(pxW>=img.naturalWidth*0.42||pxH>=img.naturalHeight*0.42) return img;
-  var step=pxH<64?8:16;
-  var bw=Math.max(step,Math.ceil(pxW/step)*step);
-  var bh=Math.max(step,Math.ceil(pxH/step)*step);
+  /* kopia 1,3× większa niż ekran: końcowe pomniejszenie w drawImage
+     działa jak supersampling AA, zamiast resamplingu 1:1 (miękkość) */
+  var step=pxH<64?4:8;
+  var bw=Math.max(step,Math.ceil(pxW*1.3/step)*step);
+  var bh=Math.max(step,Math.ceil(pxH*1.3/step)*step);
   var key=name+'|'+bw+'x'+bh;
-  var hit=_scaledSpriteCache[key];
-  if(hit) return hit;
-  if(_scaledSpriteCount>110){ _scaledSpriteCache={}; _scaledSpriteCount=0; }
+  var hit=_scaledSpriteCache?_scaledSpriteCache.get(key):null;
+  if(hit&&(!hit.width||!hit.height)){ _scaledSpriteCache.delete(key); hit=null; }
+  if(hit){ _scaledSpriteCache.delete(key); _scaledSpriteCache.set(key,hit); return hit; }
   var c=document.createElement('canvas'); c.width=bw; c.height=bh;
   var g=c.getContext('2d');
   g.imageSmoothingEnabled=true;
   try{ g.imageSmoothingQuality='high'; }catch(e){}
   g.drawImage(img,0,0,bw,bh);
-  _scaledSpriteCache[key]=c; _scaledSpriteCount++;
+  if(_scaledSpriteCache){
+    _scaledSpriteCache.set(key,c);
+    while(_scaledSpriteCache.size>110){
+      var _ok=_scaledSpriteCache.keys().next().value;
+      var _oc=_scaledSpriteCache.get(_ok);
+      if(_oc){ _oc.width=0; _oc.height=0; }
+      _scaledSpriteCache.delete(_ok);
+    }
+  }
   return c;
 }
 function spriteSourceSize(img){
@@ -116,7 +150,7 @@ var SPRITE_W = {warehouse:2.62, house:2.58, wind:2.05, cistern:2.52, refinery:2.
   warsztat:2.62, szklarnia:2.50, destylarnia:2.34, mennica:2.52, karczma:2.48,
   targ:2.64, kaplica:2.36, szkola:2.46, laznia:2.54, teatr:2.62, ratusz:2.44,
   dzwonnica:2.08, baszta:2.46, palisada:2.62, lazaret:2.58, stajnia:2.58,
-  obserwatorium:2.38, pomnik:2.42, latarnia:2.02};
+  obserwatorium:2.38, pomnik:2.42, latarnia:2.02, zbrojownia:2.46};
 /* Rysuje malowany sprite budynku zakotwiczony podstawą w środku
    footprintu. Przy obrocie kamery budynek przechodzi przez węższy
    profil i pokazuje drugą stronę (lustro), więc nie jest płaską

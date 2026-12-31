@@ -18,7 +18,15 @@ var FLORA={
   forteca:{tall:[['spire',1.4],['deadtree',1],['acacia',0.4]], stone:[['boulders',2.2],['crystal',0.5]], low:[['bush',2.6],['grass',2.6],['agave',1.2]], rock:[['pine',2.6],['grass',2.6],['bush',1.4]]},
   krater: {tall:[['spire',1.8],['deadtree',1.2],['acacia',0.3]], stone:[['crystal',2.6],['boulders',1.4]], low:[['grass',2],['agave',2],['bush',1.2]], rock:[['grass',2.2],['bush',1.2],['pine',0.4]]},
   korona: {tall:[['acacia',2],['spire',1],['deadtree',0.5]], stone:[['crystal',1.8],['boulders',1.2]], low:[['grass',3.6],['bush',3],['agave',1.6]], rock:[['grass',3.4],['bush',2],['pine',1.2]]},
-  sygnal: {tall:[['acacia',1.4],['spire',0.8],['deadtree',0.4]], stone:[['crystal',2.4],['boulders',0.9]], low:[['grass',4.4],['bush',2.6],['agave',1.8]], rock:[['grass',4],['bush',2.2],['pine',1]]}
+  sygnal: {tall:[['acacia',1.4],['spire',0.8],['deadtree',0.4]], stone:[['crystal',2.4],['boulders',0.9]], low:[['grass',4.4],['bush',2.6],['agave',1.8]], rock:[['grass',4],['bush',2.2],['pine',1]]},
+  /* flora światów za bramą (moduł 25) — te same malowane propy,
+     inny skład: wodny gęsty i zielony, lodowy sosnowy i kamienny,
+     wulkaniczny kryształowy, połączony miesza wszystko */
+  wodny:  {tall:[['acacia',2.4],['deadtree',0.2],['spire',0.3]], stone:[['crystal',1.4],['boulders',0.5]], low:[['grass',7],['bush',5],['agave',0.6]], rock:[['grass',6],['bush',3.4],['pine',1.6]]},
+  zielony:{tall:[['acacia',2.2],['pine',1.2],['deadtree',0.2]], stone:[['crystal',0.7],['boulders',0.6]], low:[['grass',7],['bush',5.4],['agave',0.5]], rock:[['grass',5.4],['bush',3.6],['pine',2.8]]},
+  lodowy: {tall:[['pine',2.6],['spire',1.2],['deadtree',0.8]], stone:[['boulders',2.4],['crystal',1.2]], low:[['grass',2],['bush',1.4],['agave',0.4]], rock:[['pine',3.2],['grass',2],['bush',1]]},
+  wulkaniczny:{tall:[['spire',2.4],['deadtree',1.6],['acacia',0.2]], stone:[['crystal',2.8],['boulders',2.2]], low:[['agave',3.6],['grass',1.2],['bush',0.8]], rock:[['grass',1.6],['bush',0.8],['pine',0.3]]},
+  zlaczone:{tall:[['acacia',1.6],['pine',1.2],['spire',1.2],['deadtree',0.6]], stone:[['crystal',1.8],['boulders',1.4]], low:[['grass',4.6],['bush',3.2],['agave',1.8]], rock:[['grass',3.6],['bush',2.2],['pine',1.8]]}
 };
 function pickFlora(list,h2){
   var tot=0,i; for(i=0;i<list.length;i++) tot+=list[i][1];
@@ -29,7 +37,8 @@ function pickFlora(list,h2){
 function buildPropCache(){
   propCache=[];
   var scNow=(typeof S!=='undefined'&&S&&SCENARIOS[S.scenario])?SCENARIOS[S.scenario]:null;
-  var flora=FLORA[scNow&&scNow.flora]||FLORA.step;
+  var flora=(typeof S!=='undefined'&&S&&S.biome&&FLORA[S.biome])||
+    FLORA[scNow&&scNow.flora]||FLORA.step; /* świat za bramą wygrywa z planszą */
   var seedOff=scNow?(scNow.seed%997)/997:0; /* układ roślinności inny na każdej planszy */
   for(var y=0;y<GH;y++) for(var x=0;x<GW;x++){
     var h=hash(x*31+7+seedOff*13.7,y*17+3+seedOff*7.3), h2=hash(x*13+1+seedOff*5.1,y*29+5+seedOff*11.9);
@@ -75,8 +84,12 @@ var _propCompCache=(typeof Map!=='undefined')?new Map():null;
 var PROP_COMP_MAX=36;
 function propComposite(p){
   var angQ=Math.round(cam.angle/0.025)*0.025;
-  var key=p.kind+'|'+p.flip+'|'+angQ.toFixed(3);
+  /* ss z zooma: prop rysowany w skali TW/44, więc potrzeba
+     (TW/44)*zoom*DPR; dawniej stałe 1,5 rozmywało drzewa przy zbliżeniu */
+  var ssB=Math.min(3.5,Math.max(1.5,Math.round((TW/44)*cam.zoom*DPR*2)/2));
+  var key=p.kind+'|'+p.flip+'|'+angQ.toFixed(3)+'|'+ssB;
   var hit=_propCompCache?_propCompCache.get(key):null;
+  if(hit&&(!hit.canvas||!hit.canvas.width)){ _propCompCache.delete(key); hit=null; }
   if(hit){
     _propCompCache.delete(key); _propCompCache.set(key,hit);
     return hit;
@@ -85,11 +98,11 @@ function propComposite(p){
   var tall=(p.kind==='pine'||p.kind==='acacia'||p.kind==='deadtree'||p.kind==='spire');
   var w0=44*PROP_W[p.kind], h0=w0*img.naturalHeight/img.naturalWidth;
   var minX=-w0*1.18, maxX=w0*1.18, minY=-h0-4, maxY=w0*0.50;
-  var ssB=1.5;
   var canvas=document.createElement('canvas');
   canvas.width=Math.ceil((maxX-minX)*ssB);
   canvas.height=Math.ceil((maxY-minY)*ssB);
   var g=canvas.getContext('2d');
+  sharpCtx(g);
   g.setTransform(ssB,0,0,ssB,-minX*ssB,-minY*ssB);
   var realCtx=ctx,realTW=TW,realTH=TH,realOX=OX,realOY=OY;
   ctx=g; TW=44; TH=22; OX=0; OY=0;
@@ -110,8 +123,12 @@ function propComposite(p){
   hit={canvas:canvas,minX:minX,minY:minY,ss:ssB,w0:w0};
   if(_propCompCache){
     _propCompCache.set(key,hit);
-    while(_propCompCache.size>PROP_COMP_MAX)
-      _propCompCache.delete(_propCompCache.keys().next().value);
+    while(_propCompCache.size>PROP_COMP_MAX){
+      var _pk=_propCompCache.keys().next().value;
+      var _pv=_propCompCache.get(_pk);
+      if(_pv&&_pv.canvas){ _pv.canvas.width=0; _pv.canvas.height=0; }
+      _propCompCache.delete(_pk);
+    }
   }
   return hit;
 }

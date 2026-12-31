@@ -49,7 +49,17 @@ function drawBackground(){
     var qtx=Math.round(cam.tx/28)*28, qty=Math.round(cam.ty/28)*28;
     var key=Math.round(STAGE_W)+'x'+Math.round(STAGE_H)+'|'+DPR+'|'+
       qtx+'|'+qty+'|'+Math.round(cam.zoom*40)+'|'+Math.round(cam.angle*40);
+    var bgBusy=(typeof dragState!=='undefined'&&dragState)||
+      Math.abs(cam.angle-cam.tAngle)>0.002||Math.abs(cam.rotVel||0)>0.02;
+    if(_bgCache&&_bgCacheKey!==key&&bgBusy){
+      /* podczas przeciągania/obrotu rysujemy starą warstwę z offsetem
+         paralaksy; wypiek dopiero, gdy kamera stanie */
+      var dx0=-(cam.tx-qtx)*0.085, dy0=-(cam.ty-qty)*0.065;
+      ctx.drawImage(_bgCache,-PAD+dx0,-PAD+dy0,STAGE_W+PAD*2,STAGE_H+PAD*2);
+      return;
+    }
     if(!_bgCache||_bgCacheKey!==key){
+      if(_bgCache){ _bgCache.width=0; _bgCache.height=0; } /* zwolnij starą warstwę */
       var c=document.createElement('canvas');
       c.width=Math.max(2,Math.round((STAGE_W+PAD*2)*DPR));
       c.height=Math.max(2,Math.round((STAGE_H+PAD*2)*DPR));
@@ -103,6 +113,7 @@ var _atmoCache=null,_atmoKey='';
 function atmosphereOverlay(){
   var key=Math.round(STAGE_W)+'x'+Math.round(STAGE_H);
   if(_atmoCache&&_atmoKey===key) return _atmoCache;
+  if(_atmoCache){ _atmoCache.width=0; _atmoCache.height=0; }
   var k=PERF_MOBILE?0.5:1;
   var w=Math.max(2,Math.round(STAGE_W*k)), h=Math.max(2,Math.round(STAGE_H*k));
   var c=document.createElement('canvas'); c.width=w; c.height=h;
@@ -112,12 +123,15 @@ function atmosphereOverlay(){
   gold.addColorStop(0,'rgba(255,196,110,0.20)'); gold.addColorStop(0.55,'rgba(255,160,80,0.07)'); gold.addColorStop(1,'rgba(255,140,60,0)');
   g.fillStyle=gold; g.fillRect(0,0,STAGE_W,STAGE_H);
   g.fillStyle='rgba(255,170,80,0.05)'; g.fillRect(0,0,STAGE_W,STAGE_H);
+  /* mgiełka atmosferyczna słabsza niż dawniej: przy silniejszej
+     budynki u góry kadru wyglądały, jakby stały za mgłą wojny,
+     a własne budynki mają być zawsze jasne */
   var haze=g.createLinearGradient(0,0,0,STAGE_H*0.55);
-  haze.addColorStop(0,'rgba(242,208,172,0.15)');
+  haze.addColorStop(0,'rgba(242,208,172,0.08)');
   haze.addColorStop(1,'rgba(242,208,172,0)');
   g.fillStyle=haze; g.fillRect(0,0,STAGE_W,STAGE_H*0.55);
   var vg=g.createRadialGradient(STAGE_W/2,STAGE_H/2,STAGE_H*0.42,STAGE_W/2,STAGE_H/2,STAGE_W*0.72);
-  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(12,5,2,0.28)');
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(12,5,2,0.22)');
   g.fillStyle=vg; g.fillRect(0,0,STAGE_W,STAGE_H);
   _atmoCache=c; _atmoKey=key;
   return c;
@@ -149,6 +163,9 @@ function desiredTerrainTS(){
      dawniej 32×23 — telefon nie płaci za większą mapę przycinkami */
   var ts=w<=700?40:(w<=1150?52:64);
   if(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4) ts=Math.min(ts,52);
+  /* ♾ mapa endless rośnie chunkami: rozdzielczość wypieku spada
+     z polem mapy, więc canvas terenu trzyma stałą pamięć telefonu */
+  if(GW*GH>48*34) ts=Math.max(22,Math.round(ts*Math.sqrt(48*34/(GW*GH))));
   return Math.min(ts,terrainTsCap);
 }
 function bakeCanvas(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
@@ -166,12 +183,14 @@ function blurredCopy(c,px){
   var out=bakeCanvas(c.width,c.height), g=out.getContext('2d');
   g.imageSmoothingEnabled=true;
   g.drawImage(mid,0,0,out.width,out.height);
+  small.width=0; small.height=0; mid.width=0; mid.height=0; /* pośrednie zwolnione od razu */
   return out;
 }
 function tintedMask(mask,color){
   var c=bakeCanvas(mask.width,mask.height), g=c.getContext('2d');
   g.fillStyle=color; g.fillRect(0,0,c.width,c.height);
   g.globalCompositeOperation='destination-in'; g.drawImage(mask,0,0);
+  mask.width=0; mask.height=0; /* maska pośrednia nie żyje dłużej niż wypiek */
   return c;
 }
 function fillTexture(g,name,color,repTiles,W,H,phaseX,phaseY){
@@ -265,6 +284,10 @@ function bakeTerrainBase(W,H,TS){
   rg.globalCompositeOperation='destination-in';
   rg.drawImage(blurredCopy(rockMask,4),0,0);
   g.drawImage(rockLayer,0,0);
+  /* canvasy pośrednie wypieku (1960×1400 na telefonie) zwalniamy
+     od razu, nie zostawiamy ich GC/GPU do nieokreślonego czasu */
+  rockLayer.width=0; rockLayer.height=0;
+  rockMask.width=0; rockMask.height=0;
 
   /* 4. brzeg płaskowyżu: osypisko kamieni, nawiany popiół, ciemna szczelina */
   var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -331,6 +354,20 @@ function bakeTerrainBase(W,H,TS){
      różniły się od pierwszego spojrzenia, nie tylko układem skały */
   var scTint=(typeof S!=='undefined'&&S&&SCENARIOS[S.scenario])?SCENARIOS[S.scenario].tint:null;
   if(scTint){ g.fillStyle=scTint; g.fillRect(0,0,W,H); }
+  /* 7c. świat za bramą barwi całą planszę (moduł 25): wodny turkusem,
+     zielony zielenią, lodowy bielą, wulkaniczny czerwienią; misja 9
+     miesza cztery światy ćwiartkami — łączenie lenna widać na ziemi.
+     Wypiekane raz w bazę terenu, zero kosztu na klatkę. */
+  var biomeNow=(typeof S!=='undefined'&&S)?S.biome:null;
+  if(biomeNow==='zlaczone'&&typeof BIOMES!=='undefined'){
+    [['wodny',0,0],['zielony',W/2,0],['lodowy',0,H/2],['wulkaniczny',W/2,H/2]]
+    .forEach(function(q){
+      g.fillStyle=BIOMES[q[0]].tint; g.fillRect(q[1],q[2],W/2,H/2);
+    });
+    g.fillStyle=BIOMES.zlaczone.tint; g.fillRect(0,0,W,H);
+  } else if(biomeNow&&typeof BIOMES!=='undefined'&&BIOMES[biomeNow]){
+    g.fillStyle=BIOMES[biomeNow].tint; g.fillRect(0,0,W,H);
+  }
 
   /* 8. przyciemnienie brzegów planszy i przycięcie do prostokąta mesy */
   var edge=TS*0.9;
@@ -350,6 +387,7 @@ function bakeTerrainBase(W,H,TS){
   g.globalCompositeOperation='destination-in';
   g.drawImage(blurredCopy(clipMask,2),0,0);
   g.globalCompositeOperation='source-over';
+  clipMask.width=0; clipMask.height=0;
 
   return main;
 }
@@ -440,6 +478,8 @@ function drawRoadsLayer(g,TS,W,H,clip){
   rdg.globalCompositeOperation='destination-in';
   rdg.drawImage(blurredCopy(roadMask,3),0,0);
   g.drawImage(roadLayer,ox0,oy0);
+  roadLayer.width=0; roadLayer.height=0;
+  roadMask.width=0; roadMask.height=0;
   /* koleiny wozów i wytarty środek, wzdłuż połączeń sieci */
   g.lineCap='round';
   roadTiles.forEach(function(t){
@@ -500,10 +540,13 @@ function bakeTerrain(){
   var TS=TERRAIN_TS, W=(GW+1)*TS, H=(GH+1)*TS;
   /* baza (piasek, skała, złoża, drobnica) nie zmienia się w trakcie gry:
      wypiekana raz na scenariusz, potem tylko drogi i podwórka na wierzchu */
-  var baseKey=S.scenario+'|'+TS+'|'+(texReady('sand')?1:0)+(texReady('rock')?2:0);
+  var baseKey=S.scenario+'|'+(S.biome||'')+'|'+TS+'|'+GW+'x'+GH+'|'+(S.endless?S.endless.seed:'')+
+    '|'+(texReady('sand')?1:0)+(texReady('rock')?2:0);
   var baseChanged=!terrainBase||terrainBaseKey!==baseKey;
   if(baseChanged){
+    var _oldBase=terrainBase;
     terrainBase=bakeTerrainBase(W,H,TS);
+    if(_oldBase&&_oldBase!==terrainBase){ _oldBase.width=0; _oldBase.height=0; }
     terrainBaseKey=baseKey;
     buildPropCache();
   }
@@ -551,6 +594,7 @@ function bakeTerrain(){
     drawRoadsLayer(mg,TS,W,H,null);
     drawPassBoulders(mg,TS);
     S.buildings.forEach(function(b){ drawBuildingApron(mg,b,TS); });
+    if(terrainCanvas&&terrainCanvas!==main){ terrainCanvas.width=0; terrainCanvas.height=0; }
     terrainCanvas=main;
     if(!propCache) buildPropCache();
   }
@@ -569,7 +613,9 @@ function bakeTerrain(){
 }
 function drawGroundPlane(){
   if(terrainDirty&&(!terrainCanvas||performance.now()-terrainLastBake>140)) bakeTerrain();
-  if(!terrainCanvas) return;
+  if(!terrainCanvas||!terrainCanvas.width||!terrainCanvas.height){
+    terrainCanvas=null; terrainDirty=true; return;
+  }
   var p0=iso(-1,-1), px=iso(0,-1), py=iso(-1,0);
   ctx.save();
   ctx.imageSmoothingEnabled=true;
@@ -737,8 +783,8 @@ function drawCliffsVector(){
    wypiekamy je raz w przestrzeń planszy i rysujemy jednym drawImage;
    podczas obrotu planszy wraca rysowanie wektorowe, żeby nie wypiekać
    co klatkę. Wygląd identyczny. */
-function bakeBaseLayer(drawFn,padBottom){
-  var ss=Math.min(3,Math.max(1,Math.round(cam.zoom*DPR*2)/2));
+function bakeBaseLayer(drawFn,padBottom,mobileCap){
+  var ss=renderSS(mobileCap||1.5,3); /* wielka warstwa całej planszy: sufit zależy od rodzaju */
   var corners=[iso(-1.5,-1.5),iso(GW+0.5,-1.5),iso(-1.5,GH+0.5),iso(GW+0.5,GH+0.5)];
   var minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
   corners.forEach(function(p){
@@ -764,17 +810,20 @@ function bakeBaseLayer(drawFn,padBottom){
   return {canvas:canvas,minX:minX,minY:minY,ss:ss};
 }
 function drawBakedLayer(layer){
+  if(!layer||!layer.canvas||!layer.canvas.width||!layer.canvas.height) return;
   ctx.drawImage(layer.canvas,layer.minX,layer.minY,
     layer.canvas.width/layer.ss,layer.canvas.height/layer.ss);
 }
 var _cliffLayer=null,_cliffLayerKey='';
 function drawCliffs(){
   if(Math.abs(cam.angle-cam.tAngle)>0.002){ drawCliffsVector(); return; }
-  var ss=Math.min(3,Math.max(1,Math.round(cam.zoom*DPR*2)/2));
+  var ss=renderSS(2,3); /* klify: tekstura skał przy zbliżeniu, sufit 2 chroni pamięć */
   var key=S.scenario+'|'+terrainBaseKey+'|'+cam.angle.toFixed(3)+'|'+
-    Math.round(TW*2)+'|'+ss+'|'+(texReady('cliff')?1:0);
+    Math.round(TW*2)+'|'+ss+'|'+(texReady('cliff')?1:0)+'|'+
+    Math.round(OX)+'x'+Math.round(OY); /* warstwa w współrzędnych iso() */
   if(!_cliffLayer||_cliffLayerKey!==key){
-    _cliffLayer=bakeBaseLayer(drawCliffsVector,TH*2.8);
+    if(_cliffLayer){ _cliffLayer.canvas.width=0; _cliffLayer.canvas.height=0; }
+    _cliffLayer=bakeBaseLayer(drawCliffsVector,TH*2.8,2);
     _cliffLayerKey=key;
   }
   drawBakedLayer(_cliffLayer);
@@ -782,15 +831,17 @@ function drawCliffs(){
 var _territoryLayer=null,_territoryLayerKey='';
 function drawTerritory(){
   if(Math.abs(cam.angle-cam.tAngle)>0.002){ drawTerritoryVector(); return; }
-  var ss=Math.min(3,Math.max(1,Math.round(cam.zoom*DPR*2)/2));
+  var ss=renderSS(1.5,3); /* terytorium to miękkie okręgi — niski sufit wystarcza */
   var sig='';
   for(var i=0;i<S.buildings.length;i++){
     var b=S.buildings[i];
     if(b.built&&territoryRadius(b)) sig+=b.type+','+b.x+','+b.y+';';
   }
   if(!sig) return;
-  var key=sig+'|'+cam.angle.toFixed(3)+'|'+Math.round(TW*2)+'|'+ss;
+  var key=sig+'|'+cam.angle.toFixed(3)+'|'+Math.round(TW*2)+'|'+ss+'|'+
+    Math.round(OX)+'x'+Math.round(OY);
   if(!_territoryLayer||_territoryLayerKey!==key){
+    if(_territoryLayer){ _territoryLayer.canvas.width=0; _territoryLayer.canvas.height=0; }
     _territoryLayer=bakeBaseLayer(drawTerritoryVector,0);
     _territoryLayerKey=key;
   }
@@ -826,6 +877,8 @@ function spiceShards(x,y){
   var order=shards.slice().sort(function(a,b){ return a.oy-b.oy; });
   hit={shards:shards,order:order};
   _spiceShardCache[key]=hit;
+  var _sk=Object.keys(_spiceShardCache);
+  if(_sk.length>512) delete _spiceShardCache[_sk[0]]; /* LRU-ish: najstarszy wypada */
   return hit;
 }
 /* Kryształy złoża wypiekane raz na pole i kubełek ilości surowca:
@@ -839,14 +892,14 @@ function spiceShards(x,y){
    w kluczu cache'u, więc przy obrocie kamery plansza obracała się pod
    kryształami, a żaropył zostawał w starym miejscu i „latał za kamerą”
    zamiast trzymać się swojego pola. */
-var _spiceTileCache={}, _spiceTileCount=0;
+var _spiceTileCache=(typeof Map!=='undefined')?new Map():null; /* LRU, nie czyszczenie całości */
 function spiceTileSprite(x,y,frac){
   var bucket=Math.round(frac*16);
-  var ss=Math.min(4,Math.max(1,Math.round(cam.zoom*DPR*2)/2));
+  var ss=renderSS(3,4); /* kryształy żaropyłu: mały sprite, wysoki supersampling */
   var key=x+','+y+'|'+bucket+'|'+Math.round(TW*2)+'|'+ss;
-  var hit=_spiceTileCache[key];
-  if(hit) return hit;
-  if(_spiceTileCount>340){ _spiceTileCache={}; _spiceTileCount=0; }
+  var hit=_spiceTileCache?_spiceTileCache.get(key):null;
+  if(hit&&(!hit.canvas||!hit.canvas.width)){ _spiceTileCache.delete(key); hit=null; }
+  if(hit){ _spiceTileCache.delete(key); _spiceTileCache.set(key,hit); return hit; }
   var minX=-TW*0.62, maxX=TW*0.62, minY=-TW*0.58, maxY=TW*0.32;
   var canvas=document.createElement('canvas');
   canvas.width=Math.max(2,Math.ceil((maxX-minX)*ss));
@@ -862,7 +915,15 @@ function spiceTileSprite(x,y,frac){
     drawSpiceShards(x,y,bucket/16);
   }finally{ ctx=realCtx; }
   hit={canvas:canvas,minX:minX,minY:minY,ss:ss};
-  _spiceTileCache[key]=hit; _spiceTileCount++;
+  if(_spiceTileCache){
+    _spiceTileCache.set(key,hit);
+    while(_spiceTileCache.size>340){
+      var _oldKey=_spiceTileCache.keys().next().value;
+      var _old=_spiceTileCache.get(_oldKey);
+      if(_old&&_old.canvas){ _old.canvas.width=0; _old.canvas.height=0; }
+      _spiceTileCache.delete(_oldKey);
+    }
+  }
   return hit;
 }
 function drawSpiceTile(x,y){

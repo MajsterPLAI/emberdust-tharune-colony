@@ -305,8 +305,9 @@ function bakeFogCanvas(){
 }
 function drawFog(){
   updateFog(false);
+  if(fogCanvas&&(!fogCanvas.width||!fogCanvas.height)){ fogCanvas=null; fogCanvasDirty=true; }
   if(!fogCanvas) bakeFogCanvas();
-  if(!fogCanvas) return;
+  if(!fogCanvas||!fogCanvas.width) return;
   /* ta sama transformacja afiniczna co malowany grunt: mgła obraca
      się z planszą i trzyma się kafli przy obrocie kamery */
   var p0=iso(-1,-1), px=iso(0,-1), py=iso(-1,0);

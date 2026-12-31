@@ -26,6 +26,21 @@
 })();
 
 /* ---------- pętla: stały tick symulacji, płynny render ---------- */
+/* Jedyny punkt awaryjnego rysunku: plansza awaryjna (gołe romby)
+   wolno malować TYLKO, gdy draw() nie zdążył narysować terenu
+   ani bytów. Wcześniej każdy catch zamalowywał nią malowaną
+   planszę z roślinami i ludzikami — dokładnie kadr z telefonu
+   na GitHub Pages — a catch w frame() dodatkowo unieważniał
+   wszystkie cache'e przed nią, więc nawet wypieczony teren
+   znikał i zostawały romby z kropkami ludzi. */
+function drawOrEmergency(){
+  try{ draw(); }
+  catch(e){
+    if(!drawOrEmergency._err){ drawOrEmergency._err=true; console.error(e); }
+    if(!(typeof _drawPainted!=='undefined'&&_drawPainted)&&
+       typeof drawEmergencyBoard==='function') drawEmergencyBoard();
+  }
+}
 newGame();
 resize();
 menuCamPreview();
@@ -43,7 +58,7 @@ cv.addEventListener('contextrestored',function(){
   else { terrainDirty=true; fogCanvasDirty=true; }
   resize(true);
   if(S&&S.started&&typeof camHomeSoon==='function') camHomeSoon();
-  try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
+  drawOrEmergency();
 });
 /* Powrót z tła na telefonie (blokada ekranu, inna aplikacja):
    bitmapa canvasu potrafi wrócić pusta albo w starym rozmiarze
@@ -52,16 +67,16 @@ cv.addEventListener('contextrestored',function(){
 document.addEventListener('visibilitychange',function(){
   if(document.hidden) return;
   resize(true);
-  try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
+  drawOrEmergency();
 });
 setTool(null);
 updateHUD();
 /* mapa widoczna nad arkuszem startowym od pierwszej klatki, nie
    dopiero po cyklu dławienia rAF pod nakładką; po wczytaniu grafik
    rysujemy raz jeszcze, żeby sprite'y zastąpiły zastępniki */
-try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
+drawOrEmergency();
 window.addEventListener('load',function(){
-  if(fullOverlayOpen()){ try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); } }
+  if(fullOverlayOpen()){ drawOrEmergency(); }
 });
 var last=performance.now(), hudT=0, accumulator=0, visT=0; /* visT: czas animacji rysunku; S.t: tylko symulacja */
 /* Interpolacja renderu: symulacja idzie stałym krokiem 1/60, ale ekran
@@ -102,7 +117,7 @@ function frame(now){
     last=now; lastFrameAt=now; accumulator=0;
     if(!document.hidden&&now-(window._lastOverlayDraw||0)>900){
       window._lastOverlayDraw=now;
-      try{ draw(); }catch(e){ if(typeof drawEmergencyBoard==='function') drawEmergencyBoard(); }
+      drawOrEmergency();
     }
     setTimeout(function(){ requestAnimationFrame(frame); },document.hidden?400:200);
     return;
@@ -174,38 +189,28 @@ function frame(now){
      symulacja i HUD działają dalej, telefon odpoczywa */
   var drawStart=performance.now();
   S.t=visT;
-  try{ draw(); }
-  catch(e){
-    /* rysunek padł mimo izolacji warstw (moduł 20): NIE zamalowuj
-       planszy pustym fioletowym gradientem — to był dokładnie
-       kadr zgłoszony z telefonu. Rysujemy planszę awaryjną
-       (teren + sprite'y budynków wprost), a wypieczone warstwy
-       unieważniamy, żeby następna klatka wypiekła je od nowa. */
-    if(!frame._drawErr){ frame._drawErr=true; console.error(e); }
-    if(typeof invalidateRenderCaches==='function'&&
-       performance.now()-(frame._cacheResetAt||0)>4000){
-      frame._cacheResetAt=performance.now();
-      invalidateRenderCaches();
-    }
-    if(typeof drawEmergencyBoard==='function') drawEmergencyBoard();
-  }
+  /* błąd draw() poza safeLayer nie zamalowuje narysowanej
+     planszy i nie unieważnia cache'ów: unieważnianie co kilka
+     sekund wymuszało pełne wypieki terenu na telefonie, a plansza
+     awaryjna po nim pokazywała gołe romby bez tekstur, roślin
+     i ludzików (kadr z GitHub Pages). Awaryjny render tylko,
+     gdy nic się nie narysowało — patrz drawOrEmergency(). */
+  drawOrEmergency();
   S.t=realT;
-  /* watchdog renderu telefonu, raz na ~2 s: kontekst canvasu
-     zgubiony bez zdarzenia (presja pamięci GPU) albo seria
-     błędów warstw = wypieki od nowa i repaint osady. Bez tego
-     plansza potrafiła zostać pusta/fioletowa przy żywym HUD. */
+  /* watchdog renderu telefonu, raz na ~2 s: TYLKO utrata kontekstu
+     canvasu bez zdarzenia (presja pamięci GPU) = wypieki od nowa
+     i repaint osady. Błąd pojedynczej warstwy jest już izolowany
+     przez safeLayer i nie może kasować wszystkich cache'ów —
+     to była pętla: błąd warstwy → invalidate → ciężki wypiek →
+     presja GPU → kolejny błąd i goła plansza. */
   if(now-(frame._watchAt||0)>2000){
     frame._watchAt=now;
     var ctxLost=false;
     try{ ctxLost=!!(ctx.isContextLost&&ctx.isContextLost()); }catch(e){}
-    var layerErrs=(typeof _drawLayerErrCount!=='undefined')?_drawLayerErrCount:0;
-    if(ctxLost||layerErrs>(frame._layerErrSeen||0)){
-      frame._layerErrSeen=layerErrs;
+    if(ctxLost){
       if(typeof invalidateRenderCaches==='function') invalidateRenderCaches();
       resize(true);
-      try{ draw(); }catch(e){
-        if(typeof drawEmergencyBoard==='function') drawEmergencyBoard();
-      }
+      drawOrEmergency();
     }
   }
   var drawMs=performance.now()-drawStart;

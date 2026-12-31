@@ -298,9 +298,14 @@ function syncModeCards(){
   /* drugi przycisk „Kontynuuj” zmienia wysokość arkusza: kamera
      menu przekadrowuje osadę w nowy, niższy pasek mapy */
   if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
-  if(big) big.innerHTML=(hasSave&&!modeCardPicked)?'▶ &nbsp;Kontynuuj zapis'
-    :(mode==='campaign'?'▶ &nbsp;Graj — misja '+(chosenMissionIdx+1)
-      :(mode==='endless'?'▶ &nbsp;Graj — Endless':'▶ &nbsp;Graj — wolna gra'));
+  /* etykieta od razu w języku gry (moduł 22 ładuje się po tym,
+     więc LANG czytamy w czasie wywołania): EN ma „Play”, nie
+     polskie „Graj” przeoczone przez słownik przez twardą spację */
+  var en=(typeof LANG!=='undefined'&&LANG==='en');
+  if(big) big.innerHTML=(hasSave&&!modeCardPicked)?(en?'▶ &nbsp;Continue saved game':'▶ &nbsp;Kontynuuj zapis')
+    :(mode==='campaign'?('▶ &nbsp;'+(en?'Play — mission ':'Graj — misja ')+(chosenMissionIdx+1))
+      :(mode==='endless'?('▶ &nbsp;'+(en?'Play — Endless':'Graj — Endless'))
+        :('▶ &nbsp;'+(en?'Play — free play':'Graj — wolna gra'))));
 }
 document.querySelectorAll('#modeCards button').forEach(function(b){
   b.addEventListener('click',function(){

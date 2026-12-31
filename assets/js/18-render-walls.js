@@ -953,10 +953,12 @@ var _yardCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
 function drawYard(b){
   if(!_yardCache||Math.abs(cam.angle-cam.tAngle)>0.002){ drawYardVector(b); return false; }
   var ent=entranceTile(b);
-  var ss=Math.min(4,Math.max(1,Math.round(cam.zoom*DPR*2)/2));
+  var ss=renderSS(3,4); /* podwórko: mały kompozyt, ostry przy zbliżeniu */
   var key=b.type+'|'+(b.seed||0.4)+'|'+(ent?ent[0]+','+ent[1]:'-')+'|'+
-    cam.angle.toFixed(4)+'|'+TW.toFixed(2)+'|'+ss;
+    cam.angle.toFixed(4)+'|'+TW.toFixed(2)+'|'+ss+'|'+
+    Math.round(OX)+'x'+Math.round(OY); /* początek iso() jak w kompozycie budynku */
   var hit=_yardCache.get(b);
+  if(hit&&(!hit.canvas||!hit.canvas.width)) hit=null;
   if(hit&&hit.key===key){
     ctx.drawImage(hit.canvas,hit.minX,hit.minY,hit.canvas.width/ss,hit.canvas.height/ss);
     return true;
@@ -980,6 +982,7 @@ function drawYard(b){
      warstw (podwórko → cień → sprite), a co klatkę o 3 wypełnienia mniej
      na budynek */
   try{ drawYardVector(b); drawBuildingGroundShadow(b); }finally{ ctx=realCtx; }
+  if(hit&&hit.canvas){ hit.canvas.width=0; hit.canvas.height=0; }
   _yardCache.set(b,{key:key,canvas:canvas,minX:minX,minY:minY});
   ctx.drawImage(canvas,minX,minY,canvas.width/ss,canvas.height/ss);
   return true;

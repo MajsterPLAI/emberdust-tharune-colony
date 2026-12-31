@@ -119,13 +119,19 @@ function safeLayer(name,fn,insideCam){
        poziom stanu i przywróć transformację sprzed warstwy */
     try{ ctx.restore(); }catch(e2){}
     var tr=insideCam?_drawTrCam:_drawTrScreen;
-    try{
-      if(tr&&ctx.setTransform) ctx.setTransform(tr);
-      else{
+    /* setTransform(DOMMatrix) bywa odrzucane przez starsze silniki
+       telefonów: wtedy ręcznie odtwarzamy tę samą transformację,
+       inaczej reszta warstw rysowałaby się bez kamery */
+    var restored=false;
+    if(tr&&ctx.setTransform){
+      try{ ctx.setTransform(tr); restored=true; }catch(e3){}
+    }
+    if(!restored){
+      try{
         ctx.setTransform(DPR,0,0,DPR,0,0);
         if(insideCam){ ctx.translate(_drawTx,_drawTy); ctx.scale(cam.zoom,cam.zoom); }
-      }
-    }catch(e3){}
+      }catch(e3b){}
+    }
     ctx.globalAlpha=1;
     ctx.globalCompositeOperation='source-over';
     ctx.shadowBlur=0;
@@ -173,6 +179,31 @@ function invalidateRenderCaches(){
     });
     _scaledSpriteCache.clear();
   }
+  /* kompozyty propów, kryształów, podwórek i podwórkowych aureol
+     też trzymają bitmapy GPU: po utracie kontekstu muszą powstać
+     od nowa, inaczej drawImage zerowej/pustej bitmapy rzuca
+     InvalidStateError i warstwa znika co klatkę */
+  if(typeof _propCompCache!=='undefined'&&_propCompCache){
+    _propCompCache.forEach(function(v){
+      if(v&&v.canvas){ try{ v.canvas.width=0; v.canvas.height=0; }catch(e){} }
+    });
+    _propCompCache.clear();
+  }
+  if(typeof _spiceTileCache!=='undefined'&&_spiceTileCache){
+    _spiceTileCache.forEach(function(v){
+      if(v&&v.canvas){ try{ v.canvas.width=0; v.canvas.height=0; }catch(e){} }
+    });
+    _spiceTileCache.clear();
+  }
+  if(typeof _yardCache!=='undefined'&&typeof WeakMap!=='undefined')
+    _yardCache=new WeakMap();
+  if(typeof _apronCache!=='undefined'&&typeof WeakMap!=='undefined')
+    _apronCache=new WeakMap();
+  if(typeof _fogSmall!=='undefined'){ _fogSmall=null; _fogSmallCtx=null; _fogImg=null; _fogClassPrev=null; }
+  if(typeof _terrainHaloSprite!=='undefined') _terrainHaloSprite=null;
+  if(typeof _shadowSprite!=='undefined') _shadowSprite=null;
+  if(typeof _haloSprite!=='undefined') _haloSprite=null;
+  if(typeof _spiceGlow!=='undefined') _spiceGlow=null;
 }
 /* Plansza awaryjna: gdy główny draw() padnie mimo izolacji
    warstw, gracz ma widzieć teren i budynki, a nie pusty
@@ -238,6 +269,11 @@ function draw(){
     else { cam.tx=0; cam.ty=0; cam.zoom=1; cam.angle=0; }
   }
   _drawPainted=false;
+  /* stare zapisy mogły nie mieć którejś listy bytów: pusta lista
+     zamiast wyjątku poza safeLayer, który kasował całą planszę */
+  ['queue','buildings','porters','soldiers','raiders','projectiles','parts','floats']
+    .forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
+  if(!S.roads||typeof S.roads!=='object') S.roads={};
   ctx.setTransform(DPR,0,0,DPR,0,0);
   sharpCtx(ctx); /* wysokiej jakości skalowanie sprite'ów, bez miękkości */
   try{ _drawTrScreen=ctx.getTransform?ctx.getTransform():null; }catch(e){ _drawTrScreen=null; }
@@ -338,9 +374,12 @@ function draw(){
     if(inView(r.x,r.y)&&(typeof fogVisible!=='function'||fogVisible(r.x,r.y)))
       pushEnt(viewDepth(r.x,r.y),'raider',r);
   }
-  if(inView(S.builder.x,S.builder.y))
+  /* zapis sprzed budowniczego/ryjowca nie może wysadzić draw()
+     poza safeLayer — to zamalowywało całą malowaną planszę
+     awaryjnymi rombami, choć teren i ludzie byli narysowani */
+  if(S.builder&&isFinite(S.builder.x)&&inView(S.builder.x,S.builder.y))
     pushEnt(viewDepth(S.builder.x,S.builder.y),'builder',S.builder);
-  if(inView(S.worm.x,S.worm.y,2)&&(typeof fogVisible!=='function'||fogVisible(S.worm.x,S.worm.y)))
+  if(S.worm&&isFinite(S.worm.x)&&inView(S.worm.x,S.worm.y,2)&&(typeof fogVisible!=='function'||fogVisible(S.worm.x,S.worm.y)))
     pushEnt(viewDepth(S.worm.x,S.worm.y)+0.4,'worm',S.worm);
   _ents.sort(function(a,b){return a.d-b.d;});
   /* każdy byt osobno: jeden uszkodzony budynek/ludzik z zapisu
@@ -491,7 +530,7 @@ function draw(){
   safeLayer('atmosphere',function(){
     ctx.drawImage(atmosphereOverlay(),0,0,STAGE_W,STAGE_H);
   },false);
-  if(S.worm.state==='hunt'){
+  if(S.worm&&S.worm.state==='hunt'){
     ctx.fillStyle='rgba(255,60,35,'+(0.08+0.05*Math.sin(S.t*7))+')';
     ctx.fillRect(0,0,STAGE_W,STAGE_H);
   }

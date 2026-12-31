@@ -713,6 +713,11 @@ Object.assign(EN_DICT,{
 
 /* wzorce: zdania z liczbami, imionami i nazwami budynków */
 var EN_PATTERNS=[
+ [/^▶\s+Graj — misja (\d+)$/,'▶ Play — mission $1'],
+ [/^▶\s+Graj — Endless$/,'▶ Play — Endless'],
+ [/^▶\s+Graj — wolna gra$/,'▶ Play — free play'],
+ [/^▶\s+Kontynuuj zapis$/,'▶ Continue saved game'],
+ [/^▶\s+Graj — zbuduj hutę$/,'▶ Play — build a smelter'],
  [/· odkryto (\d+)% · reszta w mgle wojny/g,'· $1% discovered · the rest in fog of war'],
  [/🗺 Odkryto (\d+)% planszy\. Za mgłą leżą nowe skały i złoża — wysyłaj kasztelana i wojsko na zwiad\./g,'🗺 $1% of the board discovered. New rock and fields lie beyond the fog — send the castellan and troops scouting.'],
  [/🗺 Odkryto (\d+)% planszy\. Lenno zna już prawie całą ziemię Tharune\./g,'🗺 $1% of the board discovered. The colony knows nearly all of Tharune now.'],
@@ -1013,7 +1018,9 @@ function trText(s){
 }
 function trTextInner(s){
   var m=s.match(/^(\s*)([\s\S]*?)(\s*)$/);
-  var core=m[2];
+  /* twarda spacja z &nbsp; (przycisk „▶ &nbsp;Graj — misja 1”)
+     omijała słownik i EN pokazywało polskie „Graj” */
+  var core=m[2].replace(/\u00a0/g,' ');
   if(!core) return s;
   if(EN_DICT[core]) return m[1]+EN_DICT[core]+m[3];
   var comp=core.match(/^(Misja|Rozdział) ([IVX\d]+): (.+)$/);
@@ -1021,7 +1028,7 @@ function trTextInner(s){
   if(/ ▸$/.test(core)) return m[1]+trText(core.slice(0,-2))+' ▸'+m[3];
   var prog=core.match(/^(.+?) (\d+\/\d+|\(\d+\))$/);
   if(prog&&EN_DICT[prog[1]]) return m[1]+EN_DICT[prog[1]]+' '+prog[2]+m[3];
-  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(huta|wojsko|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gracz|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
+  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gracz|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
   var out=core;
   for(var i=0;i<EN_PATTERNS.length;i++) out=out.replace(EN_PATTERNS[i][0],EN_PATTERNS[i][1]);
   /* terminy jednym przebiegiem — bez blokady wątku przy przełączaniu języka */
@@ -1111,6 +1118,11 @@ function setLang(lang){
     :'Lenno Tharune · feudalne lenno gwiezdne';
   var _t2=document.querySelector('#introTitle .t2');
   if(_t2) _t2.textContent=LANG==='en'?'Tharune Colony':'Lenno Tharune';
+  /* wielki przycisk startu i podsumowanie trybu budowane są
+     w module 15: po zmianie języka budujemy je od nowa w nowym
+     języku („Play — mission 1” / „Graj — misja 1”), a obserwator
+     tłumaczy resztę podsumowania */
+  if(typeof syncModeCards==='function'){ syncModeCards(); i18nWalk(document.body); }
   if(LANG==='en') i18nStart();
   else if(i18nObserver){ i18nObserver.disconnect(); i18nObserver=null; }
 }
