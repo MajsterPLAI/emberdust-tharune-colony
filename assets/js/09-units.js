@@ -1,0 +1,847 @@
+/* Żaropył — moduł JS 9/22: 09-units.js
+   ruch jednostek, tragarze i przydział zadań, budowniczy.
+   Klasyczny skrypt ładowany w kolejności numerów (assets/ARCHITECTURE.md). */
+"use strict";
+/* ---------- ruch jednostki po ścieżce ----------
+   Fizyka postaci jak w dobrym RTS, nie teleport między kaflami:
+   - prędkość i przyspieszenie są wektorami z limitem szarpnięcia (jerk),
+     osobnym napędem, hamulcem i przyczepnością boczną na zakręcie;
+   - sterowanie z wyprzedzeniem (pure pursuit): postać celuje w punkt
+     przed sobą na trasie, więc zakręty są łukami, a nie łamaną;
+   - profil prędkości liczony z drogi hamowania do celu i do każdego
+     nadchodzącego zakrętu (ostrzejszy zakręt = wolniej, wcześniej);
+   - masa ładunku, opór popieliska i pragnienie zmieniają przyspieszenie,
+     hamowanie, promień skrętu i długość kroku — płynnie, nie skokowo;
+   - omijanie predykcyjne: postać widzi, kto wejdzie jej w drogę,
+     ustępuje w prawo i zwalnia za wolniejszym zamiast go przepychać;
+   - kolizja z budynkiem to koło o ścianę: ślizg wzdłuż muru bez
+     zaczepiania o narożniki;
+   - krok ma fazę z przebytej drogi: postawienie stopy = kurz i dźwięk,
+     lot kroku = uniesienie tułowia, stopy zostają na ziemi. */
+function cargoMass(u){
+  if(u.cargo) return {stone:1.45,water:1.38,spice:1.28,raw:1.24,food:1.18,grain:1.10}[u.cargo]||1.20;
+  if(u.loot) return 1.22;
+  return 1;
+}
+function initMotion(u){
+  if(u.vx!=null) return;
+  u.vx=0; u.vy=0; u.ax=0; u.ay=0;
+  u.heading=(u.dir<0?Math.PI:0); u.lean=0; u.leanV=0; u.tilt=0; u.tiltV=0;
+  u.speedCur=0; u.animMove=0; u.air=0; u.face=u.dir||1;
+  u.lane=(hash(u.x*3.1+((u.name||'').length*1.7),u.y*7.7)-0.5)*0.28;
+  u.gait=u.bob||0; u.footIdx=Math.floor(u.gait/Math.PI); u.footSide=1;
+  u.stepLen=0.47+hash((u.name||'x').length*2.3,(u.name||'x').charCodeAt(0)||7)*0.10;
+  u.surfMul=1; u.grip=1; u.thirstMul=1;
+  u.cargoSway=0; u.cargoSwayV=0; u.landT=0;
+  u.facing=u.heading; u.faceVel=0;      /* tułów obraca się z bezwładnością, nie skacze za prędkością */
+  u.elev=isSand(Math.round(u.x),Math.round(u.y))?1:0; /* popielisko leży niżej niż płaskowyż */
+  u.bobZ=0; u.bobZV=0;                  /* sprężyna ciężaru ciała po postawieniu stopy */
+  u.onRockPrev=isRock(Math.round(u.x),Math.round(u.y));
+}
+function springTo(u,key,vkey,target,stiff,damp,dt){
+  var v=(u[vkey]||0)+((target-(u[key]||0))*stiff-(u[vkey]||0)*damp)*dt;
+  u[vkey]=v; u[key]=(u[key]||0)+v*dt;
+}
+function advanceGait(u,dt,travel,onSand){
+  initMotion(u);
+  var speed=travel/Math.max(dt,0.001);
+  var fleeing=(u.phase==='flee'||u.state==='flee');
+  var stepLen=u.stepLen*(u.cargo?0.87:1)*(onSand?0.90:1)*(fleeing?1.12:1);
+  if(travel>0.0001) u.gait+=travel/stepLen*Math.PI;
+  /* obrót tułowia: sprężyna kątowa z limitem prędkości skrętu zależnym
+     od masy i przyczepności — z ładunkiem na popielisku zawrót trwa,
+     na drodze bez ładunku postać obraca się żwawo */
+  if(u.facing==null){ u.facing=u.heading||0; u.faceVel=0; }
+  var dFace=(u.heading||0)-u.facing;
+  while(dFace>Math.PI)dFace-=Math.PI*2;
+  while(dFace<-Math.PI)dFace+=Math.PI*2;
+  var turnRate=(onSand?4.6:6.4)/Math.sqrt(cargoMass(u))*(speed>0.15?1:0.55);
+  u.faceVel+=clamp(dFace*26,-turnRate*3,turnRate*3)*dt;
+  u.faceVel*=Math.exp(-dt*9);
+  u.facing+=clamp(u.faceVel,-turnRate,turnRate)*dt;
+  /* wysokość terenu: zejście z płaskowyżu na popielisko opada płynnie,
+     wspinaczka z powrotem wolniej — ciało czuje różnicę poziomów */
+  var elevTarget=onSand?1:0;
+  u.elev=(u.elev||0)+(elevTarget-(u.elev||0))*Math.min(1,dt*(elevTarget>(u.elev||0)?5.5:3.2));
+  var idx=Math.floor(u.gait/Math.PI);
+  if(idx!==u.footIdx){
+    u.footIdx=idx; u.footSide*=-1;
+    /* impuls ciężaru przy kontakcie stopy: sprężyna tułowia ugina się
+       proporcjonalnie do prędkości i masy ładunku */
+    u.bobZV=(u.bobZV||0)-clamp(speed/2.2,0,1)*(0.55+cargoMass(u)*0.35);
+    if(speed>0.72){
+      /* kurz i dźwięk dokładnie przy postawieniu stopy, na przemian
+         lewa/prawa, lekko za osią ciała — nie spod środka sylwetki */
+      var hx=Math.cos(u.heading), hy=Math.sin(u.heading);
+      var fx=u.x+hx*0.05-hy*u.footSide*0.10;
+      var fy=u.y+hy*0.05+hx*u.footSide*0.10;
+      if(Math.random()<(onSand?0.80:0.34))
+        puff(fx,fy,1,onSand?'rgba(222,192,150,0.65)':'rgba(198,168,128,0.5)',0.20);
+      sfx(onSand?'stepSand':'stepStone',fx,fy,
+        clamp(speed/2.6,0.32,1)*(u.cargo?1.18:0.9));
+    }
+  }
+  /* sprężyna ciężaru: ugięcie i odbicie tułowia między krokami */
+  u.bobZV=((u.bobZV||0)+(-(u.bobZ||0)*120-(u.bobZV||0)*13)*dt);
+  u.bobZ=clamp((u.bobZ||0)+u.bobZV*dt,-0.09,0.05);
+  u.air=Math.abs(Math.sin(u.gait))*clamp(speed/1.55,0,1);
+  var moveTarget=clamp(speed/1.30,0,1);
+  u.animMove+=(moveTarget-u.animMove)*Math.min(1,dt*(moveTarget>u.animMove?7.5:5));
+  /* obrót sylwetki przez profil, nie lustrzany przeskok */
+  u.face+=((u.dir||1)-u.face)*Math.min(1,dt*8.5);
+  if(Math.abs(u.face)<0.16) u.face=u.face<0?-0.16:0.16;
+  if(u.landT>0) u.landT=Math.max(0,u.landT-dt);
+}
+function resolveBuildingCollision(u){
+  if(!S||!S.buildings) return;
+  var r=0.23;
+  for(var i=0;i<S.buildings.length;i++){
+    var b=S.buildings[i];
+    var minX=b.x-0.5, maxX=b.x+1.5, minY=b.y-0.5, maxY=b.y+1.5;
+    var cx=clamp(u.x,minX,maxX), cy=clamp(u.y,minY,maxY);
+    var dx=u.x-cx, dy=u.y-cy, d2=dx*dx+dy*dy;
+    if(d2>=r*r) continue;
+    if(d2>0.000001){
+      var d=Math.sqrt(d2), nx=dx/d, ny=dy/d;
+      u.x=cx+nx*r; u.y=cy+ny*r;
+      var vn=(u.vx||0)*nx+(u.vy||0)*ny;
+      if(vn<0){
+        u.vx-=vn*nx; u.vy-=vn*ny; /* ślizg wzdłuż muru */
+        /* tarcie o ścianę: składowa styczna gaśnie, ciało dostaje
+           szarpnięcie w bok i ładunek się kołysze — mur czuć w ruchu */
+        var vt=(u.vx||0)*(-ny)+(u.vy||0)*nx;
+        var fric=clamp(-vn*0.22,0,0.30);
+        u.vx-=(-ny)*vt*fric; u.vy-=nx*vt*fric;
+        u.leanV=(u.leanV||0)+clamp(vn*1.4,-0.9,0.9);
+        u.cargoSwayV=(u.cargoSwayV||0)+clamp(-vn*0.8,-0.6,0.6);
+        if(-vn>0.85&&typeof puff==='function'&&Math.random()<0.5)
+          puff(u.x,u.y,1,'rgba(216,186,146,0.55)',0.3);
+        var slide=((u.lane||0)>=0?1:-1)*0.16;
+        u.vx+=-ny*slide; u.vy+=nx*slide; /* narożnik nie więzi postaci */
+      }
+    } else {
+      /* środek wewnątrz bryły (np. budynek postawiony na postaci):
+         wypchnięcie najkrótszą drogą */
+      var pushL=u.x-minX, pushR=maxX-u.x, pushU=u.y-minY, pushD=maxY-u.y;
+      var m=Math.min(pushL,pushR,pushU,pushD);
+      if(m===pushL){ u.x=minX-r; if(u.vx>0)u.vx=0; }
+      else if(m===pushR){ u.x=maxX+r; if(u.vx<0)u.vx=0; }
+      else if(m===pushU){ u.y=minY-r; if(u.vy>0)u.vy=0; }
+      else { u.y=maxY+r; if(u.vy<0)u.vy=0; }
+    }
+  }
+}
+function settleUnit(u,dt){
+  /* postać bez trasy dalej ma ciało: wytraca prędkość tarciem,
+     dokańcza krok i prostuje sylwetkę zamiast zamarzać w pół ruchu */
+  initMotion(u);
+  var onSand=isSand(Math.round(u.x),Math.round(u.y));
+  u.grip+=((onSand?0.58:1)-u.grip)*Math.min(1,dt*5);
+  u.surfMul+=((onSand?0.62:1)-u.surfMul)*Math.min(1,dt*5);
+  var fr=Math.exp(-dt*(onSand?8.6:6.4)/Math.sqrt(cargoMass(u)));
+  u.vx*=fr; u.vy*=fr; u.ax*=fr; u.ay*=fr;
+  if(Math.abs(u.vx)<0.025)u.vx=0;
+  if(Math.abs(u.vy)<0.025)u.vy=0;
+  var ox=u.x, oy=u.y;
+  u.x+=u.vx*dt; u.y+=u.vy*dt;
+  resolveBuildingCollision(u);
+  u.speedCur=Math.sqrt(u.vx*u.vx+u.vy*u.vy);
+  if(u.speedCur>0.10){
+    u.heading=Math.atan2(u.vy,u.vx);
+    var sd=u.vx-u.vy;
+    if(sd>0.16)u.dir=1; else if(sd<-0.16)u.dir=-1;
+  }
+  springTo(u,'lean','leanV',0,42,11,dt);
+  springTo(u,'tilt','tiltV',u.speedCur*0.012,42,11,dt);
+  springTo(u,'cargoSway','cargoSwayV',0,30,7.5,dt);
+  advanceGait(u,dt,dist(ox,oy,u.x,u.y),onSand);
+  return true;
+}
+function followPath(u,dt,speed){
+  initMotion(u);
+  if(!u.path||!u.path.length) return settleUnit(u,dt);
+  /* zaliczanie punktów pośrednich: bliskość albo minięcie płaszczyzny
+     zakrętu — bez orbitowania wokół środka kafla */
+  while(u.path.length>1){
+    var wp0=u.path[0], wp1=u.path[1];
+    var d0=dist(u.x,u.y,wp0[0],wp0[1]);
+    var passedPlane=(u.x-wp0[0])*(wp1[0]-wp0[0])+(u.y-wp0[1])*(wp1[1]-wp0[1])>0;
+    if(d0<0.26||(passedPlane&&d0<0.55)) u.path.shift(); else break;
+  }
+  var onSand=isSand(Math.round(u.x),Math.round(u.y));
+  var mass=cargoMass(u), sqrtMass=Math.sqrt(mass);
+  u.grip+=((onSand?0.58:1)-u.grip)*Math.min(1,dt*5);
+  u.surfMul+=((onSand?0.62:1)-u.surfMul)*Math.min(1,dt*5);
+  u.thirstMul+=(((S&&S.water<=0)?0.62:1)-u.thirstMul)*Math.min(1,dt*2.5);
+  var liftMul=1;
+  if(u.liftT>0) liftMul=0.30+0.70*(1-clamp(u.liftT/0.5,0,1));
+  var vmax=speed*u.surfMul*u.thirstMul*liftMul*(1-(mass-1)*0.30);
+  var accel=(onSand?2.45:4.05)/sqrtMass;
+  var brake=accel*(onSand?1.45:1.82);
+  var latAccel=(onSand?3.1:5.3)/sqrtMass;
+  var curSpeed=Math.sqrt(u.vx*u.vx+u.vy*u.vy);
+  /* geometria trasy z osobistym pasem ruchu; cel końcowy bez przesunięcia */
+  var pts=[], segLen=[], remaining=0, prevX=u.x, prevY=u.y;
+  for(var i=0;i<u.path.length;i++){
+    var raw=u.path[i], px=raw[0], py=raw[1];
+    if(i<u.path.length-1){
+      var sdx=raw[0]-prevX, sdy=raw[1]-prevY, sl=Math.sqrt(sdx*sdx+sdy*sdy)||1;
+      px+=(-sdy/sl)*u.lane; py+=(sdx/sl)*u.lane;
+    }
+    var seg=dist(prevX,prevY,px,py);
+    pts.push([px,py]); segLen.push(seg); remaining+=seg;
+    prevX=px; prevY=py;
+  }
+  /* profil prędkości: hamowanie do celu i do nadchodzących zakrętów */
+  var targetSpeed=vmax;
+  /* profil hamowania uwzględnia czas narastania hamulca (jerk),
+     inaczej postać dojeżdża do celu z pełną prędkością */
+  var brakeProfile=brake*0.24;
+  var vStop=Math.sqrt(2*brakeProfile*Math.max(0,remaining-0.045))+(remaining>0.24?0.10:0);
+  targetSpeed=Math.min(targetSpeed,vStop);
+  var distToVertex=0;
+  for(var vi=0;vi<pts.length-1;vi++){
+    distToVertex+=segLen[vi];
+    if(distToVertex>2.6) break;
+    var ax0=vi===0?u.x:pts[vi-1][0], ay0=vi===0?u.y:pts[vi-1][1];
+    var inX=pts[vi][0]-ax0, inY=pts[vi][1]-ay0;
+    var outX=pts[vi+1][0]-pts[vi][0], outY=pts[vi+1][1]-pts[vi][1];
+    var turn=Math.abs(Math.atan2(outY,outX)-Math.atan2(inY,inX));
+    if(turn>Math.PI) turn=Math.PI*2-turn;
+    if(turn<0.35) continue;
+    var vTurn=vmax*clamp(1-turn/Math.PI*0.64,0.34,1);
+    vTurn=Math.min(vTurn,Math.sqrt(latAccel*0.78/Math.max(0.35,turn)));
+    var allowed=Math.sqrt(vTurn*vTurn+2*brakeProfile*Math.max(0,distToVertex-0.10));
+    targetSpeed=Math.min(targetSpeed,allowed);
+  }
+  /* punkt sterowania przed postacią na trasie (pure pursuit) */
+  var look=clamp(0.40+curSpeed*0.17,0.44,0.80)*(u.cargo?0.90:1)*(onSand?0.90:1);
+  var carrot=pts[pts.length-1], need=Math.min(look,remaining);
+  var cx0=u.x, cy0=u.y;
+  for(var ci=0;ci<pts.length;ci++){
+    if(need<=segLen[ci]||ci===pts.length-1){
+      var f=segLen[ci]>0.0001?clamp(need/segLen[ci],0,1):0;
+      carrot=[cx0+(pts[ci][0]-cx0)*f,cy0+(pts[ci][1]-cy0)*f];
+      break;
+    }
+    need-=segLen[ci]; cx0=pts[ci][0]; cy0=pts[ci][1];
+  }
+  var tdx=carrot[0]-u.x, tdy=carrot[1]-u.y;
+  var td=Math.sqrt(tdx*tdx+tdy*tdy)||0.001;
+  var dirX=tdx/td, dirY=tdy/td;
+  /* omijanie predykcyjne i jazda za wolniejszym */
+  var avoidX=0, avoidY=0, others=[];
+  if(S){ others=others.concat(S.porters||[],S.soldiers||[],S.raiders||[]);
+    if(S.builder&&S.builder!==u) others.push(S.builder); }
+  for(var oi=0;oi<others.length;oi++){
+    var o=others[oi]; if(o===u) continue;
+    var rx=o.x-u.x, ry=o.y-u.y, rd2=rx*rx+ry*ry;
+    if(rd2>1.44) continue;
+    var rd=Math.sqrt(rd2)||0.001;
+    var rvx=(o.vx||0)-u.vx, rvy=(o.vy||0)-u.vy;
+    var tca=clamp(-(rx*rvx+ry*rvy)/Math.max(0.04,rvx*rvx+rvy*rvy),0,0.55);
+    var cpx=rx+rvx*tca, cpy=ry+rvy*tca;
+    var cd=Math.sqrt(cpx*cpx+cpy*cpy);
+    if(cd<0.54&&rd<1.2){
+      /* ustąp w prawo względem własnego kierunku, mocniej im bliżej zderzenia */
+      var side=(dirX*cpy-dirY*cpx)>=0?-1:1;
+      var strength=(0.54-cd)/0.54*(1.15-tca*0.9);
+      avoidX+=(-dirY*side)*strength*1.05;
+      avoidY+=(dirX*side)*strength*1.05;
+    }
+    if(rd<0.50){
+      avoidX-=rx/rd*(0.50-rd)*1.7;
+      avoidY-=ry/rd*(0.50-rd)*1.7;
+    }
+    /* ktoś dokładnie przed nami: nie przepychaj, trzymaj odstęp */
+    var ahead=rx*dirX+ry*dirY;
+    var lateral=Math.abs(rx*(-dirY)+ry*dirX);
+    if(ahead>0.05&&ahead<0.85&&lateral<0.34){
+      var oSpeedAlong=(o.vx||0)*dirX+(o.vy||0)*dirY;
+      var followCap=Math.max(0.32,oSpeedAlong+(ahead-0.40)*2.1);
+      targetSpeed=Math.min(targetSpeed,followCap);
+    }
+  }
+  var avoidLen=Math.sqrt(avoidX*avoidX+avoidY*avoidY);
+  if(avoidLen>1.15){ avoidX*=1.15/avoidLen; avoidY*=1.15/avoidLen; }
+  var desVx=dirX*targetSpeed+avoidX;
+  var desVy=dirY*targetSpeed+avoidY;
+  /* docelowe przyspieszenie: napęd/hamulec wzdłuż, przyczepność w poprzek */
+  var dvx=desVx-u.vx, dvy=desVy-u.vy;
+  var targetAx, targetAy;
+  if(curSpeed>0.08){
+    var fx=u.vx/curSpeed, fy=u.vy/curSpeed;
+    var dvLong=dvx*fx+dvy*fy;
+    var long=clamp(dvLong/(dvLong<0?0.07:0.22),-brake,accel);
+    var lat=clamp((-dvx*fy+dvy*fx)/0.14,-latAccel,latAccel);
+    targetAx=fx*long-fy*lat; targetAy=fy*long+fx*lat;
+  } else {
+    targetAx=dvx/0.22; targetAy=dvy/0.22;
+    var taLen=Math.sqrt(targetAx*targetAx+targetAy*targetAy);
+    if(taLen>accel){ targetAx*=accel/taLen; targetAy*=accel/taLen; }
+  }
+  /* limit szarpnięcia: przyspieszenie narasta jak mięsień, nie jak przełącznik */
+  var jerk=(onSand?14:23)/sqrtMass;
+  var dax=targetAx-u.ax, day=targetAy-u.ay;
+  var daLen=Math.sqrt(dax*dax+day*day), maxDa=jerk*dt;
+  if(daLen>maxDa){ dax*=maxDa/daLen; day*=maxDa/daLen; }
+  u.ax+=dax; u.ay+=day;
+  u.vx+=u.ax*dt; u.vy+=u.ay*dt;
+  var newSpeed=Math.sqrt(u.vx*u.vx+u.vy*u.vy);
+  var speedCap=vmax*1.05+0.08;
+  if(newSpeed>speedCap){
+    var capF=speedCap/newSpeed; u.vx*=capF; u.vy*=capF; newSpeed=speedCap;
+  }
+  if(newSpeed>0.06) u.heading=Math.atan2(u.vy,u.vx);
+  var hx=Math.cos(u.heading), hy=Math.sin(u.heading);
+  var longAcc=u.ax*hx+u.ay*hy, latAcc=-u.ax*hy+u.ay*hx;
+  /* sylwetka na sprężynach: pochylenie od napędu, przechył od skrętu,
+     ładunek kołysze się z opóźnieniem i lekkim przesterowaniem */
+  springTo(u,'tilt','tiltV',
+    clamp(longAcc*0.034,-0.14,0.18)+newSpeed*0.014*(u.cargo?1.35:1),
+    u.cargo?26:40,u.cargo?8.5:11,dt);
+  springTo(u,'lean','leanV',clamp(latAcc*0.040,-0.44,0.44),
+    u.cargo?24:38,u.cargo?8:10.5,dt);
+  springTo(u,'cargoSway','cargoSwayV',clamp(-latAcc*0.10,-0.55,0.55),22,6.2,dt);
+  var screenDx=u.vx-u.vy;
+  if(screenDx>0.14)u.dir=1; else if(screenDx<-0.14)u.dir=-1;
+  var ox=u.x, oy=u.y;
+  u.x+=u.vx*dt; u.y+=u.vy*dt;
+  resolveBuildingCollision(u);
+  /* zejście z klifu poza rampą drogi: krótkie ugięcie kolan i kurz */
+  var onRockNow=isRock(Math.round(u.x),Math.round(u.y));
+  if(onRockNow!==u.onRockPrev){
+    if(!isRoad(Math.round(u.x),Math.round(u.y))&&newSpeed>0.85){
+      u.vx*=0.94; u.vy*=0.94; u.landT=0.18;
+      puff(u.x,u.y,2,'rgba(216,186,146,0.6)',0.35);
+    }
+    u.onRockPrev=onRockNow;
+  }
+  u.speedCur=Math.sqrt(u.vx*u.vx+u.vy*u.vy);
+  advanceGait(u,dt,dist(ox,oy,u.x,u.y),onSand);
+  /* dojście bez dociskania do celu: koniec trasy zgłaszamy z miejsca,
+     w którym ciało naprawdę jest, a resztę prędkości gasi tarcie */
+  var finalPt=pts[pts.length-1];
+  var nd=dist(u.x,u.y,finalPt[0],finalPt[1]);
+  var passedFinal=(u.x-finalPt[0])*dirX+(u.y-finalPt[1])*dirY>0;
+  if(nd<0.13||(remaining<0.17&&u.speedCur<0.50)||(passedFinal&&nd<0.38)){
+    u.path=[];
+    return true;
+  }
+  return false;
+}
+function separateCharacters(dt){
+  /* miękka separacja ciał po kroku symulacji: nikt nie stoi w nikim,
+     cięższy z ładunkiem ustępuje mniej, korekta jest ograniczona,
+     więc tłum rozsuwa się płynnie zamiast drgać */
+  if(!S) return;
+  var list=[];
+  if(S.builder) list.push(S.builder);
+  list=list.concat(S.porters||[],S.soldiers||[],S.raiders||[]);
+  for(var i=0;i<list.length;i++){
+    initMotion(list[i]);
+    for(var j=i+1;j<list.length;j++){
+      var a=list[i], b=list[j];
+      var dx=b.x-a.x, dy=b.y-a.y, d2=dx*dx+dy*dy;
+      var minD=0.42;
+      if(d2>=minD*minD||d2<0.000001) continue;
+      var d=Math.sqrt(d2), nx=dx/d, ny=dy/d, overlap=minD-d;
+      var invA=1/cargoMass(a), invB=1/cargoMass(b), invSum=invA+invB;
+      var corr=Math.min(overlap*0.55,0.030);
+      a.x-=nx*corr*(invA/invSum); a.y-=ny*corr*(invA/invSum);
+      b.x+=nx*corr*(invB/invSum); b.y+=ny*corr*(invB/invSum);
+      var relVn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+      if(relVn<0){
+        var impulse=-relVn*0.72/invSum;
+        a.vx-=nx*impulse*invA; a.vy-=ny*impulse*invA;
+        b.vx+=nx*impulse*invB; b.vy+=ny*impulse*invB;
+        /* zderzenie ramionami: przechył i kołysanie ładunku zamiast
+           czystego przesunięcia — tłum ma ciała, nie punkty */
+        if(-relVn>0.35){
+          var bump=clamp(-relVn*0.55,0,0.85);
+          a.leanV=(a.leanV||0)-bump*invA; b.leanV=(b.leanV||0)+bump*invB;
+          a.cargoSwayV=(a.cargoSwayV||0)+bump*0.5*invA;
+          b.cargoSwayV=(b.cargoSwayV||0)-bump*0.5*invB;
+          a.bobZV=(a.bobZV||0)-bump*0.22; b.bobZV=(b.bobZV||0)-bump*0.22;
+        }
+      }
+    }
+  }
+  list.forEach(function(u){ resolveBuildingCollision(u); });
+}
+function setPath(u,path){ u.path=path?path.slice(1):[]; return !!path; }
+
+/* ---------- tragarze: przydział zadań ----------
+   Zasada obiegu: zadanie powstaje dopiero, gdy CAŁA trasa istnieje:
+   droga/huta -> pole żaropyłu -> z powrotem do huty,
+   huta -> skład, łapacz -> zbiornik, oranżeria -> skład.
+   Budynek bez drogi do składu nie dostaje tragarzy wcale.        */
+function jobPriority(kind){
+  /* priorytety towarów (Widelands/KaM): gracz ustawia w panelu logistyki,
+     a krytyczne braki same wskakują na górę kolejki */
+  /* surowy żaropył tuż za gotową daniną: playtest pokazał, że przy raw
+     na końcu kolejki tragarze wozili wodę i żywność w kółko, a huty
+     stały puste mimo pełnych składów */
+  var base={spice:30,raw:35,food:40,grain:45,water:50,stone:60}[kind]||80;
+  if(S.priority==='water'&&kind==='water') base-=22;
+  if(S.priority==='food'&&(kind==='food'||kind==='grain')) base-=22;
+  if(S.priority==='spice'&&(kind==='spice'||kind==='raw')) base-=22;
+  /* krytyczny bonus tylko przy prawdziwym kryzysie i gaśnie wraz
+     z zapasem — wcześniej woda <38 trzymała tragarzy z dala od hut
+     przez minuty i gotowa danina leżała nieodbierana */
+  if(kind==='water'&&S.water<14) base-=45;
+  else if(kind==='water'&&S.water<26) base-=18;
+  if((kind==='food'||kind==='grain')&&S.food<8) base-=40;
+  else if((kind==='food'||kind==='grain')&&S.food<16) base-=16;
+  if(kind==='stone'&&S.stone<6) base-=25;
+  return base;
+}
+function assignJobs(){
+  if(S.alarm){ S.openJobs=0; return; }
+  var idle=S.porters.filter(function(p){return p.phase==='idle'&&!p.job;});
+  if(!idle.length) return;
+  var warehouse=firstBuilding('warehouse'); if(!warehouse) return;
+  ensureConn();
+  var jobs=[];
+  buildingsOf('refinery').forEach(function(rf){
+    if(!buildingConnected(rf)) return;
+    var avail=Math.floor((rf.refined-rf.resR)/5);
+    for(var i=0;i<avail;i++) jobs.push({kind:'spice',from:rf,to:nearestWarehouse(rf.x,rf.y)||warehouse});
+  });
+  /* łańcuch żywności: oranżeria -> (piekarnia) -> skład; bez piekarni kłosy = żywność */
+  var bakeries=buildingsOf('bakery').filter(function(b){return buildingConnected(b);});
+  function nearestBakery(x,y){
+    var best=null,bd=1e9;
+    bakeries.forEach(function(b){
+      if(b.grain+b.inGrain>=3) return;
+      var d=dist(x,y,b.x,b.y); if(d<bd){bd=d;best=b;}
+    });
+    return best;
+  }
+  /* pełne składy nie generują zadań: wożenie wody przy pełnej cysternie
+     tylko blokowało tragarzy potrzebnych hutom */
+  var foodRoom=S.food<foodCap()-7, waterRoom=S.water<waterCap()-8;
+  buildingsOf('greenhouse').forEach(function(gh){
+    if(!buildingConnected(gh)) return;
+    for(var i=0;i<gh.crates-gh.resF;i++){
+      var bk2=nearestBakery(gh.x,gh.y);
+      if(bk2) jobs.push({kind:'grain',from:gh,to:bk2});
+      else if(foodRoom) jobs.push({kind:'food',from:gh,to:nearestWarehouse(gh.x,gh.y)||warehouse});
+    }
+  });
+  buildingsOf('bakery').forEach(function(bk){
+    if(!buildingConnected(bk)||!foodRoom) return;
+    for(var i=0;i<bk.crates-bk.resF;i++) jobs.push({kind:'food',from:bk,to:nearestWarehouse(bk.x,bk.y)||warehouse});
+  });
+  buildingsOf('quarry').forEach(function(q){
+    if(!buildingConnected(q)||S.stone>=80) return;
+    for(var i=0;i<q.blocks-q.resS;i++) jobs.push({kind:'stone',from:q,to:nearestWarehouse(q.x,q.y)||warehouse});
+  });
+  var cisterns=buildingsOf('cistern').filter(function(b){return buildingConnected(b);});
+  buildingsOf('wind').forEach(function(w){
+    if(!buildingConnected(w)||!waterRoom) return;
+    var dest=warehouse,bd=dist(w.x,w.y,warehouse.x,warehouse.y);
+    cisterns.forEach(function(c){
+      var d=dist(w.x,w.y,c.x,c.y); if(d<bd){bd=d;dest=c;}
+    });
+    for(var i=0;i<w.barrels-w.resB;i++) jobs.push({kind:'water',from:w,to:dest});
+  });
+  /* dodatki (studnia, sad, cegielnia…) nie teleportują zasobów:
+     gromadzą paczki 4 w buforze, a tragarze noszą je jak resztę */
+  S.buildings.forEach(function(b){
+    if(!b.built||!buildingConnected(b)) return;
+    var d=DEFS[b.type]; if(!d||!d.fx) return;
+    if(!b.fxBuf) b.fxBuf={}; if(!b.fxRes) b.fxRes={};
+    ['water','food','stone'].forEach(function(kind){
+      if(!d.fx[kind]) return;
+      if(kind==='water'&&!waterRoom) return;
+      if(kind==='food'&&!foodRoom) return;
+      if(kind==='stone'&&S.stone>=80) return;
+      var avail=Math.floor(((b.fxBuf[kind]||0)-(b.fxRes[kind]||0))/4);
+      for(var i=0;i<avail;i++)
+        jobs.push({kind:kind,fx:true,amount:4,from:b,to:nearestWarehouse(b.x,b.y)||warehouse});
+    });
+  });
+  buildingsOf('refinery').forEach(function(rf){
+    if(!buildingConnected(rf)) return;            /* bez drogi: zero zbieraczy, zero hałasu */
+    if(S.worm.state==='hunt'||S.harvestPaused) return;
+    var pipeline=rf.raw+rf.inRaw;
+    var want=pipeline<10?2:(pipeline<16?1:0);
+    for(var i=0;i<want;i++) jobs.push({kind:'raw',to:rf});
+  });
+  var rawCap=Math.max(2,Math.floor(S.porters.length/2)), rawSeen=0;
+  jobs=jobs.filter(function(j){ return j.kind!=='raw'||++rawSeen<=rawCap; });
+  jobs.forEach(function(j){ j.prio=jobPriority(j.kind); });
+  jobs.sort(function(a,b){return a.prio-b.prio;});
+  /* anty-głodzenie łańcucha: przy kilku wolnych tragarzach jedno
+     zlecenie daniny i jedno surowca wchodzą na początek kolejki,
+     niezależnie od priorytetów wody/żywności */
+  if(idle.length>=3){
+    ['spice','raw'].forEach(function(kind,ki){
+      var idx=jobs.findIndex(function(j){return j.kind===kind;});
+      if(idx>ki+1){ var jj=jobs.splice(idx,1)[0]; jobs.splice(ki+1,0,jj); }
+    });
+  } else if(idle.length===2&&(S.priority==='water'||S.priority==='food')){
+    /* rezerwa daniny także przy dwóch wolnych: jeden niesie wodę
+       albo żywność, drugi nie pozwala łańcuchowi daniny stanąć */
+    var sIdx=jobs.findIndex(function(j){return j.kind==='spice'||j.kind==='raw';});
+    if(sIdx>1){ var sj=jobs.splice(sIdx,1)[0]; jobs.splice(1,0,sj); }
+  }
+  S.openJobs=jobs.length;
+  for(var j=0;j<jobs.length&&idle.length;j++){
+    var job=jobs[j], ok=false;
+    /* piekarnia nie przyjmie więcej kłosów, niż ma miejsca — rezerwacje
+       kolejnych tragarzy z tego samego cyklu też się liczą */
+    if(job.kind==='grain'&&job.to.grain+job.to.inGrain>=3) continue;
+    /* najbliższy wolny tragarz bierze zlecenie (mniej pustych przebiegów);
+       gdy nie dojdzie (np. odcięty drogą), próbują kolejni wolni —
+       inaczej jeden zablokowany tragarz wstrzymywał wszystkie zlecenia */
+    var anchor=job.from||job.to;
+    idle.sort(function(a,b){ return dist(a.x,a.y,anchor.x+0.5,anchor.y+0.5)-dist(b.x,b.y,anchor.x+0.5,anchor.y+0.5); });
+    for(var pi=0;pi<idle.length&&!ok;pi++){
+      var p=idle[pi];
+      if(job.kind==='raw'){
+        ok=assignRawJob(p,job);
+      } else {
+        var pFrom=pathToBuilding(p,job.from,walkFor(p));
+        if(pFrom){
+          var fromTile=pFrom[pFrom.length-1];
+          var pDrop=pathToBuilding({x:fromTile[0],y:fromTile[1]},job.to,roadWalk);
+          if(pDrop){                               /* odbiór i dostawa potwierdzone przed rezerwacją */
+            if(job.fx){ if(!job.from.fxRes)job.from.fxRes={}; job.from.fxRes[job.kind]=(job.from.fxRes[job.kind]||0)+job.amount; }
+            else if(job.kind==='water') job.from.resB++;
+            else if(job.kind==='food'||job.kind==='grain') job.from.resF++;
+            else if(job.kind==='stone') job.from.resS++;
+            else job.from.resR+=5;
+            if(job.kind==='grain') job.to.inGrain++;
+            p.job=job; p.phase='toPickup'; setPath(p,pFrom); ok=true;
+          }
+        }
+      }
+      if(ok) idle.splice(pi,1);
+    }
+  }
+  idle.forEach(function(p){
+    if(dist(p.x,p.y,warehouse.x+0.5,warehouse.y+2)>2.5 && !p.path.length){
+      var path=pathToBuilding(p,warehouse,walkFor(p));
+      if(path) setPath(p,path);
+    }
+  });
+}
+function assignRawJob(p,job){
+  /* trasa: tragarz -> pole drogi przy huty -> pole żaropyłu -> huta.
+     Złoże wybiera BFS po prawdziwej trasie (droga + popielisko), nie
+     odległość w linii prostej: playtest pokazał, że najbliższe złoże
+     w zamkniętej kieszeni piasku zatrzymywało daninę na zawsze, choć
+     dalej leżały bogate, osiągalne pola. */
+  var refTiles=connectedRoadTilesFor(job.to);
+  if(!refTiles.length) return false;
+  var prev={},seen={},q=[];
+  refTiles.forEach(function(t){
+    var k=t[0]+','+t[1];
+    if(!seen[k]){ seen[k]=true; prev[k]=null; q.push(t); }
+  });
+  var field=null, qHead=0;
+  while(qHead<q.length&&!field){
+    var cur=q[qHead++];
+    if(spiceAmt[cur[1]][cur[0]]>=5&&!isRoad(cur[0],cur[1])&&
+       (typeof fogExplored!=='function'||fogExplored(cur[0],cur[1]))){ field=cur; break; }
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(var i=0;i<4;i++){
+      var nx=cur[0]+dirs[i][0],ny=cur[1]+dirs[i][1],k2=nx+','+ny;
+      if(!inMap(nx,ny)||seen[k2]||!porterWalk(nx,ny)) continue;
+      if(typeof fogExplored==='function'&&!fogExplored(nx,ny)) continue;
+      seen[k2]=true; prev[k2]=cur; q.push([nx,ny]);
+    }
+  }
+  if(!field) return false;
+  var out=[],node=field;
+  while(node){ out.unshift(node); node=prev[node[0]+','+node[1]]; }
+  var refTile=out[0];
+  var back=pathToBuilding({x:field[0],y:field[1]},job.to,function(x,y){
+    return porterWalk(x,y)&&(typeof fogExplored!=='function'||fogExplored(x,y));
+  });
+  if(!back) return false;                            /* powrót też musi istnieć, zanim ruszy */
+  var leg1=pathBetween([Math.round(p.x),Math.round(p.y)],refTile,walkFor(p));
+  if(!leg1) return false;
+  job.field=field; job.refTile=refTile; job.outPath=out;
+  job.to.inRaw+=5; spiceAmt[field[1]][field[0]]-=5;   /* rezerwacja złoża */
+  p.job=job;
+  if(leg1.length<=1){ p.phase='toField'; setPath(p,out); }
+  else { p.phase='toRefinery'; setPath(p,leg1); }
+  return true;
+}
+function porterArrived(p){
+  var job=p.job; if(!job){ p.phase='idle'; return; }
+  if(p.phase==='toRefinery'){
+    p.phase='toField'; setPath(p,job.outPath);
+    if(!p.path.length) porterArrived(p);
+    return;
+  }
+  if(p.phase==='toField'){ p.phase='harvesting'; p.harvestT=3.4/workFactor(); p.workPhase=0; p.workKind='dig'; return; }
+  if(p.phase==='toPickup'){
+    if(job.fx){
+      if(!job.from.fxBuf)job.from.fxBuf={}; if(!job.from.fxRes)job.from.fxRes={};
+      job.from.fxBuf[job.kind]=Math.max(0,(job.from.fxBuf[job.kind]||0)-job.amount);
+      job.from.fxRes[job.kind]=Math.max(0,(job.from.fxRes[job.kind]||0)-job.amount);
+      p.cargo=job.kind; p.amount=job.amount;
+    }
+    else if(job.kind==='water'){ job.from.barrels--; job.from.resB--; p.cargo='water'; p.amount=8; }
+    else if(job.kind==='food'){ job.from.crates--; job.from.resF--; p.cargo='food'; p.amount=7; }
+    else if(job.kind==='grain'){ job.from.crates--; job.from.resF--; p.cargo='grain'; p.amount=1; }
+    else if(job.kind==='stone'){ job.from.blocks--; job.from.resS--; p.cargo='stone'; p.amount=4; }
+    else { job.from.refined-=5; job.from.resR-=5; p.cargo='spice'; p.amount=5; }
+    p.liftT=0.5; /* ugięcie kolan i powolny start pod ciężarem */
+    sfx(job.kind==='water'?'splash':'pickup',p.x,p.y,0.8);
+    var path=pathToBuilding(p,job.to,walkFor(p));
+    if(!path){ restoreCargo(p); dropJob(p); return; }
+    p.phase='toDrop'; setPath(p,path);
+    if(!p.path.length) porterArrived(p);
+    return;
+  }
+  if(p.phase==='toDrop'){
+    if(p.cargo==='water'){
+      var before=S.water; S.water=Math.min(waterCap(),S.water+p.amount);
+      floatText(p.x,p.y-0.6,'+'+Math.round(S.water-before)+' wody','#35d8c6');
+      if(S.water>=waterCap()-0.5&&before<waterCap()-0.5) log('Zbiorniki pełne — zbuduj cysternę, by nie marnować wody.');
+    } else if(p.cargo==='food'){
+      var bf=S.food; S.food=Math.min(foodCap(),S.food+p.amount); S.stats.foodDelivered++;
+      floatText(p.x,p.y-0.6,'+'+Math.round(S.food-bf)+' żywności','#9ed06a');
+    } else if(p.cargo==='raw'){
+      job.to.raw+=p.amount; job.to.inRaw-=p.amount; S.stats.rawDelivered++;
+      floatText(p.x,p.y-0.6,'+5 surowca','#ffb066');
+      if(!S.flags.firstRaw){ S.flags.firstRaw=true; log('Pierwszy surowy żaropył trafił do huty.'); }
+    } else if(p.cargo==='grain'){
+      job.to.grain+=1; job.to.inGrain-=1;
+      floatText(p.x,p.y-0.6,'kłosy do piekarni','#e8c96a');
+    } else if(p.cargo==='stone'){
+      S.stone+=p.amount;
+      floatText(p.x,p.y-0.6,'+4 budulca','#d8c8ec');
+    } else if(p.cargo==='spice'){
+      S.spice+=p.amount; S.stats.loads++;
+      floatText(p.x,p.y-0.6,'+5 żaropyłu','#ff8f2e');
+      if(!S.flags.firstSpice){ S.flags.firstSpice=true; S.metrics.firstSpiceT=S.t; log('Pierwszy żaropył w składzie kupieckim. Danina rośnie!'); }
+      if(!S.flags.half&&S.spice>=S.goal/2){ S.flags.half=true; log('Połowa daniny: '+S.spice+'/'+S.goal+' żaropyłu.'); }
+      heroXP(1); checkMilestones();
+      if(S.spice>=S.goal) endGame(true);
+    }
+    sfx(p.cargo==='spice'?'coin':(p.cargo==='water'?'splash':'deliver'),p.x,p.y,0.9);
+    p.lastCargo=p.cargo; p.setDownT=0.45;
+    p.cargo=null; p.amount=0; p.job=null; p.phase='idle';
+  }
+}
+function restoreCargo(p){
+  /* ładunek wraca do źródła — nic nie znika, gdy droga zniknie w trakcie */
+  if(!p.job||!p.cargo) return;
+  if(p.job.fx){ if(!p.job.from.fxBuf)p.job.from.fxBuf={};
+    p.job.from.fxBuf[p.cargo]=(p.job.from.fxBuf[p.cargo]||0)+p.amount; }
+  else if(p.cargo==='water') p.job.from.barrels++;
+  else if(p.cargo==='food'||p.cargo==='grain') p.job.from.crates++;
+  else if(p.cargo==='stone') p.job.from.blocks++;
+  else if(p.cargo==='spice') p.job.from.refined+=5;
+  else if(p.cargo==='raw'&&p.job.field) spiceAmt[p.job.field[1]][p.job.field[0]]+=5;
+  p.cargo=null; p.amount=0;
+}
+function dropJob(p){
+  var job=p.job;
+  if(job){
+    /* rezerwacje potoku muszą wrócić do zera, inaczej huta/piekarnia
+       na zawsze myślą, że surowiec jest w drodze i przestają zamawiać */
+    if(job.kind==='raw'&&job.to) job.to.inRaw=Math.max(0,job.to.inRaw-5);
+    if(job.kind==='grain'&&job.to) job.to.inGrain=Math.max(0,job.to.inGrain-1);
+    if(p.phase==='toPickup'){
+      if(job.fx){ if(job.from.fxRes) job.from.fxRes[job.kind]=Math.max(0,(job.from.fxRes[job.kind]||0)-job.amount); }
+      else if(job.kind==='water') job.from.resB--;
+      else if(job.kind==='food'||job.kind==='grain') job.from.resF--;
+      else if(job.kind==='stone') job.from.resS--;
+      else if(job.kind==='spice') job.from.resR-=5;
+    }
+    if(job.kind==='raw'){
+      var ph=p.phase==='flee'?p.prevPhase:p.phase;
+      if((ph==='toRefinery'||ph==='toField'||ph==='harvesting')&&job.field)
+        spiceAmt[job.field[1]][job.field[0]]+=5;   /* niezebrane złoże wraca na pole */
+      else if(p.cargo==='raw') restoreCargo(p);
+    } else if(p.cargo) restoreCargo(p);
+  }
+  p.job=null; p.cargo=null; p.amount=0; p.phase='idle'; p.path=[]; p.prevPhase=null;
+}
+function updatePorter(p,dt){
+  /* bezpiecznik zaklinowania: tragarz, który od 7 s prawie się nie rusza
+     mimo trasy, przelicza drogę do celu albo oddaje zlecenie — inaczej
+     jeden narożnik między budynkami zatrzymywał cały łańcuch dostaw */
+  if(p.job&&p.path&&p.path.length&&(p.phase==='toPickup'||p.phase==='toDrop'||
+     p.phase==='toRefinery'||p.phase==='toField')){
+    if((p.speedCur||0)<0.08) p.stuckT=(p.stuckT||0)+dt; else p.stuckT=0;
+    if(p.stuckT>7){
+      p.stuckT=0;
+      var target=(p.phase==='toPickup'||p.phase==='toRefinery')?(p.job.from||p.job.to):p.job.to;
+      var repath=target?pathToBuilding(p,target,walkFor(p)):null;
+      if(repath&&repath.length>1) setPath(p,repath);
+      else if(p.cargo){ if(typeof restoreCargo==='function') restoreCargo(p); dropJob(p); }
+      else dropJob(p);
+      return;
+    }
+  } else p.stuckT=0;
+  if(p.phase==='hide'){ if(p.path.length) followPath(p,dt,2.7); else settleUnit(p,dt); return; }
+  if(S.alarm&&p.phase!=='flee'){ dropJob(p); hidePorter(p); return; }
+  if(S.worm.state==='hunt'&&p.phase!=='flee'&&isSand(Math.round(p.x),Math.round(p.y))){
+    var esc=bfs(p.x,p.y,porterWalk,function(x,y){return isRoad(x,y);});
+    if(esc){ p.prevPhase=p.phase; p.phase='flee'; setPath(p,esc); log('Tragarz ucieka na skałę!',true); }
+  }
+  if(p.phase==='flee'){
+    if(followPath(p,dt,2.6)){
+      if(p.cargo&&p.job){
+        var dp=pathToBuilding(p,p.job.to,roadWalk);
+        if(dp){ p.phase='toDrop'; p.prevPhase=null; setPath(p,dp); if(!p.path.length) porterArrived(p); }
+        else dropJob(p);
+      } else dropJob(p);
+    }
+    return;
+  }
+  if(p.phase==='harvesting'){
+    settleUnit(p,dt);
+    if(p.job&&p.job.field){
+      var fdx=(p.job.field[0]-p.x)-(p.job.field[1]-p.y);
+      if(Math.abs(fdx)>0.12) p.dir=fdx>0?1:-1;
+    }
+    p.harvestT-=dt; p.bob+=dt*12;
+    S.noise+=1.7*S.noiseMul*dt;
+    /* cykl kopania: zamach, wbicie narzędzia, wyrwanie grudki —
+       kurz, dźwięk i iskrzenie żaropyłu dokładnie w momencie wbicia */
+    var prevDig=p.workPhase||0;
+    p.workPhase=prevDig+dt*workFactor()/0.82;
+    if(prevDig<0.58&&p.workPhase>=0.58){
+      p.workHitT=0.16;
+      puff(p.x+(p.dir||1)*0.28,p.y,2,'#ffcf9a',0.45);
+      sfx('harvest',p.x,p.y,0.75);
+    }
+    if(p.workPhase>=1) p.workPhase-=1;
+    if(p.harvestT<=0){
+      p.cargo='raw'; p.amount=5; p.liftT=0.5;
+      var path=pathToBuilding(p,p.job.to,porterWalk);
+      if(!path){ dropJob(p); return; }
+      p.phase='toDrop'; setPath(p,path);
+    }
+    return;
+  }
+  if(p.path.length){
+    var _tk=Math.round(p.x)+','+Math.round(p.y);
+    if(p._tileKey!==_tk){
+      p._tileKey=_tk;
+      if(isRoad(Math.round(p.x),Math.round(p.y))){
+        if(!S.roadUse) S.roadUse={};
+        S.roadUse[_tk]=(S.roadUse[_tk]||0)+1;
+      }
+    }
+    if(isSand(Math.round(p.x),Math.round(p.y))) S.noise+=0.42*S.noiseMul*dt;
+    if(followPath(p,dt,2.35*workFactor()*(inTerritory(p.x,p.y)?1.08:1)*(1+(bldFx().porter||0)))) porterArrived(p);
+  } else if(p.job&&(p.phase==='toRefinery'||p.phase==='toField'||p.phase==='toPickup'||p.phase==='toDrop')){
+    porterArrived(p);
+  } else settleUnit(p,dt);
+}
+
+/* ---------- budowniczy ---------- */
+function updateBuilder(dt){
+  var b=S.builder;
+  if(b.phase==='idle'){
+    if(!S.queue.length){ settleUnit(b,dt); return; }
+    b.job=S.queue[0];
+    var q=b.job, path;
+    if(q.kind==='road'){
+      path=bfs(b.x,b.y,builderWalk,function(x,y){return x===q.x&&y===q.y;});
+    } else {
+      path=bfs(b.x,b.y,builderWalk,function(x,y){
+        /* miejsce pracy musi być wolną skałą: cel wewnątrz innego budynku
+           więził budowniczego w narożniku między murami na zawsze */
+        return builderWalk(x,y)&&
+          Math.abs(x-(q.x+0.5))+Math.abs(y-(q.y+0.5))<=2.01&&!(x>=q.x&&x<q.x+2&&y>=q.y&&y<q.y+2);
+      });
+    }
+    if(!path){
+      log('Budowniczy nie może dojść do placu budowy — zamówienie anulowane ze zwrotem kosztów.',true);
+      if(q.kind==='building'){ S.water=Math.min(waterCap(),S.water+DEFS[q.type].cost); S.stone+=(DEFS[q.type].stone||0); S.buildWaterNet=(S.buildWaterNet||0)-DEFS[q.type].cost; }
+      S.queue.shift(); b.job=null; return;
+    }
+    setPath(b,path); b.phase='go'; b.goT=0;
+    if(!b.path.length){ b.phase='build'; b.buildT=0; b.workPhase=0; b.workKind='hammer'; }
+    return;
+  }
+  if(b.phase==='go'){
+    /* bezpiecznik: budowniczy zaklinowany między budynkami przelicza trasę,
+       a po dwóch próbach zamówienie wraca ze zwrotem zamiast wisieć w kolejce */
+    b.goT=(b.goT||0)+dt;
+    if(b.goT>30){
+      var qg=b.job; qg.retries=(qg.retries||0)+1;
+      if(qg.retries>2){
+        S.queue.shift();
+        if(qg.kind==='building'){ S.water=Math.min(waterCap(),S.water+DEFS[qg.type].cost); S.stone+=(DEFS[qg.type].stone||0); S.buildWaterNet=(S.buildWaterNet||0)-DEFS[qg.type].cost; }
+        log('Budowniczy nie mógł dojść do placu — zamówienie anulowane ze zwrotem kosztów.',true);
+      }
+      b.job=null; b.phase='idle'; b.path=[]; b.goT=0;
+      return;
+    }
+    if(followPath(b,dt,2.7*workFactor()*(1+(bldFx().builder||0))*((S.mods&&S.mods.builderMul)||1))){ b.phase='build'; b.buildT=0; b.workPhase=0; b.workKind='hammer'; }
+    return;
+  }
+  if(b.phase==='build'){
+    var q2=b.job;
+    settleUnit(b,dt);
+    var jobCx=q2.kind==='road'?q2.x:q2.x+0.5, jobCy=q2.kind==='road'?q2.y:q2.y+0.5;
+    var faceDx=(jobCx-b.x)-(jobCy-b.y);
+    if(Math.abs(faceDx)>0.12) b.dir=faceDx>0?1:-1;
+    var workRate=workFactor()*(1+(bldFx().builder||0))*((S.mods&&S.mods.builderMul)||1);
+    b.buildT+=dt*workRate; b.bob+=dt*11*workRate;
+    /* praca w cyklach narzędzia, nie losowe machanie:
+       młotek = zamach, uderzenie, odbicie; piła = dwa posuwy.
+       Dźwięk, kurz i błysk uderzenia wypadają w tej samej klatce
+       co kontakt narzędzia z materiałem. Budynek: serie młotka
+       przeplatane piłą; droga: samo ubijanie młotem. */
+    if(!b.workKind) b.workKind='hammer';
+    var prevPhase=b.workPhase||0;
+    var cycleDur=b.workKind==='saw'?1.08:0.74;
+    b.workPhase=prevPhase+dt*workRate/cycleDur;
+    var contactX=b.x+(jobCx-b.x)*0.38, contactY=b.y+(jobCy-b.y)*0.38;
+    if(b.workKind==='hammer'){
+      if(prevPhase<0.62&&b.workPhase>=0.62){
+        b.workHitT=0.16; b.landT=0.10;
+        puff(contactX,contactY,3,'#d8b98a',0.55);
+        sfx('hammer',contactX,contactY,0.95);
+      }
+    } else {
+      if((prevPhase<0.04&&b.workPhase>=0.04)||(prevPhase<0.54&&b.workPhase>=0.54)){
+        puff(contactX,contactY,1,'rgba(232,214,170,0.8)',0.35);
+        sfx('saw',contactX,contactY,0.8);
+      }
+    }
+    if(b.workPhase>=1){
+      b.workPhase-=1;
+      if(q2.kind!=='road') b.workKind=b.workKind==='hammer'?'saw':'hammer';
+    }
+    var need=q2.kind==='road'?DEFS.road.time:DEFS[q2.type].time;
+    q2.progress=clamp(b.buildT/need,0,1);
+    if(b.buildT>=need){
+      S.queue.shift(); S.stats.built++;
+      if(q2.kind==='road'){ S.roads[q2.x+','+q2.y]=true; _roadVersion++; S.connDirty=true; terrainDirty=true; sfx('place',q2.x,q2.y,0.8); }
+      else{
+        var nb=makeBuilding(q2.type,q2.x,q2.y);
+        S.buildings.push(nb); _bldVersion++; S.connDirty=true; terrainDirty=true;
+        pulse(nb.x+0.5,nb.y+0.5,'#82e28d'); sfx('complete',nb.x+0.5,nb.y+0.5,1); 
+        log('Gotowe: '+DEFS[q2.type].name+'.');
+        if(q2.type==='refinery'&&!S.flags.refinery){
+          S.flags.refinery=true;
+          if(buildingConnected(nb)) log('Tragarze ruszą trasą huta → pole żaropyłu → huta. Uważaj na hałas!');
+          else log('Huta nie ma drogi do składu — tragarze nie ruszą, dopóki nie dociągniesz drogi.',true);
+        }
+        if(q2.type==='house'){ spawnPorter(nb.x+0.5,nb.y+2); spawnPorter(nb.x+1.5,nb.y+2); log('Nowi poddani: +2 tragarzy. Pamiętaj, że piją i jedzą.'); }
+        if(q2.type==='wind') log('Wieża rosy skrapla wodę — tragarze będą nosić beczki.');
+        if(q2.type==='greenhouse') log('Oranżeria uprawia kłosy — bez piekarni trafiają prosto do składu jako żywność.');
+        if(q2.type==='tower') log('Rycerz na wieży. Banici będą mieli trudniej.');
+            if(q2.type==='barracks'){ log('Koszary gotowe — Odon Żelazny szkoli wojsko (do 3 na koszary). Typ rekruta i rozkazy: panel Garnizon.'); }
+        if(q2.type==='quarry') log('Kamieniołom ruszył — tragarze noszą budulec do składu.');
+        if(q2.type==='bakery') log('Piekarnia ruszyła — kłosy z oranżerii zamieni w podwójną żywność.');
+      }
+      b.job=null; b.phase='idle';
+    }
+  }
+}
+
