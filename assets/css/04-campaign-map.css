@@ -406,3 +406,4 @@
   .mdActions{flex-wrap:wrap}
   #btnResetCampaign{flex:1 1 100%;min-height:44px}
 }
+#visitStats{font-size:12.5px;color:#cbb894;font-weight:600;margin:2px 0 6px}
