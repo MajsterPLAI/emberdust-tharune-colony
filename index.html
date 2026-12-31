@@ -36,11 +36,11 @@
 <link rel="preload" as="image" href="assets/tex-rock.webp">
 <link rel="preload" as="image" href="assets/tex-sand.webp">
 <link rel="preload" as="image" href="assets/tex-road.webp">
-<link rel="stylesheet" href="assets/css/01-base.css?v=20261231-pages10">
-<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20261231-pages10">
-<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20261231-pages10">
-<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20261231-pages10">
-<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20261231-pages10">
+<link rel="stylesheet" href="assets/css/01-base.css?v=20261231-pages12">
+<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20261231-pages12">
+<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20261231-pages12">
+<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20261231-pages12">
+<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20261231-pages12">
 </head>
 <body>
 <div id="app">
@@ -269,6 +269,7 @@
       </div>
       <div id="campaignPanel">
         <div id="campProgress"></div>
+        <div id="visitStats" hidden></div>
         <div class="campaignTop">
           <button type="button" id="btnMissionListToggle" aria-expanded="false" aria-controls="missionList"><span id="missionListToggleTxt">Misje kampanii</span><span aria-hidden="true">▾</span></button>
           <button type="button" id="btnDecisionTree" aria-haspopup="dialog" aria-controls="ovTree">🌳 Drzewo decyzji ▸</button>
@@ -483,7 +484,7 @@
       <table class="rulesTable">
         <tr><th>Łańcuch</th><th>Zasada</th></tr>
         <tr><td>Żaropył (danina)</td><td>Tragarz zbiera 5 surowca z pola → huta przerabia 5 surowca na 5 gotowego żaropyłu (ok. 7,5 s) → tragarz zanosi 5 do składu. Tylko żaropył w składzie liczy się do daniny.</td></tr>
-        <tr><td>Woda</td><td>Wieża rosy daje beczkę 8 wody co ok. 10 s (maks. 2 czekające). Cysterna +90 pojemności, skład +60, baza 80.</td></tr>
+        <tr><td>Woda</td><td>Wieża rosy daje beczkę 8 wody co ok. 10 s (maks. 3 czekające). Cysterna +90 pojemności, skład +60, baza 80.</td></tr>
         <tr><td>Żywność</td><td>Oranżeria: skrzynia kłosów co ok. 14 s, podlewanie 1 wody. Bez piekarni kłosy = 7 żywności w składzie. Piekarnia: 1 skrzynia kłosów → 2 skrzynie żywności (po 7), ok. 9 s.</td></tr>
         <tr><td>Budulec</td><td>Kamieniołom: blok 4 kamienia co ok. 16 s (maks. 2 czekające).</td></tr>
         <tr><td>Tragarze</td><td>Chaty dają +2 tragarzy. Zadanie powstaje tylko, gdy cała trasa istnieje; bierze je najbliższy wolny tragarz. Priorytety towarów ustawiasz w panelu Logistyka; krytyczny brak wody lub żywności sam wskakuje na górę kolejki.</td></tr>
@@ -603,32 +604,32 @@ window.camHomeSoon=function(){
   });
 };
 </script>
-<script src="assets/js/01-core.js?v=20261231-pages10"></script>
-<script src="assets/js/02-art-sprites.js?v=20261231-pages10"></script>
-<script src="assets/js/03-art-characters.js?v=20261231-pages10"></script>
-<script src="assets/js/04-data-scenarios.js?v=20261231-pages10"></script>
-<script src="assets/js/04b-decisions.js?v=20261231-pages10"></script>
-<script src="assets/js/05-world-terrain.js?v=20261231-pages10"></script>
-<script src="assets/js/06-data-buildings.js?v=20261231-pages10"></script>
-<script src="assets/js/07-state-paths.js?v=20261231-pages10"></script>
-<script src="assets/js/08-audio.js?v=20261231-pages10"></script>
-<script src="assets/js/09-units.js?v=20261231-pages10"></script>
-<script src="assets/js/10-commands-economy.js?v=20261231-pages10"></script>
-<script src="assets/js/11-ai-combat.js?v=20261231-pages10"></script>
-<script src="assets/js/12-story-simulation.js?v=20261231-pages10"></script>
-<script src="assets/js/13-input-camera.js?v=20261231-pages10"></script>
-<script src="assets/js/14-ui-build-hud.js?v=20261231-pages10"></script>
-<script src="assets/js/15-ui-menu-save-narrator.js?v=20261231-pages10"></script>
-<script src="assets/js/16-render-terrain.js?v=20261231-pages10"></script>
-<script src="assets/js/17-render-props.js?v=20261231-pages10"></script>
-<script src="assets/js/18-render-walls.js?v=20261231-pages10"></script>
-<script src="assets/js/19-render-buildings.js?v=20261231-pages10"></script>
-<script src="assets/js/20-render-draw.js?v=20261231-pages10"></script>
-<script src="assets/js/20b-fog-exploration.js?v=20261231-pages10"></script>
-<script src="assets/js/21-main-loop.js?v=20261231-pages10"></script>
-<script src="assets/js/22-i18n.js?v=20261231-pages10"></script>
-<script src="assets/js/23-endless-multiplayer.js?v=20261231-pages10"></script>
-<script src="assets/js/24-gate-synergy.js?v=20261231-pages10"></script>
-<script src="assets/js/25-discoveries.js?v=20261231-pages10"></script>
+<script src="assets/js/01-core.js?v=20261231-pages12"></script>
+<script src="assets/js/02-art-sprites.js?v=20261231-pages12"></script>
+<script src="assets/js/03-art-characters.js?v=20261231-pages12"></script>
+<script src="assets/js/04-data-scenarios.js?v=20261231-pages12"></script>
+<script src="assets/js/04b-decisions.js?v=20261231-pages12"></script>
+<script src="assets/js/05-world-terrain.js?v=20261231-pages12"></script>
+<script src="assets/js/06-data-buildings.js?v=20261231-pages12"></script>
+<script src="assets/js/07-state-paths.js?v=20261231-pages12"></script>
+<script src="assets/js/08-audio.js?v=20261231-pages12"></script>
+<script src="assets/js/09-units.js?v=20261231-pages12"></script>
+<script src="assets/js/10-commands-economy.js?v=20261231-pages12"></script>
+<script src="assets/js/11-ai-combat.js?v=20261231-pages12"></script>
+<script src="assets/js/12-story-simulation.js?v=20261231-pages12"></script>
+<script src="assets/js/13-input-camera.js?v=20261231-pages12"></script>
+<script src="assets/js/14-ui-build-hud.js?v=20261231-pages12"></script>
+<script src="assets/js/15-ui-menu-save-narrator.js?v=20261231-pages12"></script>
+<script src="assets/js/16-render-terrain.js?v=20261231-pages12"></script>
+<script src="assets/js/17-render-props.js?v=20261231-pages12"></script>
+<script src="assets/js/18-render-walls.js?v=20261231-pages12"></script>
+<script src="assets/js/19-render-buildings.js?v=20261231-pages12"></script>
+<script src="assets/js/20-render-draw.js?v=20261231-pages12"></script>
+<script src="assets/js/20b-fog-exploration.js?v=20261231-pages12"></script>
+<script src="assets/js/21-main-loop.js?v=20261231-pages12"></script>
+<script src="assets/js/22-i18n.js?v=20261231-pages12"></script>
+<script src="assets/js/23-endless-multiplayer.js?v=20261231-pages12"></script>
+<script src="assets/js/24-gate-synergy.js?v=20261231-pages12"></script>
+<script src="assets/js/25-discoveries.js?v=20261231-pages12"></script>
 </body>
 </html>
