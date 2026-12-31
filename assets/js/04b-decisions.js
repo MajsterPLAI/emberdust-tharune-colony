@@ -65,12 +65,74 @@ var DECISIONS={
    {id:'wydobycie',title:'Wydobycie krateru',desc:'Gildia płaci budulcem za głębokie kopanie. Głośniej, ale bogaciej.',rep:{gildia:2,talu:-1},mods:{stone:20,noiseMul:1.08}},
    {id:'swiatynia',title:'Świątynia ciszy',desc:'Kaplica i dzwonnica nad kraterem. Ludzie spokojniejsi, popielisko cichsze.',rep:{lud:2,talu:1},mods:{morale:5,noiseMul:0.94}}]},
  'po-m9':{who:'auron',title:'Ostatnie słowo seniora',
-  text:'„Danina przyjęta, Radomirze. Lenno jest twoje. Powiedz tylko, czym Tharune ma być, gdy statek osadników poprosi o ratunek.” Ta decyzja ustawia finał kampanii.',
+  text:'„Danina przyjęta, Radomirze. Lenno jest twoje. Powiedz tylko, czym Tharune ma być, gdy statek osadników poprosi o ratunek.” Ta decyzja ustawia ratunek kolonii i drogę do światów za bramą.',
   options:[
    {id:'dziedziczne',title:'Lenno dziedziczne',desc:'Senior zwalnia cię z części ratunkowej daniny i dosypuje wody na drogę statku.',rep:{senior:3},mods:{goal:-10,water:20},reqRep:{faction:'senior',n:4,label:'reputacja Seniora co najmniej 4'}},
    {id:'wolna',title:'Wolna kolonia',desc:'Tharune rządzi się samo. Ludzie przychodzą tłumnie, danina ratunkowa rośnie.',rep:{lud:3,senior:-2},mods:{morale:8,porters:2,goal:5}},
    {id:'ratunek',title:'Kontrakt ratunkowy Gildii',desc:'Gildia finansuje ratunek zapasami. W zamian danina ratunkowa rośnie.',rep:{gildia:3},mods:{food:24,stone:16,goal:5}},
-   {id:'glos',title:'Głos popielisk',desc:'Oddajesz głos Talu. Cisza niesie statek bezpieczniej niż danina.',rep:{talu:3},mods:{noiseMul:0.80,goal:-5},reqRep:{faction:'talu',n:4,label:'reputacja Talu co najmniej 4'}}]}
+   {id:'glos',title:'Głos popielisk',desc:'Oddajesz głos Talu. Cisza niesie statek bezpieczniej niż danina.',rep:{talu:3},mods:{noiseMul:0.80,goal:-5},reqRep:{faction:'talu',n:4,label:'reputacja Talu co najmniej 4'}}]} ,
+ 'po-m10':{who:'talu',title:'Adresy, których nie ma w kronice',
+  text:'Statek uratowany, a brama pokazuje adresy spoza kroniki: lód i ogień czekają jako pierwsze światy. Talu pyta tonami, kim będziesz za bramą.',
+  options:[
+   {id:'odkrywca',title:'Odkrywca światów',desc:'Idziesz za bramę po wiedzę: budowniczy szybciej, zapasy na start kolejnych misji.',rep:{talu:2,lud:1},mods:{builderMul:1.10,water:10}},
+   {id:'straznik',title:'Strażnik adresów',desc:'Adresy to tajemnica lenna: najazdy rzadziej, senior docenia dyskrecję.',rep:{senior:2},mods:{raidGap:20,raidDelay:20}},
+   {id:'kupiec',title:'Kupiec światów',desc:'Gildia finansuje wyprawy za bramę budulcem i żywnością. Daniny rosną.',rep:{gildia:2},mods:{stone:16,food:12,goal:5}}]},
+ 'po-m11':{who:'elowen',title:'Lód albo ogień',
+  text:'Elowen zamyka kronikę lodu: „Cisza lodu nauczyła nas słuchać. Teraz zdecyduj, co zabierzesz w ogień.”',
+  options:[
+   {id:'cisza-lodu',title:'Cisza lodu',desc:'Hałas rośnie wolniej już na zawsze, ryjowiec śpi głębiej.',rep:{talu:2},mods:{noiseMul:0.92,wormCalm:0.15},reqPerf:{kind:'quiet',n:70,label:'ukończ misję z hałasem poniżej 70%'}},
+   {id:'zapasy-lodu',title:'Zapasy z lodu',desc:'Zamarznięte cysterny topnieją w zapas wody na kolejne misje.',rep:{lud:1,gildia:1},mods:{water:18}},
+   {id:'mapa-lodu',title:'Mapa zwiadowców',desc:'Lodowi zwiadowcy znają drogi światów: tragarz więcej na start.',rep:{lud:2},mods:{porters:1,morale:3}}]},
+ 'po-m12':{who:'tomasz',title:'Żar kuźni',
+  text:'Tomasz gasi miechy: „Kuźnia głębi może kuć broń, narzędzia albo złoto Gildii. Wybierz, kasztelanie.”',
+  options:[
+   {id:'bron',title:'Broń dla garnizonu',desc:'Kasztelan silniejszy, Kazimir i banici zwlekają dłużej.',rep:{senior:2},mods:{heroLvl:1,raidDelay:20}},
+   {id:'narzedzia',title:'Narzędzia budowniczych',desc:'Budowa kolejnych misji wyraźnie szybsza.',rep:{lud:2},mods:{builderMul:1.15}},
+   {id:'zloto',title:'Złoto Gildii',desc:'Budulec i żywność na start, daniny rosną.',rep:{gildia:2},mods:{stone:18,food:10,goal:5}}]},
+ 'po-m13':{who:'lira',title:'Port otwarty czy zamknięty',
+  text:'Lira patrzy na łodzie: „Morze Rosy może być szlakiem handlowym, drogą osadników albo tajemnicą lenna.”',
+  options:[
+   {id:'szlak',title:'Szlak handlowy',desc:'Kupcy płacą zapasami na start kolejnych misji.',rep:{gildia:2},mods:{food:16,stone:12}},
+   {id:'osadnicy-morza',title:'Osadnicy morza',desc:'Nowi ludzie przypływają łodziami: tragarz i morale.',rep:{lud:2},mods:{porters:1,morale:4}},
+   {id:'tajemnica',title:'Tajemnica morza',desc:'Adres morza zostaje w kronice ciszy: hałas wolniej.',rep:{talu:2},mods:{noiseMul:0.94}}]},
+ 'po-m14':{who:'seweryn',title:'Wiatr pustyni',
+  text:'Z wydm wraca echo śmiechu Seweryna. Pustynia burz jest twoja — zdecyduj, czy będzie młynem, posterunkiem czy rynkiem karawan.',
+  options:[
+   {id:'posterunek',title:'Posterunek burzowy',desc:'Jeźdźcy patrolują wydmy: najazdy rzadziej i później.',rep:{senior:1,lud:1},mods:{raidGap:20,raidDelay:25},reqPerf:{kind:'noStolen',n:0,label:'ukończ misję bez żadnej kradzieży'}},
+   {id:'mlyny',title:'Młyny dla ludzi',desc:'Żywność i morale na start kolejnych misji.',rep:{lud:2},mods:{food:18,morale:4}},
+   {id:'karawany',title:'Rynek karawan',desc:'Gildia płaci budulcem za szlak przez pustynię.',rep:{gildia:2},mods:{stone:20,goal:5}}]},
+ 'po-m15':{who:'tomasz',title:'Głębia pod lenna',
+  text:'Tomasz zdejmuje hełm z lampą: „Chodniki mogą dawać budulec, schronienie albo ciszę. Co wybierasz, kasztelanie?”',
+  options:[
+   {id:'wydobycie-glebi',title:'Wydobycie głębi',desc:'Budulec na start kolejnych misji, głośniej na popielisku.',rep:{gildia:2},mods:{stone:22,noiseMul:1.05}},
+   {id:'schronienie',title:'Schronienie w głębi',desc:'Ludzie mają gdzie uciec przed ryjowcem: morale i woda.',rep:{lud:2},mods:{morale:6,water:12}},
+   {id:'cisza-glebi',title:'Cisza głębi',desc:'Kopacze uczą lenno ciszy: hałas wolniej, bestia śpi głębiej.',rep:{talu:2},mods:{noiseMul:0.92,wormCalm:0.15}}]},
+ 'po-m16':{who:'lira',title:'Cennik miasta',
+  text:'Lira zamyka księgę miasta: „Cennik jest twój, kasztelanie. Pytanie, czy miasto będzie bankiem, domem czy twierdzą handlu.”',
+  options:[
+   {id:'bank',title:'Miasto-bank',desc:'Kontrakty płacą zapasami, daniny rosną.',rep:{gildia:3},mods:{stone:16,food:14,goal:5}},
+   {id:'dom',title:'Miasto-dom',desc:'Osadnicy z całego miasta: tragarze i morale.',rep:{lud:3},mods:{porters:1,morale:6}},
+   {id:'przywilej-miasta',title:'Przywilej seniora',desc:'Senior uznaje miasto lennem dziedzicznym: danina mniejsza.',rep:{senior:3},mods:{goal:-10,water:14},reqRep:{faction:'senior',n:6,label:'reputacja Seniora co najmniej 6'}}]},
+ 'po-m17':{who:'odon',title:'Po oblężeniu',
+  text:'Odon liczy strzały w murze: „Twierdza wytrzymała. Teraz zdecyduj: ścigać Seweryna, odbudować przełęcz czy przyjąć banitów do garnizonu.”',
+  options:[
+   {id:'poscig',title:'Pościg za Sewerynem',desc:'Najazdy słabną na długo, senior docenia zwycięstwo.',rep:{senior:2,lud:1},mods:{raidGap:30,raidDelay:30},reqPerf:{kind:'raiders',n:8,label:'powal co najmniej 8 banitów w tej misji'}},
+   {id:'odbudowa',title:'Odbudowa przełęczy',desc:'Budulec i budowniczy na kolejne misje.',rep:{lud:2},mods:{stone:16,builderMul:1.10}},
+   {id:'amnestia',title:'Amnestia banitów',desc:'Banici wstępują do garnizonu: morale i tragarz.',rep:{lud:2,talu:1},mods:{morale:5,porters:1}}]},
+ 'po-m18':{who:'talu',title:'Nasiona ogrodu',
+  text:'Talu podaje ci nasiona w dłoni z kryształu. Tonami pyta: posiejesz je w lenna, oddasz Gildii czy zostawisz ogrodowi?',
+  options:[
+   {id:'siew',title:'Siew w lenna',desc:'Żywność i morale rosną w kolejnych misjach.',rep:{lud:2,talu:1},mods:{food:20,morale:5}},
+   {id:'przymierze-ogrodu',title:'Przymierze ogrodu',desc:'Cisza ogrodu niesie się przez bramę: hałas znacznie wolniej.',rep:{talu:3},mods:{noiseMul:0.85,wormCalm:0.25},reqRep:{faction:'talu',n:6,label:'reputacja Talu co najmniej 6'}},
+   {id:'handel-nasion',title:'Handel nasionami',desc:'Gildia płaci budulcem i wodą za nasiona ogrodu.',rep:{gildia:2},mods:{stone:16,water:14,goal:5}}]},
+ 'po-m19':{who:'kazimir',title:'Sztandary obok siebie',
+  text:'Kazimir składa broń na arenie: „Frakcje wybrały, kuzynie. Został tron światów i wielki ryjowiec. Pytanie, czyim sztandarem go obudzisz.” Ta decyzja ustawia finał światów.',
+  options:[
+   {id:'sztandar-seniora',title:'Sztandar seniora',desc:'Senior zwalnia z części daniny finału i dosypuje wody.',rep:{senior:3},mods:{goal:-15,water:20},reqRep:{faction:'senior',n:8,label:'reputacja Seniora co najmniej 8'}},
+   {id:'sztandar-ludu',title:'Sztandar ludu',desc:'Lud światów staje za tobą: tragarze i morale na finał.',rep:{lud:3},mods:{porters:2,morale:8}},
+   {id:'sztandar-gildii',title:'Sztandar Gildii',desc:'Gildia finansuje finał zapasami. Danina rośnie.',rep:{gildia:3},mods:{food:24,stone:20,goal:5}},
+   {id:'sztandar-talu',title:'Sztandar Talu',desc:'Pieśń ciszy niesie finał: hałas znacznie wolniej, danina mniejsza.',rep:{talu:3},mods:{noiseMul:0.80,goal:-10},reqRep:{faction:'talu',n:8,label:'reputacja Talu co najmniej 8'}}]}
+
 };
 /* wydarzenia w trakcie misji: jedno na misję, wybór od razu zmienia
    sytuację na planszy i reputację; nie wraca przy powtórce misji.
@@ -136,7 +198,68 @@ var MISSION_EVENTS={
   options:[
    {id:'odpowiedz',title:'Odpowiedzieć od razu',desc:'Statek wie, że pomoc idzie: morale +5.',rep:{talu:1},fx:{morale:5}},
    {id:'zapasy',title:'Najpierw zapasy',desc:'Kupcy z archipelagu dorzucają +12 żywności na ratunek.',rep:{gildia:1},fx:{food:12}},
-   {id:'nasluch',title:'Nasłuch ciszy z Talu',desc:'Wspólna cisza: hałas −25.',rep:{talu:2},fx:{noise:-25},reqRep:{faction:'talu',n:3,label:'reputacja Talu co najmniej 3'}}]}
+   {id:'nasluch',title:'Nasłuch ciszy z Talu',desc:'Wspólna cisza: hałas −25.',rep:{talu:2},fx:{noise:-25},reqRep:{faction:'talu',n:3,label:'reputacja Talu co najmniej 3'}}]} ,
+ 'm11':{trigger:function(){return S.spice>=40;},who:'elowen',title:'Mróz na wieżach',
+  text:'Wieże rosy zamarzają w połowie nocy. Elowen trzyma bryłę lodu: „Topić zapasem, czekać na odwilż czy słuchać, co lód mówi?”',
+  options:[
+   {id:'topic',title:'Topić lodową cysternę',desc:'+14 wody z lodu, morale −3 za nocną pracę.',rep:{lud:1},fx:{water:14,morale:-3}},
+   {id:'czekac',title:'Czekać na odwilż',desc:'Cisza na lodzie: hałas −20.',rep:{talu:1},fx:{noise:-20}},
+   {id:'sprzedac-lod',title:'Sprzedać lód Gildii',desc:'+12 budulca za kryształy lodu.',rep:{gildia:1},fx:{stone:12}}]},
+ 'm12':{trigger:function(){return S.spice>=45;},who:'tomasz',title:'Wstrząs głębi',
+  text:'Ziemia drży, a z kanału lawy pryska żar. Tomasz krzyczy: „Zawory, kasztelanie! Ujarzmić, wykorzystać czy uciekać na skałę?”',
+  options:[
+   {id:'ujarzmicz',title:'Ujarzmić lawę',desc:'Hałas −20, morale +3. Kuźnia płonie równiej.',rep:{lud:1},fx:{noise:-20,morale:3}},
+   {id:'wykorzystac',title:'Wykorzystać żar',desc:'+14 budulca z lawowych bloków, hałas +15.',rep:{gildia:1},fx:{stone:14,noise:15}},
+   {id:'schronic-lawa',title:'Schronić ludzi',desc:'Morale +5, −8 żywności na postój.',rep:{lud:1},fx:{morale:5,food:-8}}]},
+ 'm13':{trigger:function(){return S.spice>=40;},who:'lira',title:'Przypływ stulecia',
+  text:'Morze Rosy podnosi się wyżej niż groble. Lira liczy łodzie: „Łapać przypływ, chronić składy czy wysłać żeglarzy po zapasy?”',
+  options:[
+   {id:'lapac',title:'Łapać przypływ',desc:'+16 wody i +8 żywności z morza.',rep:{gildia:1},fx:{water:16,food:8}},
+   {id:'chronic',title:'Chronić składy',desc:'Morale +4, hałas −10.',rep:{senior:1},fx:{morale:4,noise:-10}},
+   {id:'zeglarze',title:'Żeglarze po zapasy',desc:'+14 żywności od wyspiarzy.',rep:{lud:1},fx:{food:14}}]},
+ 'm14':{trigger:function(){return S.spice>=45||S.stats.raids>0;},who:'seweryn',title:'Karawana w burzy',
+  text:'W burzy piaskowej gubi się karawana Gildii, a Seweryn już ją widzi. Ratować, handlować czy zastawić pułapkę na banitów?',
+  options:[
+   {id:'ratowac',title:'Ratować karawanę',desc:'−8 wody dla ludzi karawany, morale +6.',rep:{lud:1},fx:{water:-8,morale:6}},
+   {id:'handlowac',title:'Handlować w burzy',desc:'+16 budulca za wodę i drogę przez wydmy.',rep:{gildia:1},fx:{stone:16,water:-6}},
+   {id:'pulapka-burza',title:'Pułapka na Seweryna',desc:'Następny najazd o banitę słabszy.',rep:{senior:1},fx:{raidWeaken:1}}]},
+ 'm15':{trigger:function(){return S.spice>=50;},who:'tomasz',title:'Głos w chodniku',
+  text:'Z głębi chodnika wraca echo kroków, których nikt nie stawiał. Tomasz gasi lampę: „Słuchać, kopać dalej czy zamknąć chodnik?”',
+  options:[
+   {id:'sluchac-glebia',title:'Słuchać głębi',desc:'Hałas −25. Echo odpowiada rytmem Talu.',rep:{talu:1},fx:{noise:-25}},
+   {id:'kopac-dalej',title:'Kopać dalej',desc:'+16 budulca, hałas +15.',rep:{gildia:1},fx:{stone:16,noise:15}},
+   {id:'zamknac',title:'Zamknąć chodnik',desc:'Morale +4, ludzie śpią spokojniej.',rep:{lud:1},fx:{morale:4}}]},
+ 'm16':{trigger:function(){return S.spice>=55;},who:'kazimir',title:'Oferta Kazimira',
+  text:'Kazimir proponuje spółkę: wspólny bank, wspólna danina, wspólne miasto. Lira patrzy na ciebie znad księgi.',
+  options:[
+   {id:'spolka',title:'Przyjąć spółkę',desc:'+18 budulca, ale danina Kazimira przyspiesza.',rep:{gildia:1},fx:{stone:18},mods:{rivalMul:1.05}},
+   {id:'odmowic-miasto',title:'Odmówić',desc:'Morale +5. Miasto widzi twardą rękę.',rep:{senior:1},fx:{morale:5}},
+   {id:'wykupic',title:'Wykupić udziały',desc:'−14 żywności na ucztę posłów: danina Kazimira cofa się o 10.',rep:{gildia:1},fx:{food:-14,rivalSpice:-10}}]},
+ 'm17':{trigger:function(){return S.stats.raids>=1||S.spice>=50;},who:'odon',title:'Wycieczka za mury',
+  text:'Odon proponuje nocną wycieczkę tarczowników za mury twierdzy. Ryzyko duże, nagroda większa.',
+  options:[
+   {id:'wycieczka',title:'Wysłać wycieczkę',desc:'Następny najazd o banitę słabszy, morale +3.',rep:{senior:1},fx:{raidWeaken:1,morale:3}},
+   {id:'trzymac-mury',title:'Trzymać mury',desc:'Hałas −15, morale +2.',rep:{lud:1},fx:{noise:-15,morale:2}},
+   {id:'okup-oblezenie',title:'Okup dla oblegających',desc:'−14 żywności. Najazd opóźnia się o minutę.',rep:{lud:1},fx:{food:-14,raidDelayNow:60}}]},
+ 'm18':{trigger:function(){return S.spice>=45;},who:'talu',title:'Owoce ogrodu',
+  text:'Drzewa ogrodu owocują w jedną noc. Talu pyta tonami: zebrać dla lenna, zostawić ptakom ciszy czy wysłać przez bramę?',
+  options:[
+   {id:'zebrac',title:'Zebrać dla lenna',desc:'+18 żywności z ogrodu.',rep:{lud:1},fx:{food:18}},
+   {id:'zostawic',title:'Zostawić ptakom ciszy',desc:'Hałas −30, morale +4.',rep:{talu:2},fx:{noise:-30,morale:4}},
+   {id:'wyslac-brama',title:'Wysłać przez bramę',desc:'+14 budulca od kupców zza bramy.',rep:{gildia:1},fx:{stone:14}}]},
+ 'm19':{trigger:function(){return S.spice>=60;},who:'kazimir',title:'Posłowie frakcji',
+  text:'Posłowie czterech frakcji czekają na arenie. Kazimir już przemawia. Twoja kolej, kasztelanie.',
+  options:[
+   {id:'przemowa',title:'Przemówić do ludu',desc:'Morale +8.',rep:{lud:1},fx:{morale:8}},
+   {id:'kontrakt-frakcji',title:'Kontrakt z Gildią',desc:'+18 budulca, danina Kazimira cofa się o 6.',rep:{gildia:1},fx:{stone:18,rivalSpice:-6}},
+   {id:'piesn-frakcji',title:'Pieśń z Talu',desc:'Hałas −25.',rep:{talu:1},fx:{noise:-25}}]},
+ 'm20':{trigger:function(){return S.spice>=70;},who:'auron',title:'Oddech wielkiego ryjowca',
+  text:'Pod tronem światów ziemia oddycha. Auron mówi cicho: „To nie alarm, kasztelanie. To pytanie, czy światy potrafią być cicho razem.”',
+  options:[
+   {id:'cisza-swiatow',title:'Cisza światów',desc:'Hałas −35, morale +5.',rep:{talu:2},fx:{noise:-35,morale:5}},
+   {id:'uczta-swiatow',title:'Uczta światów',desc:'−16 żywności, morale +10.',rep:{lud:1},fx:{food:-16,morale:10}},
+   {id:'danina-swiatow',title:'Danina światów',desc:'+20 budulca od wszystkich światów, hałas +10.',rep:{gildia:1},fx:{stone:20,noise:10}}]}
+
 };
 /* epilog misji 10 zależy od najsilniejszej frakcji drzewa decyzji */
 var EPILOGUES={
@@ -144,6 +267,12 @@ var EPILOGUES={
  gildia:'Statek osadników dostaje zapasy z kontraktu ratunkowego, a Lira Voss otwiera na Tharune pierwszą faktorię Gildii. Lenno bogaci się, kronika pachnie złotem gwiezdnym, a banici omijają składy szerokim łukiem.',
  lud:'Statek osadników ląduje nie na lennie, lecz w wolnym mieście Tharune. Ludzie, których karmiłeś przez całą kampanię, sami niosą wodę i żywność na pokład. Kronikę pisze już nie Elowen, lecz rada miasta.',
  talu:'Statek osadników dostaje zapasy, a z popielisk płynie ostatni sygnał, już nie echo, lecz zdanie: „Słyszę cię. Do zobaczenia, kasztelanie.” Kolonia uratowana — przez samotnego człowieka i obcego sojusznika spod popiołu.'
+};
+var EPILOGUES_WORLDS={
+ senior:'Tron światów uznaje seniora, a Auron Vey ogłasza Tharune lennem dziedzicznym wszystkich adresów bramy. Wielki ryjowiec śpi pod tronem, a kronika zamyka się pieczęcią seniora.',
+ gildia:'Tron światów staje się giełdą adresów: Lira Voss otwiera faktorie na każdym świecie, a danina płynie łodziami, karawanami i przez bramę. Wielki ryjowiec śpi, bo handel nauczył się ciszy.',
+ lud:'Tron światów należy do ludzi wszystkich światów: rada lenna zasiada obok kasztelana, a wielki ryjowiec śpi pod miastem, które samo niesie wodę i żywność przez bramę.',
+ talu:'Tron światów śpiewa czterema tonami naraz. Talu siada obok kasztelana i mówi zdaniem, nie echem: „Światy słyszą się nawzajem. Do zobaczenia, kasztelanie.” Wielki ryjowiec śpi najgłębiej ze wszystkich.'
 };
 function decisionDef(key){ return DECISIONS[key]||null; }
 function chosenOption(key){
@@ -587,7 +716,11 @@ function renderDecisionTree(){
     {act:'Akt I',seq:['m1','m2','m3']},
     {act:'Akt II',fork:['m4','m5'],join:'m6'},
     {act:'Akt III',fork:['m7','m8'],join:'m9'},
-    {act:'Finał',seq:['m10']}
+    {act:'Akt III',seq:['m10']},
+    {act:'Akt IV',fork:['m11','m12'],join:'m13'},
+    {act:'Akt V',fork:['m14','m15'],join:'m16'},
+    {act:'Akt VI',fork:['m17','m18'],join:'m19'},
+    {act:'Finał światów',seq:['m20']}
   ];
   layout.forEach(function(row){
     html+='<div class="treeAct"><span class="treeActName">'+row.act+'</span><div class="treeNodes">';
@@ -602,7 +735,7 @@ function renderDecisionTree(){
     }
     html+='</div></div>';
   });
-  html+='<p class="fine">Akty II i III mają gałęzie równoległe: kolejność misji wybierasz sam, a decyzje po każdej misji zmieniają następne. Finał zależy od reputacji frakcji.</p>';
+  html+='<p class="fine">Akty II–VI mają gałęzie równoległe: kolejność misji wybierasz sam, a decyzje po każdej misji zmieniają następne. Finał światów zależy od reputacji frakcji.</p>';
   box.innerHTML=html;
 }
 function resetCampaign(){

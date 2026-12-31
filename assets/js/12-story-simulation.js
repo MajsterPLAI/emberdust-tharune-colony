@@ -392,6 +392,7 @@ function storyTick(dt){
   });
   checkMission();
   if(typeof checkMissionEvent==='function') checkMissionEvent();
+  if(typeof worldTick==='function') worldTick(0.8);
   expeditionTick(0.8);
   renderExpedition();
   if(buildingsOf('refinery').length) storyUnlock('huta');
@@ -611,7 +612,9 @@ function endGame(won,reason){
       document.getElementById('endSub').textContent='Misja '+(mi+1)+' z '+CAMPAIGN.length+': '+mission.title+' · '+mission.act;
       document.getElementById('endText').textContent=
         (mission.id==='m10'&&typeof EPILOGUES!=='undefined')
-          ? EPILOGUES[dominantFaction()] : mission.epi;
+          ? EPILOGUES[dominantFaction()]
+          : (mission.id==='m20'&&typeof EPILOGUES_WORLDS!=='undefined')
+            ? EPILOGUES_WORLDS[dominantFaction()] : mission.epi;
       var avail=availableMissions();
       var newly=avail.filter(function(i){ return availBefore.indexOf(i)<0; });
       var unlockedTxt='';

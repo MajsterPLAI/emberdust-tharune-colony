@@ -3,7 +3,7 @@
    Klasyczny skrypt ładowany w kolejności numerów (assets/ARCHITECTURE.md). */
 "use strict";
 /* ---------- scenariusze i tryby (dane, nie kod) ---------- */
-/* plansze: 10 misji kampanii = 10 różnych plansz, każda to inny układ
+/* plansze: 20 misji kampanii = 20 różnych plansz, każda to inny układ
    skały i popieliska, własny klimat (tint ziemi + flora), nie tylko seed.
    Parametry terenu: elipsa płaskowyżu, wschodnia ostoja (outcrop) z grzędą
    (isthmusY), dodatkowe masywy (extraRock), groble (ridges: [y,x1,x2]
@@ -79,7 +79,84 @@ var SCENARIOS = {
            ridges:[[4,15,21],[18,15,21],[10,16,22],['v',26,5,8],['v',26,13,16]],
            valleys:[[19.5,11,2.8,3.2]],
            fields:[[23,7.5,2.1],[23,15,2.1],[28.5,3,1.7],[28.5,20,1.7],[16,2.2,1.8],[16,20.5,1.8]],
-           richField:[29.5,11,2.0]}
+           richField:[29.5,11,2.0]}  ,
+  /* ---------- światy misji 11-20 (akty IV-VI): każdy świat ma własną
+     planszę, klimat, unikalny budynek i jednostkę (moduły 06/26) ---------- */
+  lodowa: {name:'Cisza lodu', diff:'Trudna', tint:'rgba(190,220,240,0.22)', flora:'lodowy', addr:'❄ ≋ ☽ △', desc:'Zamarzająca woda i śnieżne groble. Lodowa cysterna trzyma zapas, gdy mróz ścina wieże rosy. Danina 110.',
+           goal:110, water:88, food:40, stone:42, seed:111213, raidT:170, lateTools:true, noGorge:true,
+           rockCx:11.5, rockCy:11, rockRx:11, rockRy:9.2, roadEnd:22,
+           extraRock:[[26,5,4.0,3.0],[27,17.5,4.2,3.0]],
+           ridges:[[5,18,24],[16,18,25]],
+           valleys:[[21,11,3.4,4.4]],
+           fields:[[24.5,8,2.2],[24.5,14.5,2.2],[17,20.5,2.0],[28.5,3.5,1.8],[15,2,1.8]],
+           richField:[29.5,20,2.0]},
+  wulkan: {name:'Kuźnia głębi', diff:'Trudna', tint:'rgba(190,64,32,0.18)', flora:'wulkaniczny', addr:'♨ △ ☀ ♜', desc:'Lawowe drogi i gorące złoża. Lawowa kuźnia zamienia żar głębi w tempo szkolenia. Danina 120.',
+           goal:120, water:78, food:42, stone:48, seed:121314, raidT:140, lateTools:true, gorgeDX:-2,
+           rockCx:11, rockCy:10.5, rockRx:11, rockRy:8.6, roadEnd:24,
+           outcrop:[27.5,18,3.6,2.8], isthmusY:16,
+           valleys:[[17,2,6,2.6],[20,20.8,5,2.2]],
+           fields:[[27,5,2.3],[28,11.5,2.2],[22,20.5,2.0],[18,19,1.8],[15,1.8,1.8]],
+           richField:[29.5,18.5,2.0]},
+  ocean:  {name:'Morze Rosy', diff:'Średnia', tint:'rgba(38,140,170,0.20)', flora:'wodny', addr:'≋ ♆ ☽ ❋', desc:'Wyspy, przypływy i łodzie tragarzy. Port łodzi skraca trasy między wyspami. Danina 110.',
+           goal:110, water:98, food:46, stone:40, seed:131415, raidT:165, lateTools:true, noGorge:true,
+           rockCx:10, rockCy:11, rockRx:9.2, rockRy:8.4, roadEnd:19,
+           extraRock:[[23.5,4,4.2,3.0],[24.5,18.5,4.4,3.2],[28.5,11,3.2,3.8]],
+           ridges:[[4,15,22],[17,15,23],[10,17,26]],
+           valleys:[[20,11,3.0,4.2]],
+           fields:[[21,7.5,2.2],[21.5,15,2.2],[29,5.5,1.8],[16,20.5,2.0],[13,1.8,1.8]],
+           richField:[29.5,19.5,2.0]},
+  burza:  {name:'Pustynia burz', diff:'Trudna', tint:'rgba(232,180,90,0.18)', flora:'burza', addr:'☀ ≋ △ ○', desc:'Burze piaskowe przesuwają złoża. Burzowy młyn mieli kłosy wiatrem, który niszczy drogi. Danina 120.',
+           goal:120, water:74, food:40, stone:44, seed:141516, raidT:130, lateTools:true,
+           rockCx:11, rockCy:11, rockRx:10.6, rockRy:8.8, roadEnd:23,
+           outcrop:[26.5,5.5,3.6,2.8], isthmusY:6,
+           valleys:[[19,19.5,5,2.4],[22,2.4,4.6,2.0]],
+           fields:[[25,12,2.4],[26,18,2.3],[17,20.5,2.0],[27,8.5,1.9],[14,1.8,1.8]],
+           richField:[29.5,15,2.0]},
+  kopalnie:{name:'Kopalnie głębin', diff:'Trudna', tint:'rgba(70,52,96,0.20)', flora:'kopalnie', addr:'△ ◉ ☾ ♜', desc:'Podziemne chodniki i kryształowe żyły. Kopalnia głębinowa daje budulec spod ziemi. Danina 130.',
+           goal:130, water:82, food:44, stone:52, seed:151617, raidT:150, lateTools:true, noGorge:true,
+           rockCx:12, rockCy:11, rockRx:12, rockRy:9.4, roadEnd:21,
+           extraRock:[[27,6,3.8,3.4],[27,16.5,3.8,3.4]],
+           ridges:[[6,19,25],[15,19,25]],
+           valleys:[[21.5,11,3.2,3.6]],
+           fields:[[24,9,2.2],[24,13.5,2.2],[28.5,11,2.0],[16,20.5,2.0],[15,1.8,1.8]],
+           richField:[29.5,20,2.0]},
+  miasto: {name:'Miasto Gildii', diff:'Trudna', tint:'rgba(255,170,70,0.15)', flora:'miasto', addr:'✦ ♜ ☉ ≋', desc:'Handel, kontrakty i wyścig z Kazimirem o daninę. Bank Gildii płaci budulcem za porządek w składach. Danina 140.',
+           goal:140, water:86, food:48, stone:50, seed:161718, raidT:155, lateTools:true, gorgeDX:1,
+           rockCx:12.5, rockCy:11, rockRx:12.4, rockRy:9.4, roadEnd:25,
+           outcrop:[28,17.5,3.4,2.7], isthmusY:16,
+           valleys:[[11,20,5,2.2],[23,2.4,4.4,1.9]],
+           fields:[[28.5,5,2.2],[29,11,2.2],[21,20.8,2.0],[17,1.6,1.8],[25,20.5,1.7]],
+           richField:[29.5,19,1.9]},
+  oblezenie:{name:'Oblężenie twierdzy', diff:'Bardzo trudna', tint:'rgba(88,94,116,0.18)', flora:'forteca', addr:'♜ ⚔ ☉ △', desc:'Seweryn oblega twierdzę falami banitów. Twierdza z tarczownikami trzyma przełęcz. Danina 130.',
+           goal:130, water:80, food:46, stone:56, seed:171819, raidT:105, lateTools:true, gorgeDX:-1,
+           rockCx:12, rockCy:11, rockRx:12, rockRy:9.2, roadEnd:24,
+           outcrop:[27.5,4.5,3.2,2.6], isthmusY:5,
+           valleys:[[16,20.5,6,2.4],[21,2,4.6,2.0]],
+           fields:[[28,10,2.2],[28.5,15.5,2.1],[20,20.8,1.9],[15,1.6,1.8],[26,20.5,1.7]],
+           richField:[29.5,19,1.9]},
+  ogrody: {name:'Ogrody Talu', diff:'Średnia', tint:'rgba(64,150,80,0.20)', flora:'zielony', addr:'❋ ≋ ◉ ☽', desc:'Zielony świat za wrotami zieleni. Druidzi Talu uczą ciszy, a ogrody karmią lenno. Danina 120.',
+           goal:120, water:96, food:52, stone:42, seed:181920, raidT:180, lateTools:true, noGorge:true,
+           rockCx:11.5, rockCy:11, rockRx:11.4, rockRy:9.4, roadEnd:21,
+           extraRock:[[26,11,4.6,5.6]],
+           ridges:[[5,18,25],[16,18,25]],
+           valleys:[[20.5,11,3.0,3.8]],
+           fields:[[23.5,7,2.2],[23.5,15,2.2],[28.5,3.5,1.8],[16,20.5,2.0],[15,1.8,1.8]],
+           richField:[29.5,19,2.0]},
+  frakcje:{name:'Wojna frakcji', diff:'Bardzo trudna', tint:'rgba(150,60,90,0.16)', flora:'frakcje', addr:'⚔ ♜ ✦ ◉', desc:'Senior, Gildia, Lud i Talu żądają wyboru strony. Arena frakcji rozstrzyga spory bez wojny domowej. Danina 150.',
+           goal:150, water:80, food:46, stone:52, seed:191920, raidT:120, lateTools:true, gorgeDX:2,
+           rockCx:12, rockCy:11, rockRx:12, rockRy:9.4, roadEnd:26,
+           outcrop:[28,18,3.4,2.7], isthmusY:17,
+           valleys:[[12,2,5,2.2],[22,20.5,5,2.2]],
+           fields:[[28.5,4.5,2.2],[29,11,2.2],[21,20.8,2.0],[17,1.6,1.8],[25,20.5,1.7]],
+           richField:[29.5,19,1.9]},
+  tron:   {name:'Tron światów', diff:'Bardzo trudna', tint:'rgba(255,170,80,0.14)', flora:'zlaczone', addr:'☀ ❄ ♨ ❋', desc:'Finał: wszystkie światy pod jednym sztandarem i wielki ryjowiec pod tronem. Danina 170.',
+           goal:170, water:92, food:54, stone:60, seed:202122, raidT:115, lateTools:true, noGorge:true,
+           rockCx:11.5, rockCy:11, rockRx:11.6, rockRy:9.6, roadEnd:22,
+           extraRock:[[26.5,4,4.2,3.0],[26.5,18.5,4.2,3.0],[28.5,11,3.0,3.4]],
+           ridges:[[4,18,24],[17,18,24],[10,19,27]],
+           valleys:[[20,11,3.2,3.6]],
+           fields:[[23.5,6.5,2.3],[23.5,15.5,2.3],[29,3,1.8],[16,20.5,2.0],[15,1.8,1.8]],
+           richField:[29.5,20,2.0]}
 };
 var MODES = {
   spokojny:{name:'Spokojny rozwój', desc:'bez banitów, ryjowiec śpi głębiej', raids:false, noiseMul:0.65, goalMul:1},
@@ -173,7 +250,7 @@ var CAMPAIGN=[
        ['soldiers',6,'Garnizon finału: co najmniej 6 żołnierzy (dwoje koszar)']],
   opt:[['time',1500,'Ukończ finał w 25 minut'],
        ['noStolen',0,'Nic nie ukradziono: składy nietknięte do końca']]},
- {id:'m10',req:['m9'],act:'Finał',map:'sygnal',mode:'standard',opp:'none',goal:100,who:'talu',title:'Samotny sygnał',
+ {id:'m10',req:['m9'],act:'Akt III',map:'sygnal',mode:'standard',opp:'none',goal:100,who:'talu',title:'Samotny sygnał',
   brief:'Po daninie senior milknie, a na orbicie zostaje jeden statek osadników z kończącą się wodą i żywnością. Jesteś sam na archipelagu sygnału, pierścieniu wysp wokół laguny popieliska — i nie całkiem sam: spod popiołu odpowiada echo, które powtarza rytm twoich wież rosy. Naucz się rozmawiać z Talu eksperymentami, zgromadź zapasy i uratuj kolonię.',
   epi:'Statek osadników dostaje wodę, żywność i żaropył na drogę. A z popielisk płynie ostatni sygnał, już nie echo, lecz zdanie: „Słyszę cię. Do zobaczenia, kasztelanie.” Kolonia uratowana — przez samotnego człowieka i obcego sojusznika.',
   obj:[['build','wind',3,'Eksperyment I — nasłuch: 3 wieże rosy jako uszy lenna'],
@@ -189,7 +266,100 @@ var CAMPAIGN=[
     text:'Drugi skład świeci jak latarnia, a echo wraca już nie rytmem, lecz tonami: woda, cisza, dom. Talu uczy twoich ludzi pieśni ciszy — hałas na popielisku rośnie odtąd wyraźnie wolniej.'},
    {obj:2,title:'Obietnica',
     text:'„Jedzenie dla waszych. Woda dla waszych. My pomożemy nieść.” Talu rozumie już, po co gromadzisz zapasy. Została tylko danina ratunkowa dla statku osadników.'}
-  ]}
+  ]} ,
+ /* ---------- akty IV-VI: światy za bramą, zagadki i unikalne
+    budynki/jednostki każdego świata (moduł 26) ---------- */
+ {id:'m11',req:['m10'],act:'Akt IV',map:'lodowa',mode:'standard',opp:'none',goal:110,who:'elowen',title:'Cisza lodu',
+  brief:'Brama otwiera adres, którego nie ma w kronice: świat, gdzie woda zamarza w wieżach rosy, a popielisko śpi pod śniegiem. Elowen szepcze: „Lód pamięta każdy krok, kasztelanie. Zbuduj lodową cysternę, wyszkol lodowych zwiadowców i rozwiąż zagadkę glyphów wrót w panelu Więcej → Brama.” Mróz co jakiś czas ścina zapasy wody — cysterna go powstrzymuje.',
+  epi:'Lód oddał daninę, a zwiadowcy wrócili z mapą zamarzniętych złóż. Pod śniegiem coś oddycha wolniej niż ryjowiec.',
+  obj:[['spice',110,'Zgromadź daninę: 110 żaropyłu'],
+       ['build','icecistern',1,'Zbuduj lodową cysternę przeciw mrozowi'],
+       ['unit','frostscout',2,'Wyszkol 2 lodowych zwiadowców (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę glyphów wrót (panel Więcej → Brama)']],
+  opt:[['quiet',70,'Cisza lodu: hałas nigdy nie przekroczy 70%'],
+       ['time',1500,'Ukończ misję w 25 minut']]},
+ {id:'m12',req:['m10'],act:'Akt IV',map:'wulkan',mode:'standard',opp:'none',goal:120,who:'tomasz',title:'Kuźnia głębi',
+  brief:'Drugi adres prowadzi w żar: lawowe drogi, gorące złoża i ziemia, która drży głośniej niż popielisko. Tomasz ociera pot: „Lawowa kuźnia, kasztelanie, i lawowi górnicy do niej. A zawory lawy ustawisz zagadką w panelu Bramy — pomyłka kosztuje hałas.” Wstrząsy co jakiś czas dokładają budulca i hałasu; kuźnia je ujarzmia.',
+  epi:'Kuźnia głębi płonie równym ogniem, a danina płynie jak lawa: powoli i nie do zatrzymania.',
+  obj:[['spice',120,'Zgromadź daninę: 120 żaropyłu'],
+       ['build','lavaforge',1,'Zbuduj lawową kuźnię'],
+       ['unit','lavaminer',2,'Wyszkol 2 lawowych górników (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę zaworów lawy (panel Więcej → Brama)']],
+  opt:[['raiders',4,'Powal co najmniej 4 banitów'],
+       ['noEaten',0,'Nikt nie zginął: żaden tragarz pożarty']]},
+ {id:'m13',req:['m11','m12'],act:'Akt IV',map:'ocean',mode:'standard',opp:'none',goal:110,who:'lira',title:'Morze Rosy',
+  brief:'Lód i ogień nauczyły cię adresów, więc brama pokazuje Morze Rosy: wyspy, przypływy i tragarzy, którzy wolą łodzie od grobli. Lira liczy: „Port łodzi i żeglarze, kasztelanie. A bezpieczną trasę przez przypływ wyznaczy zagadka mapy pływów.” Przypływ co jakiś czas przynosi wodę i żywność — port łapie go w całości.',
+  epi:'Łodzie tragarzy kołyszą się przy porcie, a danina dopłynęła sucha. Morze Rosy zna już twoje imię.',
+  obj:[['spice',110,'Zgromadź daninę: 110 żaropyłu'],
+       ['build','boatport',1,'Zbuduj port łodzi tragarzy'],
+       ['unit','sailor',2,'Wyszkol 2 żeglarzy tragarzy (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę mapy pływów (panel Więcej → Brama)']],
+  opt:[['roads',60,'Sieć dróg i grobli: co najmniej 60 pól drogi'],
+       ['food',50,'Pełne spichlerze: 50 żywności w zapasie']]},
+ {id:'m14',req:['m13'],act:'Akt V',map:'burza',mode:'standard',opp:'none',goal:120,who:'seweryn',title:'Pustynia burz',
+  brief:'Na pustyni burz złoża wędrują z wiatrem, a Seweryn śmieje się z wydm: „Twoje drogi, mój piasek!” Burzowy młyn mieli kłosy tym samym wiatrem, burzowi jeźdźcy ścigają banitów przez burzę, a zagadka karawany wskaże ukrytą żyłę żaropyłu. Burze co jakiś czas zasypują zapasy — młyn zamienia je w żywność.',
+  epi:'Burza przeszła, młyn mieli dalej, a karawana znalazła żyłę, której nie było na żadnej mapie.',
+  obj:[['spice',120,'Zgromadź daninę: 120 żaropyłu'],
+       ['build','stormmill',1,'Zbuduj burzowy młyn'],
+       ['unit','stormrider',2,'Wyszkol 2 burzowych jeźdźców (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę drogi karawany (panel Więcej → Brama)']],
+  opt:[['noStolen',0,'Nic nie ukradziono: składy nietknięte'],
+       ['time',1500,'Ukończ misję w 25 minut']]},
+ {id:'m15',req:['m13'],act:'Akt V',map:'kopalnie',mode:'standard',opp:'none',goal:130,who:'tomasz',title:'Kopalnie głębin',
+  brief:'Pod kryształowymi wzgórzami ciągną się chodniki starsze niż lenno. Tomasz stuka w skałę: „Kopalnia głębinowa da budulec bez kamieniołomu, a kopacze z lampami zejdą tam, gdzie tragarz nie dojdzie. Tylko stemple chodnika ustaw zagadką — zły układ i strop siada.” Zawały co jakiś czas grożą zapasom; kopalnia je uprzedza.',
+  epi:'Chodniki trzymają, kryształy świecą w wózkach, a danina wyjechała z głębi na powierzchnię.',
+  obj:[['spice',130,'Zgromadź daninę: 130 żaropyłu'],
+       ['build','deepmine',1,'Zbuduj kopalnię głębinową'],
+       ['unit','digger',2,'Wyszkol 2 kopaczy głębin (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę stempli chodnika (panel Więcej → Brama)']],
+  opt:[['quiet',75,'Cisza w głębi: hałas nigdy nie przekroczy 75%'],
+       ['porters',10,'Zespół tragarzy: co najmniej 10 ludzi do noszenia']]},
+ {id:'m16',req:['m14','m15'],act:'Akt V',map:'miasto',mode:'standard',opp:'ai',goal:140,who:'lira',title:'Miasto Gildii',
+  brief:'Gildia buduje miasto na skrzyżowaniu adresów i zaprasza dwóch kasztelanów: ciebie i Kazimira. Lira otwiera księgę: „Bank Gildii, kupcy strażnicy i szyfr kroniki, kasztelanie. Kto pierwszy zgromadzi daninę, ten pisze cennik miasta.” Kontrakty co jakiś czas płacą budulcem — bank je mnoży.',
+  epi:'Cennik miasta pisze twoja ręka. Kazimir płaci za nocleg w karczmie, którą sam chciał kupić.',
+  obj:[['spice',140,'Zgromadź daninę przed Kazimirem: 140 żaropyłu'],
+       ['build','guildbank',1,'Zbuduj bank Gildii'],
+       ['unit','merchant',2,'Wyszkol 2 kupców strażników (koszary)'],
+       ['puzzle',1,'Rozwiąż szyfr kroniki Gildii (panel Więcej → Brama)']],
+  opt:[['food',60,'Miejskie spichlerze: 60 żywności w zapasie'],
+       ['noStolen',0,'Nic nie ukradziono: bank i składy nietknięte']]},
+ {id:'m17',req:['m16'],act:'Akt VI',map:'oblezenie',mode:'wyzwanie',opp:'none',goal:130,who:'odon',title:'Oblężenie twierdzy',
+  brief:'Seweryn zebrał wszystkie bandy popielisk i oblega twierdzę na przełęczy. Odon zapina pas: „Twierdza, tarczownicy i sygnały oblężenia z zagadki, kasztelanie. Banici idą wcześniej i częściej — danina musi wyjść pod osłoną murów.” Fale oblężenia co jakiś czas uderzają w składy; twierdza je łamie.',
+  epi:'Oblężenie złamane, przełęcz wolna, a Seweryn cofa się z ostatnim sztandarem. Twierdza stoi.',
+  obj:[['spice',130,'Zgromadź daninę pod oblężeniem: 130 żaropyłu'],
+       ['build','keep',1,'Zbuduj twierdzę na przełęczy'],
+       ['unit','shieldbearer',3,'Wyszkol 3 tarczowników (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę sygnałów oblężenia (panel Więcej → Brama)']],
+  opt:[['raiders',8,'Powal co najmniej 8 banitów'],
+       ['soldiers',6,'Silny garnizon: co najmniej 6 żołnierzy']]},
+ {id:'m18',req:['m16'],act:'Akt VI',map:'ogrody',mode:'standard',opp:'none',goal:120,who:'talu',title:'Ogrody Talu',
+  brief:'Wrota zieleni otwierają się tylko dla tych, którzy nauczyli się słuchać. Za nimi Ogrody Talu: żywność rośnie sama, a cisza ma smak rosy. Talu odpowiada tonami: wrota zieleni, druidzi i zagadka tonów ogrodu czekają. Zapach ogrodów co jakiś czas budzi ryjowca — druidzi go usypiają.',
+  epi:'Ogrody oddały daninę i nasiona na drogę. Talu żegna cię zdaniem, nie echem: „Rośnij, kasztelanie.”',
+  obj:[['spice',120,'Zgromadź daninę: 120 żaropyłu'],
+       ['build','greengate',1,'Zbuduj wrota zieleni'],
+       ['unit','druid',2,'Wyszkol 2 druidów zieleni (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę tonów ogrodu (panel Więcej → Brama)']],
+  opt:[['quiet',65,'Ogrodowa cisza: hałas nigdy nie przekroczy 65%'],
+       ['noEaten',0,'Nikt nie zginął: żaden tragarz pożarty']]},
+ {id:'m19',req:['m17','m18'],act:'Akt VI',map:'frakcje',mode:'wyzwanie',opp:'ai',goal:150,who:'kazimir',title:'Wojna frakcji',
+  brief:'Senior, Gildia, Lud i Talu żądają, byś wybrał stronę, a Kazimir już wybrał swoją. Arena frakcji rozstrzygnie spór chorążymi i daniną, nie wojną domową. Zagadka sztandarów w panelu Bramy ustawi twoje barwy — reputacja z całej kampanii zdecyduje, kto stanie za tobą.',
+  epi:'Sztandary frakcji wiszą obok siebie, nie naprzeciw. Kazimir składa broń i po raz pierwszy kłania się bez ironii.',
+  obj:[['spice',150,'Zgromadź daninę przed Kazimirem: 150 żaropyłu'],
+       ['build','arena',1,'Zbuduj arenę frakcji'],
+       ['unit','standardbearer',2,'Wyszkol 2 chorążych frakcji (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę sztandarów (panel Więcej → Brama)']],
+  opt:[['soldiers',6,'Garnizon frakcji: co najmniej 6 żołnierzy'],
+       ['noStolen',0,'Nic nie ukradziono: składy nietknięte']]},
+ {id:'m20',req:['m19'],act:'Finał światów',map:'tron',mode:'wyzwanie',opp:'ai',goal:170,who:'auron',title:'Tron światów',
+  brief:'Wszystkie adresy prowadzą w jedno miejsce: tron światów nad gniazdem wielkiego ryjowca. Auron mówi po raz ostatni: „Lód, ogień, morze, burza, głębia, miasto, twierdza i ogród — przyprowadź je wszystkie, kasztelanie. Postaw tron, wyszkol pogromców ryjowca i rozwiąż zagadkę czterech glyphów. Danina, jakiej nie widziała kronika.” Wstrząsy wielkiego ryjowca co jakiś czas budzą popielisko — tron i pogromcy go uspokoją.',
+  epi:'Wielki ryjowiec zasypia pod tronem światów, a cztery kryształy świecą jednym światłem. Kronika Elowen kończy się zdaniem: „Lenno Tharune stało się domem światów.”',
+  obj:[['spice',170,'Zgromadź daninę światów: 170 żaropyłu'],
+       ['build','worldthrone',1,'Postaw tron światów'],
+       ['unit','slayer',3,'Wyszkol 3 pogromców ryjowca (koszary)'],
+       ['puzzle',1,'Rozwiąż zagadkę czterech glyphów (panel Więcej → Brama)']],
+  opt:[['time',1800,'Ukończ finał światów w 30 minut'],
+       ['noEaten',0,'Nikt nie zginął: żaden tragarz pożarty']]}
+
 ];
 var CAMP_KEY='zaropyl-campaign-v1';
 function campLoad(){
@@ -247,13 +417,16 @@ function starsText(n){
    Cele zwykłe zaliczają się na stałe (S.missionDone), ograniczenia
    (czas, cisza, brak strat) ocenia się na bieżąco i na końcu misji. */
 function objParts(o){
-  return o[0]==='build'?{kind:'build',type:o[1],n:o[2],txt:o[3]}
-                        :{kind:o[0],n:o[1],txt:o[2]};
+  if(o[0]==='build'||o[0]==='unit')
+    return {kind:o[0],type:o[1],n:o[2],txt:o[3]};
+  return {kind:o[0],n:o[1],txt:o[2]};
 }
 function objValue(p){
   switch(p.kind){
     case 'spice': return S.spice;
     case 'build': return buildingsOf(p.type).length;
+    case 'unit': return S.soldiers.filter(function(x){return x.type===p.type;}).length;
+    case 'puzzle': return (S.puzzle&&S.puzzle.solved)?1:0;
     case 'soldiers': return S.soldiers.length;
     case 'porters': return S.porters.length;
     case 'people': return peopleCount();
@@ -358,7 +531,20 @@ var UNIT_TYPES={
   knight:{name:'Rycerz',cost:4,hp:9,dmg:1,range:0.95,cool:0.95,speed:2.25,desc:'wytrzymały, miecz i tarcza'},
   spearman:{name:'Włócznik',cost:3,hp:6,dmg:1,range:1.30,cool:0.80,speed:2.60,desc:'szybki, długa włócznia'},
   archer:{name:'Łucznik',cost:3,hp:4,dmg:1,range:3.60,cool:1.50,speed:2.45,desc:'strzela z daleka, kruchy'},
-  hero:{name:'Kasztelan',cost:0,hp:15,dmg:2,range:1.05,cool:1.00,speed:2.55,desc:'kasztelan: prowadzi wojsko, aura obronna'}
+  hero:{name:'Kasztelan',cost:0,hp:15,dmg:2,range:1.05,cool:1.00,speed:2.55,desc:'kasztelan: prowadzi wojsko, aura obronna'},
+  /* jednostki unikalne światów misji 11-20: szkolone w koszarach
+     tylko w swoim świecie (i po jego ukończeniu), malowane sprite'y
+     spr-<typ>.webp jak reszta wojska */
+  frostscout:{name:'Lodowy zwiadowca',cost:3,hp:5,dmg:1,range:1.45,cool:0.75,speed:3.05,desc:'szybki zwiad po śniegu, długa włócznia'},
+  lavaminer:{name:'Lawowy górnik',cost:4,hp:8,dmg:1,range:0.95,cool:0.90,speed:2.35,desc:'kilof i żaroodporne rękawice, twardy w zwarciu'},
+  sailor:{name:'Żeglarz tragarz',cost:3,hp:6,dmg:1,range:1.10,cool:0.85,speed:2.70,desc:'noszący skrzynie marynarz, szybki na groblach'},
+  stormrider:{name:'Burzowy jeździec',cost:4,hp:6,dmg:1,range:1.20,cool:0.70,speed:3.25,desc:'najszybszy pościg przez burzę piaskową'},
+  digger:{name:'Kopacz głębin',cost:4,hp:9,dmg:1,range:0.95,cool:1.00,speed:2.20,desc:'łopata, lampa i broda: mur w chodniku'},
+  merchant:{name:'Kupiec strażnik',cost:4,hp:6,dmg:1,range:1.05,cool:0.85,speed:2.55,desc:'księga i miecz: broni składów i kontraktów'},
+  shieldbearer:{name:'Tarczownik',cost:5,hp:13,dmg:1,range:0.95,cool:1.05,speed:2.05,desc:'wielka tarcza: najtwardszy mur garnizonu'},
+  druid:{name:'Druid zieleni',cost:4,hp:5,dmg:1,range:2.60,cool:1.25,speed:2.50,desc:'kostur Talu: razi z daleka, usypia popielisko'},
+  standardbearer:{name:'Chorąży frakcji',cost:4,hp:8,dmg:1,range:1.15,cool:0.95,speed:2.45,desc:'sztandar frakcji: morale oddziału rośnie'},
+  slayer:{name:'Pogromca ryjowca',cost:6,hp:12,dmg:2,range:1.35,cool:1.00,speed:2.60,desc:'wielka włócznia z kryształem żaropyłu'}
 };
 var portraitSeq=0;
 function portraitSVG(kind){
@@ -374,6 +560,9 @@ function portraitSVG(kind){
       'ciesielnia','cegielnia','kuznia','warsztat','szklarnia','destylarnia','mennica',
       'karczma','targ','kaplica','szkola','laznia','teatr','ratusz','dzwonnica','baszta',
       'palisada','lazaret','stajnia','obserwatorium','pomnik','latarnia',
+      'icecistern','lavaforge','boatport','stormmill','deepmine','guildbank','keep',
+      'greengate','arena','worldthrone','frostscout','lavaminer','sailor','stormrider',
+      'digger','merchant','shieldbearer','druid','standardbearer','slayer',
       'porter-1','porter-2','porter-3','porter-4','porter-5','porter-6',
       'raider-1','raider-2','spearman-1','spearman-2','archer-1','archer-2'].indexOf(kind)>=0){
     return '<img class="sprPortrait" src="assets/spr-'+kind+'.webp" alt="">';

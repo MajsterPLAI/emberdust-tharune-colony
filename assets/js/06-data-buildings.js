@@ -110,7 +110,20 @@ var NEW_BUILDINGS=[
  ['latarnia','Latarnia żaropyłu','wojsko',26,6,14,'tower','#ff8f2e','flame','zasięg wież +0,4, morale +2','wieża z płomieniem żaropyłu widocznym z popielisk',{tower:0.4,morale:2}],
  /* ✦ budynek wyłącznie z karty odkrycia (moduł 25): w katalogu tylko
     w etapie, w którym wylosowano Zbrojownię pierścienia */
- ['zbrojownia','Zbrojownia pierścienia','podstawowe',18,5,12,'hall','#a83226','swords','✦ odkrycie: szkolenie +8%, wojsko +4% (łańcuch broni)','stojaki włóczni i łuków, skórzane tarcze i kuźnia pierścienia',{train:0.08,soldier:0.04}]
+ ['zbrojownia','Zbrojownia pierścienia','podstawowe',18,5,12,'hall','#a83226','swords','✦ odkrycie: szkolenie +8%, wojsko +4% (łańcuch broni)','stojaki włóczni i łuków, skórzane tarcze i kuźnia pierścienia',{train:0.08,soldier:0.04}],
+ /* ✦ budynki unikalne światów misji 11-20: w katalogu tylko w swoim
+    świecie (po ukończeniu misji także w wolnej grze), malowane
+    sprite'y spr-<typ>.webp, efekty przez fx jak dodatki */
+ ['icecistern','Lodowa cysterna','podstawowe',16,4,11,'dome','#7fc9e8','wave','świat lodu: +70 pojemności wody, paczki wody 4 (tragarze), mróz nie ścina zapasów','śnieżna kopuła, sople i kryształy lodu przy cembrowinie',{waterCap:70,water:0.03}],
+ ['lavaforge','Lawowa kuźnia','podstawowe',18,5,12,'hall','#e2481e','flame','świat ognia: szkolenie +12%, produkcja +4%, wstrząsy ujarzmione','bazaltowe ściany, kanał lawy i miechy z żaroodpornej skóry',{train:0.12,prod:0.04}],
+ ['boatport','Port łodzi','podstawowe',17,4,11,'arch','#2f7fc4','wave','świat morza: tragarze +8%, paczki żywności 4 (tragarze), przypływ w całości','drewniany pomost, łódź z żaglem i beczki na nabrzeżu',{porter:0.08,food:0.025}],
+ ['stormmill','Burzowy młyn','podstawowe',16,3,11,'mill','#e8c96a','wheat','świat burzy: paczki żywności 4 (tragarze), produkcja +4%, burza mieli zamiast niszczyć','wielkie żagle wiatraka i worki kłosów przy drzwiach',{food:0.035,prod:0.04}],
+ ['deepmine','Kopalnia głębinowa','podstawowe',18,5,13,'crystal','#9a86c8','block','świat głębi: budulec paczki 4 (tragarze), budowniczy +6%','szyb z kołowrotem, wózki na szynach i kryształy w skale',{stone:0.04,builder:0.06}],
+ ['guildbank','Bank Gildii','podstawowe',20,5,13,'hall','#ff8f2e','coin','świat handlu: budulec paczki 4 (tragarze), morale +3, kontrakty mnożone','kamienna kantorownia, waga i skarbiec za żelaznymi drzwiami',{stone:0.03,morale:3}],
+ ['keep','Twierdza','podstawowe',24,7,15,'tower','#7f8ea3','shield','świat oblężenia: zasięg wież +0,6, banici 8% wolniej, fale łamane','gruby mur, blanki, czerwone sztandary i palisada kolców',{tower:0.6,raiderSlow:0.08}],
+ ['greengate','Wrota zieleni','podstawowe',20,5,13,'arch','#58b368','drop','świat ogrodu: morale +5, hałas cichnie szybciej, ryjowiec śpi','kamienny pierścień w bluszczu, runy rosy i latarnie ogrodu',{morale:5,noiseDecay:0.22}],
+ ['arena','Arena frakcji','podstawowe',20,5,13,'arch','#a8326e','swords','świat frakcji: morale +4, szkolenie +8%','palisada areny, trybuna i sztandary turkusu przeciw czerwieni',{morale:4,train:0.08}],
+ ['worldthrone','Tron światów','podstawowe',30,9,17,'crystal','#e8ac5c','coin','finał: morale +6, produkcja +5%, wielki ryjowiec uspokojony','pawilon na czterech filarach z kryształami światów i tronem',{morale:6,prod:0.05}]
 ];
 NEW_BUILDINGS.forEach(function(n){
   DEFS[n[0]]={name:n[1],cat:n[2],cost:n[3],stone:n[4],time:n[5],shape:n[6],color:n[7],
@@ -140,7 +153,20 @@ function lateToolsUnlocked(){
   if(typeof CAMP!=='undefined'&&CAMP.done&&CAMP.done['m5']) return true;
   return !!(typeof S!=='undefined'&&S&&SCENARIOS[S.scenario]&&SCENARIOS[S.scenario].lateTools);
 }
+/* budynki unikalne światów 11-20: typ -> misja, która go otwiera.
+   Dostępny w swojej misji, na swojej planszy w wolnej grze i po
+   ukończeniu misji wszędzie (jak dodatki z misji 5). */
+var WORLD_TOOLS={icecistern:'m11',lavaforge:'m12',boatport:'m13',stormmill:'m14',
+  deepmine:'m15',guildbank:'m16',keep:'m17',greengate:'m18',arena:'m19',worldthrone:'m20'};
+var WORLD_TOOL_MAP={icecistern:'lodowa',lavaforge:'wulkan',boatport:'ocean',
+  stormmill:'burza',deepmine:'kopalnie',guildbank:'miasto',keep:'oblezenie',
+  greengate:'ogrody',arena:'frakcje',worldthrone:'tron'};
 function toolAvailable(t){
+  if(WORLD_TOOLS[t]){
+    if(typeof S!=='undefined'&&S&&(S.mission===WORLD_TOOLS[t]||
+       S.scenario===WORLD_TOOL_MAP[t])) return true;
+    return !!(typeof CAMP!=='undefined'&&CAMP.done&&CAMP.done[WORLD_TOOLS[t]]);
+  }
   if(t==='zbrojownia')
     return !!(typeof S!=='undefined'&&S&&S.discoveries&&
       S.discoveries.indexOf('zbrojownia')>=0);
