@@ -346,11 +346,11 @@
             <button type="button" data-pausespeed="1">1×</button><button type="button" data-pausespeed="2">2×</button><button type="button" data-pausespeed="3">3×</button>
           </span></div>
         <div class="pauseSetRow"><span class="pauseSetLab">Efekty dźwiękowe</span>
-          <button type="button" class="pauseTgl" id="btnPauseSound" aria-pressed="true">🔊</button></div>
+          <button type="button" class="pauseTgl" id="btnPauseSound" aria-pressed="true" aria-label="Włącz lub wycisz efekty dźwiękowe" title="Efekty: budowa, kroki, walka, wiatr">🔊</button></div>
         <div class="pauseSetRow"><span class="pauseSetLab">Muzyka <span id="pauseMusicVal">55%</span></span>
           <input type="range" id="pauseMusicRange" min="0" max="100" step="1" value="55" aria-label="Głośność muzyki"></div>
         <div class="pauseSetRow"><span class="pauseSetLab">Lektor</span>
-          <button type="button" class="pauseTgl" id="btnPauseNarrator" aria-pressed="true">🎙</button></div>
+          <button type="button" class="pauseTgl" id="btnPauseNarrator" aria-pressed="true" aria-label="Włącz lub wyłącz lektora (intro i ważne alarmy)" title="Lektor: tylko intro i ważne alarmy — kliknij, by wyłączyć">🎙</button></div>
         <div class="pauseSetRow"><span class="pauseSetLab">Język / Language</span>
           <button type="button" class="pauseTgl" id="btnPauseLang">EN</button></div>
       </div>
@@ -371,6 +371,10 @@
     <div class="inner">
       <h1 id="endTitle">—</h1>
       <h2 id="endSub">—</h2>
+      <!-- decyzja kasztelana NA GÓRZE ekranu końca misji: na telefonie
+           ma być widoczna od razu, przed wykresem i przyciskami przejścia
+           dalej (raport testu telefonu, BUG 1) -->
+      <div id="endDecision"></div>
       <p id="endText"></p>
       <canvas id="endChart" width="640" height="110" aria-label="Wykres wody, żywności i daniny w czasie gry"></canvas>
       <p class="fine">Wykres lenna: <span style="color:#35d8c6">— woda</span> · <span style="color:#9ed06a">— żywność</span> · <span style="color:#ff8f2e">— danina</span></p>
@@ -425,6 +429,7 @@
       </div>
       <div id="decisionOpts" class="decisionOpts"></div>
       <p class="fine">Wybór jest trwały w tej kampanii: zmienia reputację frakcji i kolejne misje.</p>
+      <button type="button" class="ghostbtn decisionSkip" id="btnDecisionSkip" hidden>⚠ Pomiń decyzję — reputacja i skutki przepadną</button>
     </div>
   </div>
 </div>
@@ -472,7 +477,7 @@
         <li>Budować można tylko na <b>skale</b>, na wolnym polu 2×2. Żaropył leży wyłącznie na <b>popielisku</b>; dróg na popielisku nie postawisz — tragarze wychodzą na nie z końca drogi.</li>
         <li>Każdy budynek produkcyjny działa tylko, gdy ma <b>drogę do składu kupieckiego</b> (flaga wejścia przy drodze). Bez drogi stoi bezczynnie — nad budynkiem pokazuje się ikona przyczyny przestoju (⛓ brak drogi). Dotyczy to też wieży rosy, oranżerii i kamieniołomu.</li>
         <li>Budowa kosztuje <b>wodę i budulec</b> (kamień z kamieniołomu) i trwa: budowniczy musi dojść na plac. Jeśli nie dojdzie, zamówienie wraca z pełnym zwrotem kosztów.</li>
-        <li>Nie zbudujesz na polu, na którym stoi człowiek — najpierw go odsuń. Rozbiórka placu budowy zwraca koszty; rozbiórka cysterny lub składu obniża pojemność wody i nadmiar przepada. Ostatniego składu nie rozbierzesz.</li>
+        <li>Człowiek na placu nie blokuje budowy — po ukończeniu budynku sam ustąpi spod bryły. Rozbiórka placu budowy zwraca koszty; rozbiórka cysterny lub składu obniża pojemność wody i nadmiar przepada. Ostatniego składu nie rozbierzesz.</li>
       </ul>
 
       <h3>3. Łańcuchy produkcji i tragarze</h3>
@@ -533,7 +538,7 @@
       <table class="rulesTable">
         <tr><th>Akcja</th><th>Jak</th></tr>
         <tr><td>Kamera</td><td>Przeciąganie przesuwa mapę; szczypanie przybliża, a skręt dwoma palcami obraca planszę; stuknięcie ⟲ ⟳ obraca o 45°, przytrzymanie płynnie, tak samo klawisze <kbd>Q</kbd>/<kbd>E</kbd> i przeciąganie kompasu w bok; <kbd>Home</kbd> pokazuje całą mapę (klawisz <kbd>0</kbd> wybiera skład kupiecki); minimapa służy tylko kamerze. Alarm sam prowadzi kamerę do problemu, a stuknięcie banera alarmu wraca tam.</td></tr>
-        <tr><td>Budowa</td><td><b>Szybkie budowanie:</b> ostatnie narzędzia masz w docku pod mapą — stuknięcie wybiera budynek, drugie stuknięcie tego samego stawia go na proponowanym polu. Albo otwórz arkusz <b>🔨 Buduj</b>: duch od razu stoi na dobrym polu, <b>pierścienie</b> pokazują inne dobre miejsca, a <b>jedno stuknięcie w dobre pole stawia budynek od razu</b> (przeciągnięcie budynku i puszczenie też). <b>Droga dociąga się sama</b>: jasne pola pod duchem to trasa, którą budowniczy zbuduje przed budynkiem — budynek z drogą w jednym zamówieniu, cofnięcie obejmuje cały pakiet. Narzędziem drogi stuknij pole, dokąd ma dojść, a cała trasa wytyczy się sama (podgląd trasy widać przed stuknięciem); przeciąganie maluje ręcznie. Pierwszy slot docku ze znakiem ★ to polecany następny budynek z powodem, przycisk ⟳ Inne pokazuje kolejne dobre miejsce, a stuknięcie tuż obok dobrego pola samo przesuwa ducha na nie. Narzędzie zostaje w ręce, więc postawisz kilka budynków pod rząd, a <b>✕ Zakończ</b> kończy. Klawisze <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> (skład), <kbd>Z</kbd> (koszary), <kbd>X</kbd> (rozbiórka) wybierają narzędzia, <kbd>Tab</kbd> cykluje szybkie narzędzia, <kbd>R</kbd> = inne dobre miejsce albo powrót do ostatniego narzędzia, strzałki przesuwają ducha, <kbd>Enter</kbd> = Postaw, <kbd>Esc</kbd> = Anuluj.</td></tr>
+        <tr><td>Budowa</td><td><b>Szybkie budowanie:</b> ostatnie narzędzia masz w docku pod mapą — stuknięcie wybiera budynek, drugie stuknięcie tego samego stawia go na proponowanym polu. Albo otwórz arkusz <b>🔨 Buduj</b>: duch od razu stoi na dobrym polu, <b>pierścienie</b> pokazują inne dobre miejsca, a <b>jedno stuknięcie w dobre pole stawia budynek od razu</b> (przeciągnięcie budynku i puszczenie też). <b>Droga dociąga się sama</b>: jasne pola pod duchem to trasa, którą budowniczy zbuduje przed budynkiem — budynek z drogą w jednym zamówieniu, cofnięcie obejmuje cały pakiet. Narzędziem drogi stuknij pole, dokąd ma dojść, a cała trasa wytyczy się sama (podgląd trasy widać przed stuknięciem); przeciąganie maluje ręcznie. Pierwszy slot docku ze znakiem ★ to polecany następny budynek z powodem, przycisk ⟳ Inne pokazuje kolejne dobre miejsce, a stuknięcie tuż obok dobrego pola samo przesuwa ducha na nie. Po postawieniu budynku tryb stawiania kończy się sam — drugie stuknięcie mapy wybiera obiekt, a nie stawia kopii; kolejny budynek wybierzesz w docku albo chipem celu, a <b>✕ Zakończ</b> anuluje stawianie bez kosztu. Klawisze <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> (skład), <kbd>Z</kbd> (koszary), <kbd>X</kbd> (rozbiórka) wybierają narzędzia, <kbd>Tab</kbd> cykluje szybkie narzędzia, <kbd>R</kbd> = inne dobre miejsce albo powrót do ostatniego narzędzia, strzałki przesuwają ducha, <kbd>Enter</kbd> = Postaw, <kbd>Esc</kbd> = Anuluj.</td></tr>
         <tr><td>Cel i przestoje</td><td>Chip 🎯 nad mapą pokazuje zawsze jeden następny cel — stuknięcie zaczyna go realizować; w kryzysie (odcięty budynek, kończąca się woda lub żywność) chip robi się czerwony i pokazuje najpierw kryzys. Pod wodą, żywnością i daniną HUD pokazuje bilans na minutę i prognozę: kiedy zasób się skończy albo kiedy danina będzie gotowa. Ikona nad budynkiem mówi, czemu stoi: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny · 🍞 brak żywności.</td></tr>
         <tr><td>Gra</td><td><b>☰ Menu</b> w pasku gry (albo <kbd>Esc</kbd>) otwiera menu w trakcie misji: wróć do gry, <b>zmiana trybu</b> (kampania / endless / wolna gra), restart, <b>zapisz i wyjdź do menu głównego</b> oraz ustawienia (tempo, efekty, muzyka, lektor, język). <kbd>Spacja</kbd> pauza; przyciski 1×/2×/3× albo <kbd>[</kbd> <kbd>]</kbd> tempo; 🔊 dźwięk; 🎙 lektor (tylko intro i ważne alarmy — można wyłączyć); 📜 kronika; ⚖ zasady.</td></tr>
         <tr><td>Podpowiedzi</td><td>Plansza jest czysta — opis obiektu pokaże się po przytrzymaniu kursora, z <kbd>Alt</kbd> albo długim dotknięciem.</td></tr>
