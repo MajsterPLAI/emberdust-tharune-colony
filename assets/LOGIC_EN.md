@@ -89,6 +89,13 @@ land; an endless chunk adds its tiles as undiscovered. On phones
 the fog layer is half resolution, refreshes every ~320 ms and
 rebakes only the changed area.
 
+## Character portraits
+All 9 chronicle characters (Auron, Radomir, Odon, Lira, Tomasz,
+Elowen, Seweryn, Kazimir, Talu) have detailed hand-painted portraits
+`assets/portrait-<id>.webp`, shown in character cards, story events,
+decisions and the mission briefing (details:
+`CHARACTERS_BUILDINGS_EN.md`).
+
 ## Narrator
 PL recordings `narrator-v3-*.mp3` are protected and unchanged. EN
 recordings `narrator-en-*.mp3` use the same deep overlord voice:
@@ -132,3 +139,28 @@ under the hint bar; it now sits inside the Build button.
 Still needs a physical phone: real FPS and heat on a late board —
 the in-game "Performance: FPS · drawing ms · canvas · phone
 profile" readout (More panel) is there to report numbers.
+
+## Bare board on GitHub Pages despite pages6/7 (2026-12-31)
+
+- **Diagnosis:** not missing textures, not paths, not cache.
+  `tex-*.webp`, `prop-*.webp` and the people sprites are in
+  the repo identical to local, and the Pages index was
+  already pages7. The repo kept 14 files in an older version
+  (including `01-core.js` without
+  `renderSS`/`sharpCtx`/`dprBoost` and `13-input-camera.js`
+  without `camHomeSoon`) and lacks 18 files
+  (`spr-zbrojownia.webp`, 9× `narrator-en-*.mp3`, 8× .md).
+  The new renderer threw on `sharpCtx(ctx)` before the first
+  layer, so only the emergency board showed: bare diamonds,
+  building sprites and people as dots.
+- **Fix:** fallback `renderSS`, `sharpCtx`, `dprBoost` and
+  `camHomeSoon` definitions in `index.html` before the
+  modules (current modules overwrite them with the same
+  logic), link version `?v=20261231-pages8`. The board paints
+  with textures even with mixed file versions — verified by
+  simulating the files actually published on Pages (phone
+  viewport, no console errors). Sprites and narrator unchanged.
+- **Publishing pages8:** upload all files and compare the
+  repo against local (names + sizes), especially the 14
+  older and 18 missing ones; only a matching list proves
+  the deployment.

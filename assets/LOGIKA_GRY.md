@@ -499,7 +499,9 @@ nie przerywa gry; otwarcie pauzuje czas na czas czytania. Postacie:
 Auron Vey (senior), Ser Radomir (gracz), Odon Żelazny (marszałek),
 Lira Voss (Gildia), Tomasz z Ciosu (budowniczy), Matka Elowen (kapłanka
 rosy, kronikarka), Czarny Seweryn (banici), Baron Kazimir (rywal),
-Talu (obcy sojusznik). Lektor filmowy komentuje intro, ataki, ryjowca,
+Talu (obcy sojusznik). Każda postać ma malowany portret
+`assets/portrait-<id>.webp` (szczegóły: `POSTACIE_BUDOWLE.md`).
+Lektor filmowy komentuje intro, ataki, ryjowca,
 brak wody, wygraną i porażkę; da się go wyłączyć.
 
 ### Brama Popielisk (ekspedycje)
@@ -811,3 +813,26 @@ o przetrwanie, a nie tylko o tempo daniny.
   pod obciążeniem późnej planszy — w grze jest licznik
   „Wydajność: FPS · rysowanie ms · canvas · profil telefon”
   (panel Więcej), do zgłoszenia liczb, gdyby przycinało.
+
+### Goła plansza na GitHub Pages mimo pages6/7 (31.12.2026)
+
+- **Diagnoza:** nie brak tekstur, nie ścieżki, nie cache.
+  `tex-*.webp`, `prop-*.webp` i sprite'y ludzi są w repo
+  identyczne z lokalnymi, a index z Pages był już pages7.
+  W repo zostało 14 plików w starszej wersji (m.in.
+  `01-core.js` bez `renderSS`/`sharpCtx`/`dprBoost` i
+  `13-input-camera.js` bez `camHomeSoon`) oraz brakuje
+  18 plików (`spr-zbrojownia.webp`, 9× `narrator-en-*.mp3`,
+  8× .md). Nowy render padał na `sharpCtx(ctx)` przed
+  pierwszą warstwą, więc widać było tylko planszę awaryjną:
+  gołe romby, sprite'y budynków i kropki ludzi.
+- **Naprawa:** zapasowe definicje `renderSS`, `sharpCtx`,
+  `dprBoost` i `camHomeSoon` w `index.html` przed modułami
+  (aktualne moduły nadpisują je tą samą logiką), wersja
+  linków `?v=20261231-pages8`. Plansza maluje się z teksturami
+  nawet przy mieszanej wersji plików — sprawdzone symulacją
+  z plikami faktycznie opublikowanymi na Pages (widok
+  telefonu, bez błędów konsoli). Sprite'y i lektor bez zmian.
+- **Publikacja pages8:** wgrać wszystkie pliki i porównać
+  repo z lokalnymi (nazwy + rozmiary), zwłaszcza 14 starszych
+  i 18 brakujących; dopiero zgodna lista dowodzi wdrożenia.
