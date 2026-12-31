@@ -30,6 +30,18 @@ newGame();
 resize();
 menuCamPreview();
 setTimeout(function(){ resize(); if(!S.started) menuCamPreview(); },60);
+setTimeout(function(){ if(!S.started) menuCamPreview(); },400);
+/* Telefon potrafi zgubić kontekst canvasu pod presją pamięci GPU
+   (duże wypieki terenu/sprite'ów): bitmapa znika i widać samo
+   ciemne tło CSS przy żywym HUD. preventDefault pozwala kontekst
+   odzyskać, a po odzyskaniu wymuszamy rozmiar i repaint osady. */
+cv.addEventListener('contextlost',function(e){ e.preventDefault(); });
+cv.addEventListener('contextrestored',function(){
+  terrainDirty=true; fogCanvasDirty=true;
+  resize(true);
+  if(S&&S.started&&typeof camHomeSoon==='function') camHomeSoon();
+  try{ draw(); }catch(e){}
+});
 setTool(null);
 updateHUD();
 /* mapa widoczna nad arkuszem startowym od pierwszej klatki, nie
@@ -65,7 +77,7 @@ function snapshotMovers(){
 }
 var drawMsEma=8, slowFrames=0, lastFrameAt=0;
 function fullOverlayOpen(){
-  return ['ovStart','ovRules','ovChronicle','ovEnd','ovIntro'].some(function(id){
+  return ['ovStart','ovPause','ovRules','ovChronicle','ovEnd','ovIntro','ovDecision','ovTree','ovStoryEvent'].some(function(id){
     var o=document.getElementById(id); return o&&!o.hidden;
   });
 }
@@ -95,13 +107,23 @@ function frame(now){
     PERF_STATS.fps=PERF_STATS.fps?PERF_STATS.fps*0.92+(1/frameDt)*0.08:1/frameDt;
   var dt=Math.min(0.06,(now-last)/1000); last=now;
   trauma=Math.max(0,trauma-dt*1.9);
-  updateCam(dt);
-  tooltipTick();
+  /* Błąd symulacji/kamery w jednej klatce nie może zostawić
+     pustego canvasu („czarna plansza”, HUD żyje, mapa nie):
+     łapiemy go, zerujemy akumulator i rysujemy dalej osadę.
+     Pierwszy błąd idzie do konsoli, kolejne są ciche, żeby
+     telefon nie płacił za logowanie co klatkę. */
+  try{ updateCam(dt); tooltipTick(); }
+  catch(e){ if(!frame._camErr){ frame._camErr=true; console.error(e); } }
   var movers=snapshotMovers(), alpha=1;
   if(!S.paused&&!S.over){
     accumulator+=dt*S.speed;
     var step=1/60, guard=0;
-    while(accumulator>=step&&guard<14){ stepSim(step); accumulator-=step; guard++; }
+    try{
+      while(accumulator>=step&&guard<14){ stepSim(step); accumulator-=step; guard++; }
+    }catch(e){
+      if(!frame._simErr){ frame._simErr=true; console.error(e); }
+      accumulator=0; guard=14;
+    }
     if(guard>=14){ accumulator=0; alpha=1; }
     else alpha=clamp(accumulator/step,0,1);
     visT=S.t;
@@ -139,7 +161,21 @@ function frame(now){
   /* pod pełnym menu/kodeksem mapa jest niewidoczna — nie rysuj jej,
      symulacja i HUD działają dalej, telefon odpoczywa */
   var drawStart=performance.now();
-  S.t=visT; draw(); S.t=realT;
+  S.t=visT;
+  try{ draw(); }
+  catch(e){
+    /* rysunek padł w połowie: przywróć transformację i pomaluj
+       tło, żeby canvas nigdy nie został pusty (czarna plansza);
+       następna klatka próbuje pełnego rysunku od nowa */
+    if(!frame._drawErr){ frame._drawErr=true; console.error(e); }
+    try{
+      ctx.setTransform(DPR,0,0,DPR,0,0);
+      ctx.globalAlpha=1;
+      ctx.fillStyle=bgGrad||'#2c1c30';
+      ctx.fillRect(0,0,STAGE_W,STAGE_H);
+    }catch(e2){}
+  }
+  S.t=realT;
   var drawMs=performance.now()-drawStart;
   PERF_STATS.frames++;
   if(saved){
@@ -160,8 +196,19 @@ function frame(now){
      też schodzimy z DPR, zamiast trzymać telefon w przycinkach */
   var rasterSlow=PERF_MOBILE&&drawMsEma>10&&frameDt>0.034;
   if((drawMsEma>20||rasterSlow)&&dprCap>1){
-    if(++slowFrames>30){ slowFrames=0; dprCap=Math.max(1,dprCap-0.25); resize(true); }
+    if(++slowFrames>30){ slowFrames=0; dprCap=Math.max(1,dprCap-0.25);
+      dprBoost=0; dprBoostBlockedUntil=performance.now()+30000; resize(true); }
   } else slowFrames=0;
+  /* DPR boost przy zbliżeniu: przy zoomie widać mniej planszy (culling),
+     więc telefon może rysować gęściej i budynki są ostre; przy oddaleniu
+     wraca lżejszy canvas. Histereza + blokada po przycince = bez oscylacji. */
+  if(PERF_MOBILE&&typeof cam!=='undefined'){
+    var wantBoost=(cam.zoom>=1.5&&drawMsEma<14&&performance.now()>dprBoostBlockedUntil)?0.5:0;
+    if(cam.zoom<1.15) wantBoost=0;
+    else if(dprBoost>0&&cam.zoom>=1.15&&drawMsEma<18) wantBoost=0.5;
+    /* przełączaj dopiero, gdy zoom się ustali — bez realokacji canvasu w środku szczypania */
+    if(wantBoost!==dprBoost&&Math.abs(cam.tz-cam.zoom)<0.03){ dprBoost=wantBoost; resize(true); }
+  }
   hudT-=dt;
   if(hudT<=0){ hudT=PERF_MOBILE?0.25:0.15; updateHUD(); }
   if(S.started&&!S.paused&&!S.over){ autosaveT+=dt; if(autosaveT>=(PERF_MOBILE?15:10)){ autosaveT=0; autosave(); } }

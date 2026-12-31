@@ -94,7 +94,14 @@ function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   sharpCtx(ctx); /* wysokiej jakości skalowanie sprite'ów, bez miękkości */
   computeViewBounds();
-  drawBackground();
+  /* tło malowane zawsze: gdyby warstwa tła padła (np. canvas
+     wypieku odrzucony przez GPU telefonu), plansza dostaje
+     gradient nieba zamiast pustej bitmapy i czarnego kadru */
+  try{ drawBackground(); }
+  catch(e){
+    ctx.fillStyle=bgGrad||'#2c1c30';
+    ctx.fillRect(0,0,STAGE_W,STAGE_H);
+  }
   ctx.save();
   var shx=0,shy=0;
   if(trauma>0.01&&!REDUCED_MOTION){

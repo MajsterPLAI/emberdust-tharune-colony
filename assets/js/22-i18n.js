@@ -10,6 +10,17 @@
    jak preferencje dźwięku. */
 var LANG='pl';
 try{ LANG=localStorage.getItem('zaropyl-lang')||'pl'; }catch(e){}
+/* ?lang=en / ?lang=pl w linku wygrywa z zapisanym wyborem: link
+   z GitHub Pages może od razu startować po angielsku (Emberdust:
+   Tharune Colony) albo po polsku (Żaropył — Lenno Tharune).
+   setLang(LANG) na końcu modułu zapisuje ten wybór na urządzeniu,
+   więc kolejne wejście bez parametru trzyma język z linku.
+   Inna wartość parametru jest ignorowana. */
+try{
+  var _langParam=new URLSearchParams(window.location.search).get('lang');
+  _langParam=_langParam&&_langParam.toLowerCase();
+  if(_langParam==='en'||_langParam==='pl') LANG=_langParam;
+}catch(e){}
 if(LANG!=='en') LANG='pl';
 var EN_DICT={
 'ŻAROPYŁ':'EMBERDUST','Żaropył':'Emberdust','żaropył':'emberdust','Lenno Tharune':'Tharune Colony',
@@ -38,7 +49,7 @@ var EN_DICT={
 'kamieniołom → budulec':'quarry → stone','oranżeria → kłosy → piekarnia → żywność':'greenhouse → grain ears → bakery → food',
 'popielisko → huta → skład':'ashlands → smelter → store','⚖ Pełny kodeks zasad':'⚖ Full code of rules',
 '🎯 Następny cel':'🎯 Next goal',
-'Ikona nad budynkiem = przyczyna przestoju: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny, czeka na tragarza · 🍞 brak żywności.':'Icon above a building = why it stopped: ⛓ no road · 💧 no water · 🌾 no grain ears · ⛏ no raw material · 📦 full, waiting for a porter · 🍞 no food.',
+'Ikona nad budynkiem = przyczyna przestoju: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny, czeka na tragarza · 🍞 brak żywności. Ikona nad tragarzem: 🧺 czeka na robotę · 💧/🍞 lenno bez wody/żywności.':'Icon above a building = why it stopped: ⛓ no road · 💧 no water · 🌾 no grain ears · ⛏ no raw material · 📦 full, waiting for a porter · 🍞 no food. Icon above a porter: 🧺 waiting for work · 💧/🍞 colony out of water/food.',
 'trasa po żaropył':'emberdust route','Mapa lenna':'Colony map','■ twoi ludzie':'■ your people',
 '■ banici':'■ bandits','■ żaropył':'■ emberdust',
 '■ banici (tylko w zasięgu wzroku)':'■ bandits (only in sight)','■ mgła wojny':'■ fog of war',
@@ -48,6 +59,7 @@ var EN_DICT={
 '✦ Zwiad odkrył bogate złoże żaropyłu! Tragarze ruszą tam, gdy droga dojdzie w pobliże.':'✦ Scouts found a rich emberdust field! Porters will head there once a road reaches nearby.',
 '⚠ Zagrożenie jest jeszcze w mgle wojny — przygotuj wieżę i wojsko przy składzie.':'⚠ The threat is still in the fog of war — ready a tower and troops by the store.',
 'Większa mapa i mgła wojny':'Bigger map and fog of war',
+'Twoje budynki i ludzie są zawsze widoczni — mgła kryje teren i wrogów, nie osadę.':'Your buildings and people are always visible — the fog covers terrain and enemies, not the settlement.',
 'Brak koszar — zbuduj je przy drodze, a wyszkolą wojsko do obrony składów.':'No barracks yet — build them by a road to train troops who defend the stores.',
 '★ Ser Radomir, kasztelan — prowadzi wojsko.':'★ Ser Radomir, the castellan — leads the army.',
 '★ Zaznacz kasztelana':'★ Select the castellan','Zaznacz wszystkich':'Select all',
@@ -66,6 +78,12 @@ var EN_DICT={
 'Starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach. Wyślij ekspedycję na odblokowaną planszę: koszt 15 wody i 20 żywności, powrót po ok. 90 s z łupem.':'The ancient ring at the end of the east road links worlds of known addresses. Send an expedition to an unlocked board: costs 15 water and 20 food, returns in ~90 s with loot.',
 '◉ Wyślij ekspedycję przez bramę':'◉ Send an expedition through the gate','Dziennik':'Journal',
 'Rywal':'Rival','Gra solo — bez wyścigu o daninę.':'Solo game — no tribute race.',
+'♾ Bez końca (endless) i multiplayer':'♾ Endless and multiplayer',
+'Klasyczna plansza':'Classic board','jedna danina kończy grę':'one tribute ends the game',
+'mapa rośnie chunkami, etapy daniny bez końca':'the map grows in chunks, tribute stages never end',
+'Seed świata (ten sam seed = ten sam świat u znajomego)':'World seed (same seed = same world for a friend)',
+'🎲 Losuj':'🎲 Random','Kod ducha rywala (multiplayer asynchroniczny)':'Rival ghost code (asynchronous multiplayer)',
+'Wczytaj kod':'Load code',
 '⚔ Najazd banitów (40)':'⚔ Bandit raid (40)','◉ Pobudka ryjowca (30)':'◉ Wake the burrower (30)',
 '✦ Danina rywala +4 (25)':'✦ Rival tribute +6 (25)','♞ Uczta rycerzy: morale rywala':'♞ Knights’ feast: rival morale',
 'Logistyka lenna':'Colony logistics','Tragarze czekają na zadania.':'Porters are waiting for jobs.',
@@ -88,6 +106,30 @@ var EN_DICT={
 'Tragarze sami przyniosą żaropył z popieliska do składu.':'Porters will bring emberdust from the ashlands to the store themselves.',
 '🏰 Budujesz na':'🏰 You build on','· zbierasz na':'· you gather on','· łączysz':'· you connect with',
 '⚔ Kampania':'⚔ Campaign','🗺 Wolna gra · plansze':'🗺 Free play · boards','Plansza':'Board',
+'misje i historia':'missions and story','mapa rośnie bez końca':'the map grows endlessly',
+'🗺 Wolna gra':'🗺 Free play','plansza i przeciwnik':'board and opponent',
+'⚙ Więcej opcji: misje, plansze, seed, przeciwnik':'⚙ More options: missions, boards, seed, opponent',
+'⚙ Mniej opcji':'⚙ Fewer options','▶  Graj':'▶  Play',
+'☰ MENU GRY':'☰ GAME MENU','Menu gry':'Game menu','Pauza':'Paused',
+'Zmień tryb gry':'Change game mode','↻ Zacznij od nowa':'↻ Restart',
+'⚠ Na pewno?':'⚠ Are you sure?','bieżąca gra zacznie się od nowa':'the current game will start over',
+'💾 Zapisz i wyjdź':'💾 Save and exit','do menu głównego':'to the main menu',
+'Ustawienia':'Settings','Tempo gry':'Game speed','Efekty dźwiękowe':'Sound effects',
+'Lektor':'Narrator','☰ Panele: cel · wojsko':'☰ Panels: goal · army','📜 Kronika':'📜 Chronicle',
+'Gra jest wstrzymana. Postęp zapisuje się sam co 10 s na tym urządzeniu — po wyjściu do menu głównego wrócisz przyciskiem „Kontynuuj zapis”.':'The game is paused. Progress autosaves every 10 s on this device — after exiting to the main menu you can return with “Continue saved game”.',
+'Menu gry: wyjście, zmiana trybu, restart i ustawienia (Esc)':'Game menu: exit, change mode, restart and settings (Esc)',
+'Menu gry: wyjście, zmiana trybu, restart i ustawienia':'Game menu: exit, change mode, restart and settings',
+'Graj — misja':'Play — mission','▶ Graj — misja':'▶ Play — mission',
+'▶ Graj — Endless':'▶ Play — Endless','▶ Graj — wolna gra':'▶ Play — free play',
+'Graj — Endless':'Play — Endless',
+'Graj — wolna gra':'Play — free play','Kontynuuj zapis':'Continue saved game',
+'Odkrycia na ten etap':'Discoveries for this stage','panel More → Gate':'More → Gate panel',
+'Świat za bramą':'World beyond the gate','Świat wodny: Morze Rosy':'Water world: Sea of Dew',
+'Zielony świat: Ogrody Talu':'Green world: Gardens of the Talu','Lodowy świat: Cisza lodu':'Ice world: Silence of Ice',
+'Świat wulkaniczny: Kuźnia głębi':'Volcanic world: Forge of the Deep',
+'Jedno lenno: światy połączone':'One fief: worlds merged','Zbrojownia pierścienia':'Ring Armoury',
+'Łańcuch broni':'Weapon chain','Kodeks odkryć':'Discovery codex','tylko ten etap':'this stage only',
+'nieznane odkrycie':'unknown discovery','Odkrycia tego etapu':'Discoveries of this stage',
 'nowe plansze odblokowuje kampania':'the campaign unlocks new boards','Tryb':'Mode','Przeciwnik':'Opponent',
 'Samouczek krok po kroku':'Step-by-step tutorial','📜 Historia i postacie':'📜 Story and characters',
 '⚖ Zasady gry':'⚖ Game rules',
@@ -119,6 +161,7 @@ var EN_DICT={
 'Obróć planszę w lewo: stuknij = 45°, przytrzymaj = płynnie (Q)':'Rotate board left: tap = 45°, hold = smooth (Q)',
 'Obróć kamerę w lewo':'Rotate camera left',
 'Obróć planszę w prawo: stuknij = 45°, przytrzymaj = płynnie (E)':'Rotate board right: tap = 45°, hold = smooth (E)',
+'Kamera: obrót, zoom i cała mapa':'Camera: rotate, zoom and whole map','Kamera':'Camera',
 'Obróć kamerę w prawo':'Rotate camera right','Oddal (−)':'Zoom out (−)','Oddal':'Zoom out',
 'Pokaż całą mapę (Home)':'Show whole map (Home)','Cała mapa':'Whole map','Przybliż (+)':'Zoom in (+)',
 'Przybliż':'Zoom in','Szybkie narzędzia budowy':'Quick build tools','Zamknij arkusz budowy':'Close the build sheet',
@@ -673,7 +716,7 @@ var EN_PATTERNS=[
  [/· odkryto (\d+)% · reszta w mgle wojny/g,'· $1% discovered · the rest in fog of war'],
  [/🗺 Odkryto (\d+)% planszy\. Za mgłą leżą nowe skały i złoża — wysyłaj kasztelana i wojsko na zwiad\./g,'🗺 $1% of the board discovered. New rock and fields lie beyond the fog — send the castellan and troops scouting.'],
  [/🗺 Odkryto (\d+)% planszy\. Lenno zna już prawie całą ziemię Tharune\./g,'🗺 $1% of the board discovered. The colony knows nearly all of Tharune now.'],
- [/Wydajność: (\d+) FPS · rysowanie ([\d.]+) ms · canvas (\d+)×(\d+) · profil telefon \(DPR ≤1,5, bez filtrów\)\. Jeśli gra przycina, zgłoś te liczby\./,'Performance: $1 FPS · drawing $2 ms · canvas $3×$4 · phone profile (DPR ≤1.5, no filters). If the game stutters, report these numbers.'],
+ [/Wydajność: (\d+) FPS · rysowanie ([\d.]+) ms · canvas (\d+)×(\d+) · profil telefon \(DPR ≤2,25 przy zbliżeniu, bez filtrów\)\. Jeśli gra przycina, zgłoś te liczby\./,'Performance: $1 FPS · drawing $2 ms · canvas $3×$4 · phone profile (DPR ≤2.25 when zoomed in, no filters). If the game stutters, report these numbers.'],
  [/Wydajność: (\d+) FPS · rysowanie ([\d.]+) ms · canvas (\d+)×(\d+) · profil pełny\. Jeśli gra przycina, zgłoś te liczby\./,'Performance: $1 FPS · drawing $2 ms · canvas $3×$4 · full profile. If the game stutters, report these numbers.'],
  [/Najruchliwsze pole drogi: (\d+),(\d+) \((\d+) przejść\) — rozważ drugą drogę albo skład bliżej hut\./,'Busiest road tile: $1,$2 ($3 crossings) — consider a second road or a store closer to the smelters.'],
  [/⚠ Zostanie (\d+) wody — rezerwa na picie!/g,'⚠ Only $1 water left — drinking reserve!'],
@@ -1052,10 +1095,22 @@ function setLang(lang){
   try{ localStorage.setItem('zaropyl-lang',LANG); }catch(e){}
   document.documentElement.lang=LANG;
   document.title=LANG==='en'?'Emberdust: Tharune Colony':'Żaropył — Lenno Tharune';
-  ['btnLang','btnLangStart'].forEach(function(id){
+  ['btnLang','btnLangStart','btnPauseLang'].forEach(function(id){
     var b=document.getElementById(id); if(b) b.textContent=LANG==='en'?'PL':'EN';
   });
   i18nWalk(document.body);
+  /* nazwa gry na ekranie startowym i w intro wprost, nie tylko
+     słownikiem: EN to Emberdust: Tharune Colony, PL bez zmian
+     Żaropył — Lenno Tharune (te same napisy, co daje słownik,
+     więc obserwator DOM nie walczy z tym zapisem) */
+  var _t1=document.querySelectorAll('#ovStart h1,#introTitle .t1');
+  _t1.forEach(function(el){ el.textContent=LANG==='en'?'EMBERDUST':'ŻAROPYŁ'; });
+  var _h2=document.querySelector('#ovStart h2');
+  if(_h2) _h2.textContent=LANG==='en'
+    ?'Tharune Colony · a feudal star-fief'
+    :'Lenno Tharune · feudalne lenno gwiezdne';
+  var _t2=document.querySelector('#introTitle .t2');
+  if(_t2) _t2.textContent=LANG==='en'?'Tharune Colony':'Lenno Tharune';
   if(LANG==='en') i18nStart();
   else if(i18nObserver){ i18nObserver.disconnect(); i18nObserver=null; }
 }
