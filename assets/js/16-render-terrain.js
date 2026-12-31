@@ -621,7 +621,17 @@ function drawGroundPlane(){
   ctx.imageSmoothingEnabled=true;
   ctx.transform((px[0]-p0[0])/TERRAIN_TS,(px[1]-p0[1])/TERRAIN_TS,
                 (py[0]-p0[0])/TERRAIN_TS,(py[1]-p0[1])/TERRAIN_TS,p0[0],p0[1]);
-  ctx.drawImage(terrainCanvas,0,0);
+  /* tylko wycinek wypieku w kadrze (margines kafla na aureole):
+     wypiek terenu telefonu to ~2000×1440, a przy zbliżeniu na
+     osadę ekran pokazuje jego mały fragment — rysowanie całości
+     co klatkę to czysty overdraw i próbkowanie tekstury poza
+     kadrem. Wycinek w tych samych współrzędnych, wygląd bez zmian. */
+  var tsx=clamp((_viewMinX+0.2)*TERRAIN_TS,0,terrainCanvas.width);
+  var tsy=clamp((_viewMinY+0.2)*TERRAIN_TS,0,terrainCanvas.height);
+  var tsx2=clamp((_viewMaxX+1.8)*TERRAIN_TS,0,terrainCanvas.width);
+  var tsy2=clamp((_viewMaxY+1.8)*TERRAIN_TS,0,terrainCanvas.height);
+  if(tsx2>tsx&&tsy2>tsy)
+    ctx.drawImage(terrainCanvas,tsx,tsy,tsx2-tsx,tsy2-tsy,tsx,tsy,tsx2-tsx,tsy2-tsy);
   ctx.restore();
 }
 
@@ -811,8 +821,17 @@ function bakeBaseLayer(drawFn,padBottom,mobileCap){
 }
 function drawBakedLayer(layer){
   if(!layer||!layer.canvas||!layer.canvas.width||!layer.canvas.height) return;
-  ctx.drawImage(layer.canvas,layer.minX,layer.minY,
-    layer.canvas.width/layer.ss,layer.canvas.height/layer.ss);
+  /* przytnij warstwę całej planszy (klify, terytorium) do kadru:
+     przy zbliżeniu na telefonie większość jej bitmapy leży poza
+     ekranem, a drawImage całości płaci za nią co klatkę */
+  var dw=layer.canvas.width/layer.ss, dh=layer.canvas.height/layer.ss;
+  var ix=Math.max(layer.minX,_baseMinX), iy=Math.max(layer.minY,_baseMinY);
+  var ix2=Math.min(layer.minX+dw,_baseMaxX), iy2=Math.min(layer.minY+dh,_baseMaxY);
+  if(ix2<=ix||iy2<=iy) return;
+  ctx.drawImage(layer.canvas,
+    (ix-layer.minX)*layer.ss,(iy-layer.minY)*layer.ss,
+    (ix2-ix)*layer.ss,(iy2-iy)*layer.ss,
+    ix,iy,ix2-ix,iy2-iy);
 }
 var _cliffLayer=null,_cliffLayerKey='';
 function drawCliffs(){

@@ -35,7 +35,8 @@ function newGame(scenarioId,modeId,opponentId,missionId){
     opponent:opponentId||chosenOpponent, mission:mission?mission.id:null,
     endless:endlessInit,
     missionDone:{}, maxNoise:0, expedition:null, expeditionCd:0,
-    rival:{spice:0,influence:34,strategy:'rozpoznanie',difficulty:1,thinkT:4,actT:14,feast:0},
+    rival:{spice:0,influence:34,strategy:'rozpoznanie',difficulty:1,thinkT:4,actT:14,feast:0,
+      tributeUses:0,tributeCd:0,convoyT:0,warn50:false,warn75:false,warn90:false},
     metrics:{builds:0,roads:0,towers:0,economy:0,firstSpiceT:null,style:'nieznany',skill:0.5},
     goal:mission?mission.goal:Math.round(sc.goal*md.goalMul), noiseMul:md.noiseMul, raidsOn:md.raids,
     priority:'balanced',
@@ -77,6 +78,11 @@ function newGame(scenarioId,modeId,opponentId,missionId){
   /* Misja 2 dokłada cysternę, oranżerię i chaty: +12 żywności daje
      czas postawić oranżerię przed chatami bez zjazdu morale do zera */
   if(mission&&mission.id==='m2') S.food+=12;
+  /* Misja 7 wymaga dwóch koszar i trzech wież, zanim danina ruszy
+     pełnym tempem. +12 wody to jedna beczka i pół zapasu na etap
+     budowy; nie usuwa presji rywala, ale pętla wieża rosy →
+     tragarz → skład ma czas domknąć się przed kryzysem. */
+  if(mission&&mission.id==='m7') S.water+=12;
   if(mission&&typeof applyCampMods==='function') applyCampMods();
   spawnHero();
   if(S.opponent==='ai'&&PLAYER_PROFILE.games>0){
@@ -319,14 +325,26 @@ function planFromField(distF,sx,sy,exclude){
   if(!inMap(sx,sy)) return null;
   var d=distF[sy][sx];
   if(d>=1e9||d>AUTO_ROAD_MAX) return null;
-  var path=[], cx=sx, cy=sy, guard=0;
-  while(distF[cy][cx]>0&&guard++<80){
+  var path=[], cx=sx, cy=sy, guard=0, seen={};
+  while(distF[cy][cx]>0&&guard++<GW*GH){
+    seen[cx+','+cy]=true;
     if(roadTileCost(cx,cy)>0) path.push([cx,cy]);
-    var best=null,bd=distF[cy][cx];
+    /* Poprzednik spełnia dist[poprzednik] + koszt(bieżące pole)
+       = dist[bieżące]. Dla zamówionej drogi koszt wynosi 0, więc
+       poprzednik może mieć TĘ SAMĄ odległość. Dawny warunek
+       „ściśle mniejsza odległość” gubił prawidłowe trasy przez
+       kolejkę budowy i zgłaszał brak auto-drogi. Zbiór odwiedzonych
+       pól chroni rekonstrukcję przed cyklem na plateau kosztu 0. */
+    var want=distF[cy][cx]-roadTileCost(cx,cy), best=null, bestScore=1e18;
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
       var nx=cx+dd[0], ny=cy+dd[1];
-      if(!roadableTile(nx,ny,exclude)) return;
-      if(distF[ny][nx]<bd){ bd=distF[ny][nx]; best=[nx,ny]; }
+      if(!roadableTile(nx,ny,exclude)||seen[nx+','+ny]) return;
+      if(distF[ny][nx]!==want) return;
+      /* przy remisie idziemy ku istniejącej sieci, nie w bok po
+         zamówionych polach o tym samym koszcie */
+      var score=(isRoad(nx,ny)?0:1000)+distF[ny][nx]*10+
+        Math.abs(nx-sx)+Math.abs(ny-sy);
+      if(score<bestScore){ bestScore=score; best=[nx,ny]; }
     });
     if(!best) return null;
     cx=best[0]; cy=best[1];
@@ -347,18 +365,40 @@ function planAutoRoad(x,y){
   if(bd===0) return [];
   return planFromField(distF,best[0],best[1],exclude);
 }
+/* Pełny odcisk stanu, od którego zależy plan drogi: istniejące
+   drogi, DOKŁADNA kolejka (rodzaj/typ/pole, nie sama długość),
+   budynki i odkryta ziemia. Zamiana zamówienia na inne przy tej
+   samej długości kolejki albo odsłonięcie mgły nie może zostawić
+   starego planu auto-drogi, pierścieni ani trasy tragarzy. */
+function planStateHash(){
+  var h=2166136261;
+  function mix(n){ h^=(n|0); h=Math.imul(h,16777619)>>>0; }
+  function mixStr(s){ s=String(s||''); for(var i=0;i<s.length;i++) mix(s.charCodeAt(i)); }
+  mix(GW); mix(GH);
+  for(var rk in S.roads){ var rp=rk.split(','); mix(+rp[0]+1); mix(+rp[1]+101); }
+  mix(7919);
+  S.queue.forEach(function(q){
+    mixStr(q.kind); mixStr(q.type||''); mix(q.x+1); mix(q.y+101);
+  });
+  mix(104729);
+  S.buildings.forEach(function(b){
+    mixStr(b.type); mix(b.x+1); mix(b.y+101); mix(b.built?1:0);
+  });
+  if(typeof fogExploredArr!=='undefined'&&fogExploredArr){
+    mix(1299709);
+    for(var fi=0;fi<fogExploredArr.length;fi++) if(fogExploredArr[fi]) mix(fi+1);
+  }
+  return h.toString(36);
+}
 var _planCache={key:'',plan:null};
 function cachedPlanAutoRoad(tool,x,y){
-  var rh=0; for(var rk in S.roads){ var rp=rk.split(','); rh=(rh*31+(+rp[0])*57+(+rp[1]))>>>0; }
-  var bh=0; S.buildings.forEach(function(b){ bh=(bh*31+b.x*57+b.y+(b.built?7:0))>>>0; });
-  var key=tool+'|'+x+','+y+'|'+S.queue.length+'|'+rh+'|'+bh;
+  var key=tool+'|'+x+','+y+'|'+planStateHash();
   if(_planCache.key!==key){ _planCache.key=key; _planCache.plan=planAutoRoad(x,y); }
   return _planCache.plan;
 }
 var _roadPlanCache={key:'',plan:null};
 function cachedRoadPlan(x,y){
-  var rh=0; for(var rk in S.roads){ var rp=rk.split(','); rh=(rh*31+(+rp[0])*57+(+rp[1]))>>>0; }
-  var key=x+','+y+'|'+S.queue.length+'|'+rh+'|'+S.buildings.length;
+  var key=x+','+y+'|'+planStateHash();
   if(_roadPlanCache.key!==key){ _roadPlanCache.key=key; _roadPlanCache.plan=planRoadToTile(x,y); }
   return _roadPlanCache.plan;
 }
@@ -368,6 +408,25 @@ function planRoadToTile(x,y){
   var distF=roadDistField(null);
   if(distF[y][x]===0) return [];
   return planFromField(distF,x,y,null);
+}
+/* Skład sam tworzy sieć, więc auto-droga do starego składu nie jest
+   warunkiem użyteczności. Warunkiem jest miejsce, z którego da się
+   wyprowadzić drogi i obsłużyć okolicę: co najmniej dwa odkryte,
+   drogowe pola przy footprintcie. Zwraca też sygnały jakości do
+   punktacji sugerowanych miejsc (popielisko/złoże w pobliżu). */
+function warehouseAccessInfo(x,y){
+  var exclude=[x,y], roadable=0, sandNear=0, depositNear=0;
+  adjacentTiles(x,y).forEach(function(t){
+    if(roadableTile(t[0],t[1],exclude)) roadable++;
+  });
+  for(var yy=y-4;yy<=y+5;yy++)for(var xx=x-4;xx<=x+5;xx++){
+    if(!inMap(xx,yy)) continue;
+    if(typeof fogExplored==='function'&&!fogExplored(xx,yy)) continue;
+    if(isSand(xx,yy)) sandNear++;
+    if(spiceAmt[yy]&&spiceAmt[yy][xx]>=5) depositNear+=spiceAmt[yy][xx];
+  }
+  return {ok:roadable>=2,roadable:roadable,sandNear:sandNear,
+    depositNear:depositNear};
 }
 
 /* ---------- ścieżki (BFS) ---------- */

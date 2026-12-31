@@ -179,7 +179,7 @@ function buildingStatus(b){
   var s=(idle?(idle.icon+' Przestój: '+idle.label+'. '):'')+DEFS[b.type].desc+'. Budowa: '+DEFS[b.type].craft+'. ';
   if(b.type==='refinery') s+='Surowy: '+b.raw+' · w drodze: '+b.inRaw+' · gotowy: '+b.refined+'.';
   if(b.type==='wind') s+='Beczki do odbioru: '+b.barrels+'.';
-  if(b.type==='greenhouse') s+='Skrzynie kłosów: '+b.crates+'. Podlewanie: 2 wody/skrzynia.';
+  if(b.type==='greenhouse') s+='Skrzynie kłosów: '+b.crates+'. Podlewanie: 1 wody/skrzynia.';
   if(b.type==='bakery') s+='Kłosy w piekarni: '+b.grain+' · wypieki do odbioru: '+b.crates+'.';
   if(b.type==='quarry') s+='Bloki budulca do odbioru: '+b.blocks+'.';
   if(b.type==='warehouse') s+='Danina żaropyłu: '+S.spice+'/'+S.goal+' · budulec: '+Math.floor(S.stone)+' · woda: '+Math.floor(S.water)+' · żywność: '+Math.floor(S.food)+'.';
@@ -505,7 +505,7 @@ var HINTS={
   cistern:'<b>Cysterna:</b> +90 pojemności wody. Przy drodze.',
   quarry:'<b>Kamieniołom:</b> przy drodze. Daje budulec na budynki.',
   refinery:'<b>Huta:</b> przy drodze do składu. Przerabia surowy żaropył na daninę.',
-  greenhouse:'<b>Oranżeria:</b> przy drodze. Kłosy na żywność (podlewanie: 2 wody).',
+  greenhouse:'<b>Oranżeria:</b> przy drodze. Kłosy na żywność (podlewanie: 1 wody).',
   bakery:'<b>Piekarnia:</b> przy drodze. 1 skrzynia kłosów → 2 skrzynie żywności.',
   house:'<b>Chaty:</b> +2 tragarzy. Każdy poddany pije i je.',
   tower:'<b>Wieża rycerza:</b> przy składzie lub drodze. Okrąg = zasięg.',
@@ -569,8 +569,10 @@ function refreshPlaceBar(){
     state=ri?(ri.ok?'ok':'bad'):'';
     status=ri&&ri.ok?(ri.connected?'✓ Droga połączy się ze składem'
       :(rplan2&&rplan2.length?'✓ Trasa do składu: '+rplan2.length+' pól drogi'
-        :'✓ Droga dojdzie do sieci składu'))
+        :(rplan2?'✓ Połączy się zamówioną drogą'
+          :'⚠ Za daleko od sieci — stuknięcie nie wytyczy trasy, przeciągnij drogę ręcznie bliżej składu')))
       :(ri?'✗ Tu nie postawisz — '+ri.reason:'Stuknij pole, dokąd ma dojść droga');
+    if(ri&&ri.ok&&!ri.connected&&!rplan2) state='warn';
   } else if(S.tool==='demolish'){
     okB.hidden=true;
     status='Stuknij budynek, drogę albo plac budowy';
@@ -582,9 +584,12 @@ function refreshPlaceBar(){
     } else {
       var info=placementInfo(S.tool,at[0],at[1]);
       var plan=info.ok?cachedPlanAutoRoad(S.tool,at[0],at[1]):null;
-      state=!info.ok?'bad':((info.connected===false&&!plan)?'warn':'ok');
+      var accessBad=info.ok&&S.tool==='warehouse'&&
+        !warehouseAccessInfo(at[0],at[1]).ok;
+      state=!info.ok?'bad':(((info.connected===false&&!plan)||accessBad)?'warn':'ok');
       var waterLeft=S.water-(DEFS[S.tool].cost||0);
-      var reserveWarn=info.ok&&waterLeft<18;
+      var reserveNeed=Math.max(18,Math.ceil(peopleCount()*1.5));
+      var reserveWarn=info.ok&&waterLeft<reserveNeed;
       if(reserveWarn&&state==='ok') state='warn';
       var routeInfo=info.ok?ghostRouteInfo(S.tool,at[0],at[1]):null;
       var routeTxt=routeInfo&&routeInfo.path.length>1
@@ -593,9 +598,12 @@ function refreshPlaceBar(){
         : '';
       status=!info.ok?'✗ Tu nie postawisz — '+info.reason
         :(reserveWarn?'⚠ Zostanie '+Math.max(0,Math.floor(waterLeft))+' wody — rezerwa na picie!'
+          :(accessBad?'⚠ Skład bez wyjść drogowych — wybierz miejsce z drogową skałą obok'
           :(plan&&plan.length?'✓ Droga dociągnie się sama: '+plan.length+' pól'
-          :(info.connected===false?'⚠ Za daleko od dróg — budynek stanie bezczynnie'
-            :'✓ Przy drodze do składu')))+routeTxt;
+          :(info.connected===false
+            ?(plan?'✓ Połączy się zamówioną drogą'
+              :'⚠ Za daleko od dróg — budynek stanie bezczynnie')
+            :'✓ Przy drodze do składu'))))+routeTxt;
       /* przycisk mówi, co zrobi pierwsze stuknięcie: na złym polu
          nie udaje budowy, tylko prowadzi ducha na dobre miejsce */
       okB.textContent=!info.ok?'⟳ Znajdź dobre miejsce'
@@ -819,7 +827,7 @@ function refreshLogisticsExtras(){
   }
 }
 function setHudText(elm,txt){ if(elm&&elm._ht!==txt){ elm._ht=txt; elm.textContent=txt; } }
-function setHudWidth(elm,pct){ var v=Math.round(pct)+'%'; if(elm&&elm._hw!==v){ elm._hw=v; elm.style.width=v; } }
+function setHudWidth(elm,pct){ var v=(Math.round(pct*10)/10)+'%'; if(elm&&elm._hw!==v){ elm._hw=v; elm.style.width=v; } }
 /* Diagnostyka łańcucha daniny: chip nie może mówić „zbuduj hutę”,
    gdy huty już stoją, ani milczeć, gdy produkcja stoi. Zwraca jeden
    konkretny powód i następny krok; `severe` przebija cele budowy,
@@ -880,6 +888,49 @@ function tributeDiagnosis(spiceRate){
   return {txt:'⛏ Złoże jest osiągalne, ale zbiór jeszcze nie ruszył — sprawdź priorytet daniny w Logistyce i drogę huty do składu ('+
     S.spice+'/'+S.goal+')',at:at,severe:true};
 }
+/* Diagnoza pętli wody: sam komunikat „woda się kończy” nie mówi,
+   czy brakuje wieży, drogi, tragarza, miejsca w zbiorniku, czy
+   beczki czekają w pełnym buforze. Chip pokazuje jeden powód. */
+function waterDiagnosis(waterRate){
+  if(!S||!S.started||S.over||S.water>=42) return null;
+  var winds=buildingsOf('wind');
+  var connected=winds.filter(function(b){return buildingConnected(b);});
+  var queued=S.queue.some(function(q){
+    return q.kind==='building'&&(q.type==='wind'||q.type==='cistern');
+  });
+  var eta=(waterRate!=null&&waterRate<-1)
+    ? ' · koniec '+fmtEta(S.water/-waterRate) : '';
+  var head='💧 Woda: '+Math.floor(S.water)+eta+' — ';
+  if(!winds.length&&!queued)
+    return {txt:head+'zbuduj wieżę rosy przy drodze',tool:'wind',crisis:true};
+  if(winds.length&&!connected.length)
+    return {txt:head+'wieża rosy bez drogi do składu — dociągnij drogę',
+      tool:'road',at:[winds[0].x+0.5,winds[0].y+0.5],crisis:true};
+  var barrels=0,fullBuffers=0;
+  connected.forEach(function(b){
+    barrels+=Math.max(0,(b.barrels||0)-(b.resB||0));
+    if((b.barrels||0)>=3) fullBuffers++;
+  });
+  var waterJobs=S.porters.filter(function(p){
+    return p.job&&p.job.kind==='water';
+  }).length;
+  var at=connected.length?[connected[0].x+0.5,connected[0].y+0.5]:null;
+  if(S.water>=waterCap()-8)
+    return {txt:head+'zbiorniki prawie pełne — cysterna zwiększy zapas na budowę',
+      tool:'cistern',at:at,crisis:S.water<24};
+  if(barrels>0&&!waterJobs)
+    return {txt:head+'beczki czekają przy wieży ('+barrels+'), ale żaden tragarz ich nie niesie — postaw chaty albo ustaw priorytet wody',
+      tool:'house',at:at,crisis:true};
+  if(fullBuffers&&waterJobs)
+    return {txt:head+'bufor wieży pełny — tragarze są wąskim gardłem, chaty albo druga wieża przy składzie pomogą',
+      tool:'house',at:at,crisis:S.water<30};
+  if(S.water<30)
+    return {txt:head+(connected.length
+      ? 'wieża produkuje, ale zapas spada — druga wieża albo cysterna przed kolejną budową'
+      : 'budowa wody jest w kolejce — chroń rezerwę na picie'),
+      tool:connected.length?'wind':null,at:at,crisis:true};
+  return null;
+}
 function updateHUD(){
   if(typeof renderQuickTools==='function') renderQuickTools();
   var cap=waterCap(), people=peopleCount();
@@ -911,14 +962,27 @@ function updateHUD(){
   setHudText(el.rStoneSub,quarries?('kamieniołomów: '+quarries):'kamieniołom daje budulec');
   var raw=0,ref=0,inRaw=0;
   buildingsOf('refinery').forEach(function(r){raw+=r.raw;ref+=r.refined;inRaw+=r.inRaw;});
-  setHudText(el.rSpiceSub,'surowy '+raw+' · droga '+inRaw+' · gotowy '+ref+
-    (spiceRate!=null&&S.spice<S.goal
-      ? (spiceRate>0.8?(' · danina '+fmtEta((S.goal-S.spice)/spiceRate))
-        : (S.flags.firstSpice?' · ⚠ dostawy stoją':''))
-      : ''));
+  var rivalHud='';
+  if(S.opponent!=='none'){
+    var rivalLead=Math.floor(S.spice-S.rival.spice);
+    rivalHud=' · ♞ rywal '+Math.floor(S.rival.spice)+'/'+S.goal+
+      (S.rival.raceLocked?' · wyścig rozstrzygnięty'
+        :(S.rival.convoyT>0?' · karawana '+Math.ceil(S.rival.convoyT)+' s'
+          :(rivalLead>0?' · prowadzisz o '+rivalLead
+            :(rivalLead<0?' · rywal prowadzi o '+(-rivalLead):' · remis'))));
+  }
+  var missionNow=S.mission?missionById(S.mission):null;
+  var tributeReadyTxt=(S.spice>=S.goal&&missionNow&&!missionMainDone(missionNow))
+    ? '✓ danina gotowa — dokończ cele; banici mogą ją ukraść'
+    : 'surowy '+raw+' · droga '+inRaw+' · gotowy '+ref+
+      (spiceRate!=null&&S.spice<S.goal
+        ? (spiceRate>0.8?(' · danina '+fmtEta((S.goal-S.spice)/spiceRate))
+          : (S.flags.firstSpice?' · ⚠ dostawy stoją':''))
+        : '');
+  setHudText(el.rSpiceSub,tributeReadyTxt+rivalHud);
   setHudText(el.rFood,Math.floor(S.food)+'/'+foodCap()+trendArrow('food',2));
   setHudWidth(el.foodFill,clamp(S.food/foodCap()*100,0,100));
-  setHudText(el.rFoodSub,S.food<=0?'⚠ głód — morale spada':
+  setHudText(el.rFoodSub,S.food<=0?'⚠ głód — praca '+Math.round(workFactor()*100)+'%, wojsko wolniejsze, brak leczenia':
     (foodRate==null?('żywność: −'+people+' / 26 s'):
     (foodRate<-1?('⚠ '+fmtRate(foodRate)+' · koniec '+fmtEta(S.food/-foodRate)):
       (fmtRate(foodRate)+' · jedzenie −'+people+'/26 s'))));
@@ -927,10 +991,13 @@ function updateHUD(){
   el.resWater.classList.toggle('crisis0',S.water<=0&&S.started);
   setHudText(el.rPop,people+' · '+Math.round(S.morale)+'%');
   setHudText(el.rPopSub,'tragarzy: '+S.porters.length+' · tempo pracy '+Math.round(workFactor()*100)+'%'+(S.respawn.length?' · następca w drodze':''));
-  setHudText(el.rNoise,Math.round(S.noise)+'%');
+  setHudText(el.rNoise,Math.round(clamp(S.noise,0,100))+'%');
   setHudWidth(el.noiseFill,clamp(S.noise,0,100));
   setHudText(el.rNoiseSub,S.worm.state==='hunt'?'RYJOWIEC POLUJE!':(S.worm.state==='stir'?'popielisko drży — ryjowiec się budzi!':
-    (S.worm.state==='leave'?'ryjowiec odchodzi':(S.noise>=45?'ryjowiec nasłuchuje':'ryjowiec śpi'))));
+    (S.harvestPaused?'zbiór wstrzymany — wraca przy 55%'
+      :(S.worm.state==='leave'?'ryjowiec odchodzi'
+        :(S.noise>=55?'ryjowiec nasłuchuje — drżenie przy 70%'
+          :(S.noise>=45?'ryjowiec nasłuchuje':'ryjowiec śpi'))))));
   el.resNoise.classList.toggle('alarm',S.noise>=70||S.worm.state==='hunt');
   TOOL_ORDER.forEach(function(t){
     var cant=(DEFS[t].cost>0&&S.water<DEFS[t].cost)||((DEFS[t].stone||0)>S.stone);
@@ -1105,11 +1172,23 @@ function updateHUD(){
       :(people>0?S.food/(people*60/26):999);
     var hasBakery=buildingsOf('bakery').length>0||
       S.queue.some(function(q){return q.kind==='building'&&q.type==='bakery';});
-    if(S.water<18){
-      var windB0=buildingsOf('wind')[0];
-      var wEta0=(waterRate!=null&&waterRate<-1)?(' · koniec '+fmtEta(S.water/-waterRate)):'';
-      nextGoal=windB0?{txt:'💧 Woda się kończy ('+Math.floor(S.water)+wEta0+') — sprawdź wieżę rosy i tragarzy',at:[windB0.x+0.5,windB0.y+0.5],crisis:true}
-        :{txt:'💧 Woda się kończy ('+Math.floor(S.water)+wEta0+') — zbuduj wieżę rosy przy drodze',tool:'wind',crisis:true};
+    var waterDiag=waterDiagnosis(waterRate);
+    if(S.water<24&&waterDiag){
+      nextGoal=waterDiag;
+    } else if(S.food<=0){
+      var gh0=buildingsOf('greenhouse')[0], bk0=buildingsOf('bakery')[0];
+      nextGoal=gh0?{txt:'🍞 Głód — praca '+Math.round(workFactor()*100)+
+          '%, wojsko wolniejsze, brak leczenia. Sprawdź oranżerię'+
+          (bk0?' i piekarnię':' albo zbuduj piekarnię')+' przy drodze',
+          tool:bk0?null:'bakery',at:[gh0.x+0.5,gh0.y+0.5],crisis:true}
+        :{txt:'🍞 Głód — praca '+Math.round(workFactor()*100)+
+          '%, wojsko wolniejsze, brak leczenia. Zbuduj oranżerię przy drodze',
+          tool:'greenhouse',crisis:true};
+    } else if(S.opponent!=='none'&&!S.rival.raceLocked&&
+        S.rival.spice>=S.goal*0.75&&S.rival.spice>S.spice){
+      nextGoal={txt:'♞ Rywal prowadzi: '+Math.floor(S.rival.spice)+'/'+S.goal+
+        ' przeciw twoim '+S.spice+' — przyspiesz hutę, tragarzy i priorytet daniny',
+        at:refB?[refB.x+0.5,refB.y+0.5]:null,crisis:true};
     } else if(hasRef&&!hasGh&&(S.food<34||foodEtaMin<2.5)){
       /* wczesne ostrzeżenie z testu misji 2: chip kazał stawiać chaty,
          a dopiero przy żywności <10 mówił o oranżerii, gdy morale już
@@ -1125,11 +1204,8 @@ function updateHUD(){
       nextGoal=Object.assign({},diagnosis,{crisis:true});
     } else if(disc) nextGoal={txt:'⛓ '+DEFS[disc.type].name+' bez drogi — dociągnij drogę do składu',
       tool:'road',at:[disc.x+0.5,disc.y+0.5],crisis:true};
-    else if(S.water<24){
-      var windB=buildingsOf('wind')[0];
-      var wEta=(waterRate!=null&&waterRate<-1)?(' · koniec '+fmtEta(S.water/-waterRate)):'';
-      nextGoal=windB?{txt:'💧 Woda się kończy ('+Math.floor(S.water)+wEta+') — sprawdź wieżę rosy i tragarzy',at:[windB.x+0.5,windB.y+0.5],crisis:true}
-        :{txt:'💧 Woda się kończy ('+Math.floor(S.water)+wEta+') — zbuduj wieżę rosy przy drodze',tool:'wind',crisis:true};
+    else if(waterDiag&&waterDiag.crisis){
+      nextGoal=waterDiag;
     } else if(S.food<10){
       var ghB=buildingsOf('greenhouse')[0]||buildingsOf('bakery')[0];
       nextGoal=ghB?{txt:'🍞 Żywność się kończy — sprawdź oranżerię i piekarnię',at:[ghB.x+0.5,ghB.y+0.5],crisis:true}
@@ -1159,6 +1235,13 @@ function updateHUD(){
   /* dock ★ liczony PO chipie — ta sama podpowiedź w obu miejscach */
   if(typeof renderQuickTools==='function') renderQuickTools();
   syncChips();
+  /* sugerowane miejsca nie mogą zostać po zmianie kolejki, dróg,
+     budynków, mgły, zasobów ani po przesunięciu kadru */
+  if(S.tool&&S.tool!=='road'&&S.tool!=='demolish'&&
+     typeof placeSpotSignature==='function'&&
+     performance.now()-placeTilesAt>700&&
+     placeSpotSignature()!==placeSpotsKey)
+    refreshPlaceTiles();
   refreshPlaceBar(); refreshOrderBar();
   /* wybrany obiekt — opis i portret odświeżane na żywo */
   var portraitEl=document.getElementById('selPortrait');
@@ -1292,6 +1375,11 @@ function resize(force){
     h=clamp(window.innerHeight-(w<=700?158:106)-bp,320,window.innerHeight*0.90);
   }
   if(!force&&lastStageW&&Math.abs(w-lastStageW)<2&&Math.abs(h-lastStageH)<28) return;
+  var preserveCam=null;
+  if(typeof S!=='undefined'&&S&&S.started&&lastStageW&&
+     typeof camTargetCenterWorld==='function'){
+    preserveCam={world:camTargetCenterWorld(),tilePx:TW*cam.tz};
+  }
   lastStageW=w; lastStageH=h;
   TW=tw; TH=TW/2;
   STAGE_W=w; STAGE_H=h;
@@ -1306,7 +1394,10 @@ function resize(force){
   OY=h*0.53;
   bgGrad=ctx.createLinearGradient(0,0,0,h);
   bgGrad.addColorStop(0,'#3a2440'); bgGrad.addColorStop(0.45,'#2c1c30'); bgGrad.addColorStop(1,'#1a1020');
-  clampCam();
+  if(typeof _safeRectCache!=='undefined') _safeRectCache=null;
+  if(preserveCam&&typeof camSetTargetCenterWorld==='function')
+    camSetTargetCenterWorld(preserveCam.world,preserveCam.tilePx/Math.max(1,TW));
+  else clampCam();
   /* zmiana rozmiaru canvasu czyści go do przezroczystości (widać
      samo ciemne tło CSS canvasu = „czarna plansza” przy żywym
      HUD). Pętla pod nakładką rysuje rzadko, a na telefonie rAF

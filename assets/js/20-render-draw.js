@@ -526,10 +526,14 @@ function draw(){
     ctx.strokeRect(bx0,by0,bx1-bx0,by1-by0); ctx.setLineDash([]);
   }
   /* złota godzina jak na grafice intro + mgiełka + winieta: jedna
-     wypieczona warstwa zamiast czterech pełnoekranowych gradientów */
-  safeLayer('atmosphere',function(){
-    ctx.drawImage(atmosphereOverlay(),0,0,STAGE_W,STAGE_H);
-  },false);
+     wypieczona warstwa zamiast czterech pełnoekranowych gradientów.
+     Gdy telefon już przycina (drawMsEma>16 ms), winieta jest
+     pierwszą warstwą do zdjęcia — to pełnoekranowy overdraw
+     czysto dekoracyjny, a płynność ważniejsza od mgiełki. */
+  if(!(PERF_MOBILE&&typeof drawMsEma!=='undefined'&&drawMsEma>16))
+    safeLayer('atmosphere',function(){
+      ctx.drawImage(atmosphereOverlay(),0,0,STAGE_W,STAGE_H);
+    },false);
   if(S.worm&&S.worm.state==='hunt'){
     ctx.fillStyle='rgba(255,60,35,'+(0.08+0.05*Math.sin(S.t*7))+')';
     ctx.fillRect(0,0,STAGE_W,STAGE_H);

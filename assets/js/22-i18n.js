@@ -85,7 +85,7 @@ var EN_DICT={
 '🎲 Losuj':'🎲 Random','Kod ducha rywala (multiplayer asynchroniczny)':'Rival ghost code (asynchronous multiplayer)',
 'Wczytaj kod':'Load code',
 '⚔ Najazd banitów (40)':'⚔ Bandit raid (40)','◉ Pobudka ryjowca (30)':'◉ Wake the burrower (30)',
-'✦ Danina rywala +4 (25)':'✦ Rival tribute +6 (25)','♞ Uczta rycerzy: morale rywala':'♞ Knights’ feast: rival morale',
+'✦ Danina rywala +4 (25)':'✦ Rival tribute +4 (25)','♞ Uczta rycerzy: morale rywala':'♞ Knights’ feast: rival morale',
 'Logistyka lenna':'Colony logistics','Tragarze czekają na zadania.':'Porters are waiting for jobs.',
 '⚖ Równowaga':'⚖ Balance','💧 Najpierw woda':'💧 Water first','🌾 Najpierw żywność':'🌾 Food first',
 '✦ Najpierw danina':'✦ Tribute first','Zasady lenna':'Colony rules','Jesteś':'You are a',
@@ -625,7 +625,7 @@ Object.assign(EN_DICT,{
 '3. Łańcuchy produkcji i tragarze':'3. Production chains and porters','Łańcuch':'Chain','Zasada':'Rule',
 'Żaropył (danina)':'Emberdust (tribute)',
 'Tragarz zbiera 5 surowca z pola → huta przerabia 5 surowca na 5 gotowego żaropyłu (ok. 7,5 s) → tragarz zanosi 5 do składu. Tylko żaropył w składzie liczy się do daniny.':'A porter gathers 5 raw from a field → the smelter refines 5 raw into 5 finished emberdust (~7.5 s) → a porter carries 5 to the store. Only emberdust in the store counts toward the tribute.',
-'Wieża rosy daje beczkę 8 wody co ok. 10 s (maks. 2 czekające). Cysterna +90 pojemności, skład +60, baza 80.':'A dew tower yields a barrel of 8 water every ~10 s (max 2 waiting). Cistern +90 capacity, store +60, base 80.',
+'Wieża rosy daje beczkę 8 wody co ok. 10 s (maks. 3 czekające). Cysterna +90 pojemności, skład +60, baza 80.':'A dew tower yields a barrel of 8 water every ~10 s (max 3 waiting). Cistern +90 capacity, store +60, base 80.',
 'Oranżeria: skrzynia kłosów co ok. 14 s, podlewanie 1 wody. Bez piekarni kłosy = 7 żywności w składzie. Piekarnia: 1 skrzynia kłosów → 2 skrzynie żywności (po 7), ok. 9 s.':'Greenhouse: a crate of grain ears every ~14 s, irrigation 1 water. Without a bakery, grain ears = 7 food in the store. Bakery: 1 crate of grain ears → 2 crates of food (7 each), ~9 s.',
 'Kamieniołom: blok 4 kamienia co ok. 16 s (maks. 2 czekające).':'Quarry: a block of 4 stone every ~16 s (max 2 waiting).',
 'Tragarze':'Porters',
@@ -780,7 +780,7 @@ Object.assign(EN_DICT,{
 'na skale przy drodze. Daje wodę w beczkach.':'on rock by a road. Gives water in barrels.',
 'przy drodze. Daje budulec na budynki.':'by a road. Gives stone for buildings.',
 'przy drodze do składu. Przerabia surowy żaropył na daninę.':'by a road to the store. Turns raw emberdust into tribute.',
-'przy drodze. Kłosy na żywność (podlewanie: 2 wody).':'by a road. Grain ears for food (watering: 2 water).',
+'przy drodze. Kłosy na żywność (podlewanie: 1 wody).':'by a road. Grain ears for food (watering: 1 water).',
 'przy drodze. 1 skrzynia kłosów → 2 skrzynie żywności.':'by a road. 1 crate of grain ears → 2 crates of food.',
 '+2 tragarzy. Każdy poddany pije i je.':'+2 porters. Every subject drinks and eats.',
 'klikaj lub przeciągaj po drogach i budynkach.':'click or drag over roads and buildings.',
@@ -1578,6 +1578,59 @@ EN_PATTERNS.unshift(
  [/· Akt ([IVX]+)/g,'· Act $1'],
  [/Akt ([IVX]+)/g,'Act $1']
 );
+
+/* komunikaty priorytetów kampanii 3–10: auto-droga, rywal, woda,
+   głód i hałas. Wzorce szczegółowe przed terminami ogólnymi. */
+EN_PATTERNS.unshift([/👥 Gracze: ([\d ]+) · wizyty: ([\d ]+)/g,'👥 Players: $1 · visits: $2']);
+EN_DICT['⚠ To miejsce nie ma pewnego połączenia drogowego. Stuknij ✓ Postaw tylko, jeśli świadomie chcesz budynek bezczynny do czasu dociągnięcia drogi.']=
+  '⚠ This spot has no reliable road connection. Tap ✓ Build only if you deliberately want an idle building until a road reaches it.';
+EN_PATTERNS.unshift(
+ [/✓ Połączy się zamówioną drogą/g,'✓ Will connect via the queued road'],
+ [/⚠ Za daleko od sieci — stuknięcie nie wytyczy trasy, przeciągnij drogę ręcznie bliżej składu/g,'⚠ Too far from the network — a tap will not route it; drag a road manually closer to the store'],
+ [/⚠ Skład bez wyjść drogowych — wybierz miejsce z drogową skałą obok/g,'⚠ Store without road exits — choose a spot with roadable rock beside it'],
+ [/⚠ To miejsce nie ma pewnego połączenia drogowego\. Stuknij ✓ Postaw tylko, jeśli świadomie chcesz budynek bezczynny do czasu dociągnięcia drogi\./g,'⚠ This spot has no reliable road connection. Tap ✓ Build only if you deliberately want an idle building until a road reaches it.'],
+ [/✓ To pole jest już połączone z siecią składu albo droga jest zamówiona\./g,'✓ This tile is already connected to the store network or its road is queued.'],
+ [/Tu nie postawisz drogi — (.+)\./g,'Cannot lay a road here — $1.'],
+ [/Zamówiono: (.+) — połączy się zamówioną drogą\. Budowniczy rusza\./g,'Ordered: $1 — it will connect via the queued road. The builder sets out.'],
+ [/Zamówiono: (.+) — UWAGA: skład bez wyjść drogowych\. Dociągnij drogi do odkrytej skały obok, inaczej sieć składu będzie bezużyteczna!/g,'Ordered: $1 — WARNING: store without road exits. Extend roads to discovered rock beside it or its network will be useless!'],
+ [/✓ danina gotowa — dokończ cele; banici mogą ją ukraść/g,'✓ tribute ready — finish the goals; bandits can steal it'],
+ [/· ♞ rywal (\d+)\/(\d+) · wyścig rozstrzygnięty/g,'· ♞ rival $1/$2 · race decided'],
+ [/· ♞ rywal (\d+)\/(\d+) · karawana (\d+) s/g,'· ♞ rival $1/$2 · caravan $3 s'],
+ [/· ♞ rywal (\d+)\/(\d+) · prowadzisz o (\d+)/g,'· ♞ rival $1/$2 · you lead by $3'],
+ [/· ♞ rywal (\d+)\/(\d+) · rywal prowadzi o (\d+)/g,'· ♞ rival $1/$2 · rival leads by $3'],
+ [/· ♞ rywal (\d+)\/(\d+) · remis/g,'· ♞ rival $1/$2 · tied'],
+ [/✦ Danina zgromadzona przed rywalem — wyścig rozstrzygnięty\. Dokończ cele misji i strzeż składu przed kradzieżą\./g,'✦ Tribute gathered before the rival — the race is decided. Finish the mission goals and guard the store against theft.'],
+ [/⚠ Danina spadła poniżej celu — wyścig z rywalem znów trwa!/g,'⚠ Tribute fell below the goal — the race with the rival is on again!'],
+ [/♞ Rywal ma (\d+)\/(\d+) daniny \((\d+)%\) — prowadzisz o (\d+)\./g,'♞ The rival has $1/$2 tribute ($3%) — you lead by $4.'],
+ [/♞ Rywal ma (\d+)\/(\d+) daniny \((\d+)%\) — rywal prowadzi o (\d+)\./g,'♞ The rival has $1/$2 tribute ($3%) — the rival leads by $4.'],
+ [/♞ Rywal blisko daniny: (\d+)\/(\d+) — przyspiesz hutę i tragarzy!/g,'♞ Rival close to the tribute: $1/$2 — speed up the smelter and porters!'],
+ [/♞ Rywal prowadzi: (\d+)\/(\d+) przeciw twoim (\d+) — przyspiesz hutę, tragarzy i priorytet daniny/g,'♞ The rival leads: $1/$2 against your $3 — speed up the smelter, porters and tribute priority'],
+ [/(?:✦ )?Danina rywala \+4, karawana 20 s \((\d+)\) \//g,'✦ Rival tribute +4, caravan 20 s ($1) /'],
+ [/✦ Karawana daniny w drodze: (\d+) s/g,'✦ Tribute caravan on its way: $1 s'],
+ [/· karawana daniny w drodze: (\d+) s/g,'· tribute caravan on its way: $1 s'],
+ [/💧 Woda: (\d+) · koniec za ~([\d.,]+) min — /g,'💧 Water: $1 · runs out in ~$2 min — '],
+ [/💧 Woda: (\d+) · koniec za <1 min — /g,'💧 Water: $1 · runs out in <1 min — '],
+ [/💧 Woda: (\d+) — /g,'💧 Water: $1 — '],
+ [/zbuduj wieżę rosy przy drodze/g,'build a dew tower by a road'],
+ [/wieża rosy bez drogi do składu — dociągnij drogę/g,'dew tower without a road to the store — connect a road'],
+ [/zbiorniki prawie pełne — cysterna zwiększy zapas na budowę/g,'tanks nearly full — a cistern will increase the building reserve'],
+ [/beczki czekają przy wieży \((\d+)\), ale żaden tragarz ich nie niesie — postaw chaty albo ustaw priorytet wody/g,'barrels wait by the tower ($1), but no porter is carrying them — build cottages or set water priority'],
+ [/bufor wieży pełny — tragarze są wąskim gardłem, chaty albo druga wieża przy składzie pomogą/g,'the tower buffer is full — porters are the bottleneck; cottages or a second tower by the store will help'],
+ [/wieża produkuje, ale zapas spada — druga wieża albo cysterna przed kolejną budową/g,'the tower produces, but reserves are falling — a second tower or cistern before the next building'],
+ [/budowa wody jest w kolejce — chroń rezerwę na picie/g,'water construction is queued — protect the drinking reserve'],
+ [/🍞 Głód — praca (\d+)%, wojsko wolniejsze, brak leczenia\. Sprawdź oranżerię i piekarnię przy drodze/g,'🍞 Hunger — work $1%, troops slower, no healing. Check the greenhouse and bakery by a road'],
+ [/🍞 Głód — praca (\d+)%, wojsko wolniejsze, brak leczenia\. Sprawdź oranżerię albo zbuduj piekarnię przy drodze/g,'🍞 Hunger — work $1%, troops slower, no healing. Check the greenhouse or build a bakery by a road'],
+ [/🍞 Głód — praca (\d+)%, wojsko wolniejsze, brak leczenia\. Zbuduj oranżerię przy drodze/g,'🍞 Hunger — work $1%, troops slower, no healing. Build a greenhouse by a road'],
+ [/⚠ głód — praca (\d+)%, wojsko wolniejsze, brak leczenia/g,'⚠ hunger — work $1%, troops slower, no healing'],
+ [/🍞 Głód — praca i wojsko zwalniają, ranni się nie leczą\. Oranżeria i piekarnia przy drodze!/g,'🍞 Hunger — work and troops slow down, the wounded do not heal. Greenhouse and bakery by a road!'],
+ [/🍞 Głód: morale spada, praca i szkolenie zwalniają, wojsko maszeruje wolniej i ranni się nie leczą\. Zbuduj oranżerię przy drodze!/g,'🍞 Hunger: morale falls, work and training slow down, troops march slower and the wounded do not heal. Build a greenhouse by a road!'],
+ [/🍞 Żywność wraca do składów — głód ustępuje, morale i tempo pracy odbudują się\./g,'🍞 Food is returning to the stores — hunger recedes, morale and work pace will recover.'],
+ [/zbiór wstrzymany — wraca przy 55%/g,'gathering paused — resumes at 55%'],
+ [/ryjowiec nasłuchuje — drżenie przy 70%/g,'the burrower listens — trembling at 70%'],
+ [/Za głośno na popielisku — zbieracze wracają na skałę, a zbiór stoi, aż hałas spadnie do 55%\./g,'Too loud on the ashlands — gatherers return to the rock and gathering stops until noise falls to 55%.'],
+ [/Ciszej na popielisku\. Zbieracze wracają po żaropył\./g,'Quieter on the ashlands. Gatherers return for emberdust.']
+);
+
 /* terminy dla fragmentów i zdań spoza słownika (dłuższe najpierw) */
 var EN_TERMS=[
  ['maks.','max.'],['ogrodnik','gardener'],['cysternę','cistern'],['budowę','building'],['osiedl','settle'],['nigdy','never'],

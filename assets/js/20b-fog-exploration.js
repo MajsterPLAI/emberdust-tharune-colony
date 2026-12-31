@@ -229,10 +229,21 @@ function fogWritePixel(x,y){
        różnica wobec jasnego zasięgu wzroku ma być oczywista na
        telefonie — wcześniej alfa 92 zlewała pamięć z widokiem
        i mgła wyglądała na zgubioną */
-    d[o]=12+h*8; d[o+1]=11+h*7; d[o+2]=28+h*10; d[o+3]=158;
+    d[o]=22+h*9; d[o+1]=16+h*7; d[o+2]=30+h*10; d[o+3]=158;
   } else {
-    /* nieodkryte: pełna czerń mgły, teren i wrogowie niewidoczni */
-    d[o]=5+h*7; d[o+1]=5+h*6; d[o+2]=12+h*9; d[o+3]=255;
+    /* nieodkryte: alfa 255 nadal kryje teren i wrogów w całości,
+       ale kolor to ciepły popiół z dryfami i rzadkimi iskrami
+       żaropyłu, nie czysta czerń — na pionowym telefonie dolna
+       trzecia część kadru i widok całej mapy tonęły w czarnym
+       prostokącie, choć pod mgłą jest dolina z tła. Wzór liczy
+       się tylko przy wypieku (hash + pasma dryfu), co klatkę
+       rysuje się ta sama warstwa co dotąd. */
+    var drift=0.5+0.5*Math.sin(x*0.31+y*0.19+1.7);
+    var ember=hash(x*5.3+9.1,y*3.7+4.2)>0.945?1:0;
+    d[o]=24+h*13+drift*9+ember*46;
+    d[o+1]=16+h*8+drift*5+ember*20;
+    d[o+2]=19+h*9+drift*4;
+    d[o+3]=255;
   }
 }
 function bakeFogCanvas(){
@@ -315,7 +326,16 @@ function drawFog(){
   ctx.imageSmoothingEnabled=true;
   ctx.transform((px[0]-p0[0])/FOG_TS,(px[1]-p0[1])/FOG_TS,
                 (py[0]-p0[0])/FOG_TS,(py[1]-p0[1])/FOG_TS,p0[0],p0[1]);
-  ctx.drawImage(fogCanvas,0,0);
+  /* tylko wycinek warstwy w kadrze (z marginesem kafla na miękką
+     krawędź): przy zbliżeniu na osadę cała warstwa mgły to kilka
+     razy większy prostokąt niż ekran telefonu, a GPU i tak
+     rasteryzuje go co klatkę */
+  var fsx=clamp((_viewMinX+0.2)*FOG_TS,0,fogCanvas.width);
+  var fsy=clamp((_viewMinY+0.2)*FOG_TS,0,fogCanvas.height);
+  var fsx2=clamp((_viewMaxX+1.8)*FOG_TS,0,fogCanvas.width);
+  var fsy2=clamp((_viewMaxY+1.8)*FOG_TS,0,fogCanvas.height);
+  if(fsx2>fsx&&fsy2>fsy)
+    ctx.drawImage(fogCanvas,fsx,fsy,fsx2-fsx,fsy2-fsy,fsx,fsy,fsx2-fsx,fsy2-fsy);
   ctx.restore();
 }
 /* zapis: odkryta ziemia jako ciąg znaków 0/1 (1,6 kB) */

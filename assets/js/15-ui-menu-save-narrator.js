@@ -505,6 +505,16 @@ function loadAutosave(){
     if(!S[k]||typeof S[k]!=='object') S[k]={}; });
   if(!S.rival||typeof S.rival!=='object')
     S.rival={spice:0,influence:34,strategy:'rozpoznanie',difficulty:1,thinkT:4,actT:14,feast:0};
+  ['spice','influence','difficulty','thinkT','actT','feast',
+   'tributeUses','tributeCd','convoyT'].forEach(function(k){
+    if(typeof S.rival[k]!=='number'||!isFinite(S.rival[k]))
+      S.rival[k]=(k==='influence'?34:(k==='difficulty'?1:0));
+  });
+  S.rival.raceLocked=!!S.rival.raceLocked;
+  S.rival.warn50=!!S.rival.warn50||S.rival.spice>=S.goal*0.50;
+  S.rival.warn75=!!S.rival.warn75||S.rival.spice>=S.goal*0.75;
+  S.rival.warn90=!!S.rival.warn90||S.rival.spice>=S.goal*0.90;
+  if(S.spice>S.goal) S.spice=S.goal;
   if(!S.metrics||typeof S.metrics!=='object')
     S.metrics={builds:0,roads:0,towers:0,economy:0,firstSpiceT:null,style:'nieznany',skill:0.5};
   if(!S.stats||typeof S.stats!=='object')
@@ -1159,3 +1169,35 @@ document.getElementById('introPause').addEventListener('click',function(){
   else if(a){ introPausedAt=0; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); this.textContent='❚❚ Pauza'; }
 });
 
+
+/* Licznik graczy/wizyt (darmowy, bez konta): Abacus hit counter.
+   Prywatność: wysyłamy wyłącznie nazwę licznika — bez cookies,
+   bez identyfikatorów, bez danych o grze. „Gracz” liczy się raz
+   na przeglądarkę (flaga localStorage), „wizyta” przy każdym
+   otwarciu menu. Gdy sieć/usługa niedostępna, linia znika po cichu. */
+(function visitCounter(){
+  var el=document.getElementById('visitStats');
+  if(!el||typeof fetch!=='function') return;
+  var base='https://abacus.jasoncameron.dev/hit/zaropyl-emberdust-tharune/';
+  var get='https://abacus.jasoncameron.dev/get/zaropyl-emberdust-tharune/';
+  function num(u){
+    return fetch(u,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer'})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){ return j&&typeof j.value==='number'?j.value:null; })
+      .catch(function(){ return null; });
+  }
+  var first=false;
+  try{
+    first=!localStorage.getItem('zaropyl-counted-v1');
+    if(first) localStorage.setItem('zaropyl-counted-v1','1');
+  }catch(e){}
+  Promise.all([
+    num(base+'visits'),
+    num((first?base:get)+'players')
+  ]).then(function(vals){
+    if(vals[0]==null&&vals[1]==null) return;
+    var fmt=function(n){ return n==null?'—':String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' '); };
+    el.textContent='👥 Gracze: '+fmt(vals[1])+' · wizyty: '+fmt(vals[0]);
+    el.hidden=false;
+  });
+})();

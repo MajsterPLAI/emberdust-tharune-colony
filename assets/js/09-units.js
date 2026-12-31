@@ -386,11 +386,13 @@ function jobPriority(kind){
   if(S.priority==='water'&&kind==='water') base-=22;
   if(S.priority==='food'&&(kind==='food'||kind==='grain')) base-=22;
   if(S.priority==='spice'&&(kind==='spice'||kind==='raw')) base-=22;
-  /* krytyczny bonus tylko przy prawdziwym kryzysie i gaśnie wraz
-     z zapasem — wcześniej woda <38 trzymała tragarzy z dala od hut
-     przez minuty i gotowa danina leżała nieodbierana */
+  /* Woda wchodzi do kolejki wcześniej niż dawniej: przy 42 zapasu
+     beczki nie czekają już za każdym zleceniem żywności, a przy 26
+     wyprzedzają surowiec. Rezerwa daniny poniżej chroni hutę przed
+     zagłodzeniem, więc wcześniejsza woda nie zatrzymuje wyścigu. */
   if(kind==='water'&&S.water<14) base-=45;
-  else if(kind==='water'&&S.water<26) base-=18;
+  else if(kind==='water'&&S.water<26) base-=32;
+  else if(kind==='water'&&S.water<42) base-=18;
   if((kind==='food'||kind==='grain')&&S.food<8) base-=40;
   else if((kind==='food'||kind==='grain')&&S.food<16) base-=16;
   if(kind==='stone'&&S.stone<6) base-=25;
@@ -404,7 +406,7 @@ function assignJobs(){
   ensureConn();
   var jobs=[];
   buildingsOf('refinery').forEach(function(rf){
-    if(!buildingConnected(rf)) return;
+    if(!buildingConnected(rf)||S.spice>=S.goal) return;
     var avail=Math.floor((rf.refined-rf.resR)/5);
     for(var i=0;i<avail;i++) jobs.push({kind:'spice',from:rf,to:nearestWarehouse(rf.x,rf.y)||warehouse});
   });
@@ -481,9 +483,10 @@ function assignJobs(){
       var idx=jobs.findIndex(function(j){return j.kind===kind;});
       if(idx>ki+1){ var jj=jobs.splice(idx,1)[0]; jobs.splice(ki+1,0,jj); }
     });
-  } else if(idle.length===2&&(S.priority==='water'||S.priority==='food')){
-    /* rezerwa daniny także przy dwóch wolnych: jeden niesie wodę
-       albo żywność, drugi nie pozwala łańcuchowi daniny stanąć */
+  } else if(idle.length===2){
+    /* rezerwa daniny także przy dwóch wolnych i każdym priorytecie:
+       jeden niesie wodę/żywność, drugi nie pozwala łańcuchowi
+       daniny stanąć tylko dlatego, że zapasy weszły w strefę alarmu */
     var sIdx=jobs.findIndex(function(j){return j.kind==='spice'||j.kind==='raw';});
     if(sIdx>1){ var sj=jobs.splice(sIdx,1)[0]; jobs.splice(1,0,sj); }
   }
@@ -648,8 +651,9 @@ function porterArrived(p){
       S.stone+=p.amount;
       floatText(p.x,p.y-0.6,'+4 budulca','#d8c8ec');
     } else if(p.cargo==='spice'){
-      S.spice+=p.amount; S.stats.loads++;
-      floatText(p.x,p.y-0.6,'+5 żaropyłu','#ff8f2e');
+      var spiceBefore=S.spice;
+      S.spice=Math.min(S.goal,S.spice+p.amount); S.stats.loads++;
+      floatText(p.x,p.y-0.6,'+'+Math.round(S.spice-spiceBefore)+' żaropyłu','#ff8f2e');
       if(!S.flags.firstSpice){ S.flags.firstSpice=true; S.metrics.firstSpiceT=S.t; log('Pierwszy żaropył w składzie kupieckim. Danina rośnie!'); }
       if(!S.flags.half&&S.spice>=S.goal/2){ S.flags.half=true; log('Połowa daniny: '+S.spice+'/'+S.goal+' żaropyłu.'); }
       heroXP(1); checkMilestones();
@@ -695,6 +699,23 @@ function dropJob(p){
   }
   p.job=null; p.cargo=null; p.amount=0; p.phase='idle'; p.path=[]; p.prevPhase=null;
 }
+/* 85% hałasu: nie tylko nowe zlecenia surowca gasną. Tragarze już
+   idący po żaropył albo kopiący oddają rezerwację złoża i wracają
+   ku hucie/składowi; niosący gotowy surowiec dokańczają dostawę,
+   bo ich ruch oddala ich od popieliska. */
+function retreatRawGatherers(){
+  S.porters.forEach(function(p){
+    if(!p.job||p.job.kind!=='raw') return;
+    if(p.phase!=='toRefinery'&&p.phase!=='toField'&&p.phase!=='harvesting')
+      return;
+    var home=p.job.to||firstBuilding('warehouse');
+    dropJob(p);
+    if(home){
+      var path=pathToBuilding(p,home,porterWalk);
+      if(path) setPath(p,path);
+    }
+  });
+}
 function updatePorter(p,dt){
   /* bezpiecznik zaklinowania: tragarz, który od 7 s prawie się nie rusza
      mimo trasy, przelicza drogę do celu albo oddaje zlecenie — inaczej
@@ -735,7 +756,7 @@ function updatePorter(p,dt){
       if(Math.abs(fdx)>0.12) p.dir=fdx>0?1:-1;
     }
     p.harvestT-=dt; p.bob+=dt*12;
-    S.noise+=1.7*S.noiseMul*dt;
+    S.noise=Math.min(100,S.noise+1.7*S.noiseMul*dt);
     /* cykl kopania: zamach, wbicie narzędzia, wyrwanie grudki —
        kurz, dźwięk i iskrzenie żaropyłu dokładnie w momencie wbicia */
     var prevDig=p.workPhase||0;
@@ -763,7 +784,7 @@ function updatePorter(p,dt){
         S.roadUse[_tk]=(S.roadUse[_tk]||0)+1;
       }
     }
-    if(isSand(Math.round(p.x),Math.round(p.y))) S.noise+=0.42*S.noiseMul*dt;
+    if(isSand(Math.round(p.x),Math.round(p.y))) S.noise=Math.min(100,S.noise+0.42*S.noiseMul*dt);
     if(followPath(p,dt,2.35*workFactor()*(inTerritory(p.x,p.y)?1.08:1)*(1+(bldFx().porter||0)))) porterArrived(p);
   } else if(p.job&&(p.phase==='toRefinery'||p.phase==='toField'||p.phase==='toPickup'||p.phase==='toDrop')){
     porterArrived(p);

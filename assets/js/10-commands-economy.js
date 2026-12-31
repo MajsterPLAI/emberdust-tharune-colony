@@ -109,8 +109,12 @@ function applyPlace(tool,x,y){
   pulse(x+0.5,y+0.5,'#ffd9a0');
   if(autoRoad&&autoRoad.length)
     log('Zamówiono: '+DEFS[tool].name+' + droga ×'+autoRoad.length+' dociągnie się sama do składu. Budowniczy rusza.');
-  else if(info.connected||(autoRoad&&autoRoad.length===0))
+  else if(info.connected)
     log('Zamówiono: '+DEFS[tool].name+'. Budowniczy rusza.');
+  else if(autoRoad&&autoRoad.length===0)
+    log('Zamówiono: '+DEFS[tool].name+' — połączy się zamówioną drogą. Budowniczy rusza.');
+  else if(tool==='warehouse'&&!warehouseAccessInfo(x,y).ok)
+    log('Zamówiono: '+DEFS[tool].name+' — UWAGA: skład bez wyjść drogowych. Dociągnij drogi do odkrytej skały obok, inaczej sieć składu będzie bezużyteczna!',true);
   else
     log('Zamówiono: '+DEFS[tool].name+' — UWAGA: za daleko od sieci dróg, automatyczna droga nie sięga. Dociągnij drogę ręcznie, inaczej budynek będzie stać bezczynnie!',true);
   return true;
@@ -190,7 +194,7 @@ function updateEconomy(dt){
     if(b.flash>0) b.flash-=dt;
     if(b.type==='wind'&&buildingConnected(b)){
       b.prodT-=dt*(1+(bldFx().prod||0));
-      if(b.prodT<=0){ b.prodT=10; if(b.barrels<2){ b.barrels++; floatText(b.x+0.5,b.y-0.4,'beczka wody','#35d8c6'); } }
+      if(b.prodT<=0){ b.prodT=10; if(b.barrels<3){ b.barrels++; floatText(b.x+0.5,b.y-0.4,'beczka wody','#35d8c6'); } }
     }
     if(b.type==='greenhouse'&&buildingConnected(b)){
       b.prodT-=dt*(1+(bldFx().prod||0));
@@ -264,8 +268,22 @@ function updateEconomy(dt){
   if(S.eatT>=26){
     S.eatT=0;
     if(S.food>0) S.food=Math.max(0,S.food-peopleCount()*(1-(bldFx().eatSave||0)));
-    else { log('Brak żywności — morale spada, praca zwalnia. Zbuduj oranżerię przy drodze!',true); }
-    if(S.food>0&&S.food<12) log('Jedzenia jest mało ('+Math.round(S.food)+'). Oranżeria musi nadążyć.',true);
+    if(S.food>0&&S.food<12&&!S.flags.foodLowWarned){
+      S.flags.foodLowWarned=true;
+      log('Jedzenia jest mało ('+Math.round(S.food)+'). Oranżeria musi nadążyć.',true);
+    }
+    if(S.food>=18) S.flags.foodLowWarned=false;
+  }
+  if(S.started&&S.food<=0&&!S.flags.hungerWarned){
+    S.flags.hungerWarned=true;
+    S.warnBanner={txt:'🍞 Głód — praca i wojsko zwalniają, ranni się nie leczą. Oranżeria i piekarnia przy drodze!',
+      at:(function(){var gh=firstBuilding('greenhouse')||firstBuilding('bakery');
+        return gh?[gh.x+0.5,gh.y+0.5]:null;})(),until:S.t+12};
+    log('🍞 Głód: morale spada, praca i szkolenie zwalniają, wojsko maszeruje wolniej i ranni się nie leczą. Zbuduj oranżerię przy drodze!',true);
+  }
+  if(S.flags.hungerWarned&&S.food>=12){
+    S.flags.hungerWarned=false;
+    log('🍞 Żywność wraca do składów — głód ustępuje, morale i tempo pracy odbudują się.');
   }
   if(S.water<=0){ S.thirst-=dt; if(S.thirst<=0) endGame(false); }
   else S.thirst=45;

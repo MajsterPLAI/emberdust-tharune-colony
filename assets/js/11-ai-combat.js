@@ -33,6 +33,7 @@ function updateWorm(dt){
        dokładnie 70/85/100% nie może zniknąć w tym samym ticku,
        zanim gra zdąży pokazać drżenie, wstrzymać zbiór albo
        zapamiętać, że telegraf ma skończyć się polowaniem */
+    S.noise=clamp(S.noise,0,100);
     var noisePeak=S.noise;
     S.noise=Math.max(0,S.noise-((sandPorters.length?0.55:1.75)+(bldFx().noiseDecay||0)+((S.mods&&S.mods.wormCalm)||0))*dt);
     if(noisePeak>=55&&!S.flags.noiseWarn55){
@@ -40,7 +41,11 @@ function updateWorm(dt){
       log('◉ Hałas '+Math.round(noisePeak)+'% — ryjowiec nasłuchuje. Przy 70% popielisko zacznie drżeć, przy 100% zapoluje.',true);
     }
     if(S.noise<40) S.flags.noiseWarn55=false;
-    if(!S.harvestPaused&&noisePeak>=85){ S.harvestPaused=true; log('Za głośno na popielisku — zbieracze wstrzymują zbiór, aż ryjowiec znów zaśnie.',true); }
+    if(!S.harvestPaused&&noisePeak>=85){
+      S.harvestPaused=true;
+      if(typeof retreatRawGatherers==='function') retreatRawGatherers();
+      log('Za głośno na popielisku — zbieracze wracają na skałę, a zbiór stoi, aż hałas spadnie do 55%.',true);
+    }
     if(S.harvestPaused&&S.noise<=55){ S.harvestPaused=false; log('Ciszej na popielisku. Zbieracze wracają po żaropył.'); }
     if(noisePeak>=100) w.huntPending=true;
     if(noisePeak>=70&&w.state==='sleep'){
@@ -418,7 +423,7 @@ function updateMilitary(dt){
   barracks.forEach(function(bk){
     var mine=S.soldiers.filter(function(s){return s.home===bk;}).length;
     if(mine>=3||S.soldiers.filter(function(x){return !x.hero;}).length>=barracks.length*3||!buildingConnected(bk)) return;
-    bk.trainT-=dt*(1+(bldFx().train||0));
+    bk.trainT-=dt*(1+(bldFx().train||0))*(S.food<=0?0.72:1);
     if(bk.trainT<=0){
       var def=UNIT_TYPES[S.trainType]||UNIT_TYPES.knight;
       if(S.food>=def.cost){
@@ -475,7 +480,7 @@ function updateMilitary(dt){
       } else {
         s.path=[]; settleUnit(s,dt);
         if(s.cool<=0){
-          s.cool=def2.cool; s.attackT=0.34;
+          s.cool=def2.cool/(S.food<=0?0.85:1); s.attackT=0.34;
           if(s.type==='archer'){
             launchProjectile(s.x,s.y,0.9,foe,8.5,def2.dmg+(s.dmgBonus||0),s);
             sfx('arrow',s.x,s.y,0.9);
@@ -602,7 +607,20 @@ function rivalAction(kind,byAI){
 function updateOpponent(dt){
   if(S.opponent==='none'||S.over) return;
   var r=S.rival;
+  /* Gracz pierwszy zgromadził daninę: wyścig jest rozstrzygnięty,
+     nawet jeśli cele wojskowe/budowlane misji jeszcze trwają.
+     Postęp i karawana rywala zamarzają; może nadal szkodzić
+     najazdem/hałasem, a kradzież poniżej celu wznawia wyścig. */
+  var raceLocked=S.spice>=S.goal;
+  if(raceLocked&&!r.raceLocked){
+    r.raceLocked=true;
+    log('✦ Danina zgromadzona przed rywalem — wyścig rozstrzygnięty. Dokończ cele misji i strzeż składu przed kradzieżą.');
+  } else if(!raceLocked&&r.raceLocked){
+    r.raceLocked=false;
+    log('⚠ Danina spadła poniżej celu — wyścig z rywalem znów trwa!',true);
+  }
   r.influence=Math.min(100,r.influence+1.10*dt);
+  if(raceLocked) return;
   if(r.tributeCd>0) r.tributeCd-=dt;
   if(r.convoyT>0){
     r.convoyT-=dt;
@@ -622,6 +640,19 @@ function updateOpponent(dt){
   if(S.opponent==='ai') r.spice=Math.min(S.goal,r.spice+rate*dt);
   else r.spice=Math.min(S.goal,r.spice+rate*0.45*dt); /* hot-seat: resztę robi gracz 2 */
   if(r.spice>=S.goal){ endGame(false,'rival'); return; }
+  [[0.50,'warn50'],[0.75,'warn75'],[0.90,'warn90']].forEach(function(th){
+    if(!r[th[1]]&&r.spice>=S.goal*th[0]){
+      r[th[1]]=true;
+      var leadTxt=S.spice>=r.spice
+        ? 'prowadzisz o '+Math.floor(S.spice-r.spice)
+        : 'rywal prowadzi o '+Math.ceil(r.spice-S.spice);
+      log('♞ Rywal ma '+Math.floor(r.spice)+'/'+S.goal+' daniny ('+
+        Math.round(th[0]*100)+'%) — '+leadTxt+'.',th[0]>=0.75);
+      if(th[0]>=0.90)
+        S.warnBanner={txt:'♞ Rywal blisko daniny: '+Math.floor(r.spice)+'/'+S.goal+' — przyspiesz hutę i tragarzy!',
+          at:null,until:S.t+10};
+    }
+  });
   if(S.opponent!=='ai') return;
   r.thinkT-=dt; r.actT-=dt;
   if(r.thinkT<=0){
@@ -753,7 +784,11 @@ function toggleAlarm(){
 }
 function centerCam(x,y){
   var c=iso(x,y);
-  cam.ttx=STAGE_W/2-c[0]*cam.tz; cam.tty=STAGE_H/2-c[1]*cam.tz; clampCam();
+  var safe=(typeof camSafeRect==='function')?camSafeRect():
+    {x:0,y:0,w:STAGE_W,h:STAGE_H};
+  cam.ttx=safe.x+safe.w/2-c[0]*cam.tz;
+  cam.tty=safe.y+safe.h/2-c[1]*cam.tz;
+  clampCam();
 }
 function findIdlePorter(){
   var idle=S.porters.filter(function(p){return p.phase==='idle'&&!p.job;});

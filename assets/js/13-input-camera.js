@@ -45,7 +45,67 @@ function rotateCam(dir){ rotateCamBy(dir*Math.PI/2); }
    rozdzielczości, więc przy 5× na telefonie widać twarze, fryzury,
    dachówki, beczki i detale fasad */
 function zoomMax(){ return STAGE_W<700?5.2:4.4; }
-function zoomMin(){ return (typeof S!=='undefined'&&S&&S.endless)?0.12:0.20; } /* cała mapa 48×34 na telefonie ma fit ≈0,21 — min. zoom nie może go ucinać */
+/* Widoczny prostokąt planszy: canvas minus nakładki, które naprawdę
+   zasłaniają mapę (chip celu/alarmu/kroniki u góry, pasek stawiania
+   albo rozkazów u dołu). Kamera portretowa kadruje w tym prostokącie,
+   nie w całym canvasie — inaczej osada ląduje pod chipem, a cała mapa
+   pod paskiem Postaw. Pomiar jest cache'owany na 350 ms, bo clampCam()
+   działa przy każdym ruchu palca i nie może wymuszać layoutu co klatkę. */
+var _safeRectCache=null,_safeRectAt=0,_safeRectStage='';
+function camSafeRect(){
+  var stageKey=STAGE_W+'x'+STAGE_H;
+  var now=performance.now();
+  if(_safeRectCache&&_safeRectStage===stageKey&&now-_safeRectAt<350)
+    return _safeRectCache;
+  var rect={x:6,y:6,w:Math.max(40,STAGE_W-12),h:Math.max(40,STAGE_H-12)};
+  try{
+    var cvR=cv.getBoundingClientRect();
+    var sx=cvR.width>0?STAGE_W/cvR.width:1;
+    var sy=cvR.height>0?STAGE_H/cvR.height:1;
+    var top=6,bottom=STAGE_H-6;
+    /* Nakładki klasyfikujemy po położeniu, nie po nazwie: chip
+       odkryć siedzi przy dole planszy i ma ograniczać dół kadru,
+       a nie spychać całą mapę pod siebie jako „górna” belka. */
+    ['goalChip','banner','storyChip','compass','placeBar','orderBar']
+    .forEach(function(id){
+      var el=document.getElementById(id);
+      if(!el||el.hidden) return;
+      var r=el.getBoundingClientRect();
+      if(r.bottom<=cvR.top||r.top>=cvR.bottom||r.width<=0||r.height<=0)
+        return;
+      var mid=(r.top+r.bottom)/2;
+      if(mid<cvR.top+cvR.height/2)
+        top=Math.max(top,(r.bottom-cvR.top)*sy+8);
+      else
+        bottom=Math.min(bottom,(r.top-cvR.top)*sy-8);
+    });
+    if(bottom-top>=120){ rect.y=top; rect.h=bottom-top; }
+  }catch(e){}
+  _safeRectCache=rect; _safeRectAt=now; _safeRectStage=stageKey;
+  return rect;
+}
+function camSafeCenter(){
+  var r=camSafeRect();
+  return [r.x+r.w/2,r.y+r.h/2];
+}
+function wholeMapFitZoom(){
+  var north=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
+  var safe=camSafeRect(), best=0;
+  [north,north+Math.PI/4,north-Math.PI/4].forEach(function(angle){
+    var bb=mapBBoxAt(angle);
+    var z=Math.min(safe.w/Math.max(1,bb.maxX-bb.minX),
+      safe.h/Math.max(1,bb.maxY-bb.minY));
+    if(z>best) best=z;
+  });
+  return best;
+}
+function zoomMin(){
+  /* podłoga zoomu wynika z kadru całej mapy na tym ekranie:
+     nie da się oddalić tak, by plansza była znaczkiem w mgle,
+     ale cały fit zawsze pozostaje osiągalny. */
+  var fit=wholeMapFitZoom();
+  return clamp(fit*0.92,0.12,0.38);
+}
 function mapBBoxAt(angle){
   var saved=cam.angle; cam.angle=angle;
   /* ciasny bbox samej planszy (kafle -0,5..GW-0,5), nie pustej
@@ -67,9 +127,11 @@ function clampCam(){
   /* granice z rzutu planszy przy bieżącym kącie: mapa zawsze trzyma
      się kadru (nie ląduje mała w rogu nad pustą mgłą), a przy dużym
      zoomie kamera nadal dojeżdża do rubieży za mgłą */
-  var bb=mapBBoxAt(cam.tAngle), z=cam.tz;
-  cam.ttx=clamp(cam.ttx,STAGE_W*0.10-bb.maxX*z,STAGE_W*0.90-bb.minX*z);
-  cam.tty=clamp(cam.tty,STAGE_H*0.08-bb.maxY*z,STAGE_H*0.92-bb.minY*z);
+  var bb=mapBBoxAt(cam.tAngle), z=cam.tz, safe=camSafeRect();
+  cam.ttx=clamp(cam.ttx,safe.x+safe.w*0.12-bb.maxX*z,
+    safe.x+safe.w*0.88-bb.minX*z);
+  cam.tty=clamp(cam.tty,safe.y+safe.h*0.10-bb.maxY*z,
+    safe.y+safe.h*0.90-bb.minY*z);
 }
 function zoomAt(mx,my,factor){
   var before=screenToBase(mx,my);
@@ -87,19 +149,19 @@ function camFit(){
      planszy w kadrze; kompas pokazuje obrót igłą. Na szerokim
      ekranie wygrywa północ, jak dotąd. */
   var north=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
-  var best=null;
+  var safe=camSafeRect(), best=null;
   [north,north+Math.PI/4,north-Math.PI/4].forEach(function(angle){
     var bb=mapBBoxAt(angle);
     var bw=Math.max(1,bb.maxX-bb.minX), bh=Math.max(1,bb.maxY-bb.minY);
-    var z=Math.min(STAGE_W*0.985/bw,STAGE_H*0.97/bh);
+    var z=Math.min(safe.w*0.985/bw,safe.h*0.97/bh);
     /* północ ma małą premię: obracamy tylko, gdy zysk jest realny */
     var score=z*(angle===north?1.04:1);
     if(!best||score>best.score) best={angle:angle,bb:bb,zoom:z,score:score};
   });
   cam.tAngle=best.angle;
   cam.tz=clamp(best.zoom,zoomMin(),2.2);
-  cam.ttx=STAGE_W/2-(best.bb.minX+best.bb.maxX)/2*cam.tz;
-  cam.tty=STAGE_H/2-(best.bb.minY+best.bb.maxY)/2*cam.tz;
+  cam.ttx=safe.x+safe.w/2-(best.bb.minX+best.bb.maxX)/2*cam.tz;
+  cam.tty=safe.y+safe.h/2-(best.bb.minY+best.bb.maxY)/2*cam.tz;
   cam.velX=0; cam.velY=0; cam.rotVel=0;
   clampCam();
 }
@@ -173,6 +235,7 @@ function menuSettlementBBox(){
   /* dachy budynków rdzenia osady: prostokąt malowanego sprite'a
      jak w drawBuildingFull (kąt kamery 0 w menu), z zapasową
      proporcją pliku, dopóki grafika się nie wczyta */
+  bb.coreMinX=1e9; bb.coreMaxX=-1e9;
   if(typeof S!=='undefined'&&S&&S.buildings){
     S.buildings.forEach(function(bd){
       var ddx=bd.x+0.5-9, ddy=bd.y+0.5-8;
@@ -185,8 +248,11 @@ function menuSettlementBBox(){
       var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[bd.type])||2.55)*dk;
       var roofY=c[1]+TW*0.54-w*aspect-TW*0.16;
       if(roofY<bb.minY)bb.minY=roofY;
+      if(c[0]-w/2<bb.coreMinX)bb.coreMinX=c[0]-w/2;
+      if(c[0]+w/2>bb.coreMaxX)bb.coreMaxX=c[0]+w/2;
     });
   }
+  if(bb.coreMaxX<bb.coreMinX){ bb.coreMinX=bb.minX; bb.coreMaxX=bb.maxX; }
   return bb;
 }
 var _menuCamFraming=false;
@@ -245,8 +311,10 @@ function menuCamPreview(){
      i podnóże klifu mieszczą się w nim w całości; przy wyższym
      pasku nadwyżka zostaje jako niebo nad dachami, dół dalej
      trzyma się arkusza */
-  cam.tz=clamp(Math.min(availH/bh,4.55),zoomMin(),zoomMax());
-  cam.ttx=STAGE_W/2-(bb.minX+bb.maxX)/2*cam.tz;
+  var coreW=Math.max(1,(bb.coreMaxX||bb.maxX)-(bb.coreMinX||bb.minX));
+  cam.tz=clamp(Math.min(availH/bh,(STAGE_W-12)/coreW,4.55),
+    zoomMin(),zoomMax());
+  cam.ttx=STAGE_W/2-((bb.coreMinX||bb.minX)+(bb.coreMaxX||bb.maxX))/2*cam.tz;
   cam.tty=(stripBot-botGap)-bb.maxY*cam.tz;
   /* gdyby bbox przy minimalnym zoomie i tak nie mieścił się
      w pasku (bardzo niski pasek), dachy mają pierwszeństwo:
@@ -342,22 +410,76 @@ function menuCamPreviewSoon(){
     if(key!==_menuStripKey) menuCamPreview();
   },350);
 })();
+function settlementCoreBBox(){
+  var wh=(typeof firstBuilding==='function')?firstBuilding('warehouse'):null;
+  var cx=wh?wh.x+0.5:9, cy=wh?wh.y+0.5:8;
+  var bb={minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9}, found=false;
+  if(typeof S!=='undefined'&&S&&S.buildings){
+    S.buildings.forEach(function(bd){
+      if(dist(bd.x+0.5,bd.y+0.5,cx,cy)>13) return;
+      var c=iso(bd.x+0.5,bd.y+0.5);
+      var img=(typeof SPRITES!=='undefined'&&SPRITES)?SPRITES[bd.type]:null;
+      var aspect=(img&&img.naturalWidth>0)?img.naturalHeight/img.naturalWidth
+        :(_menuSpriteAspect[bd.type]||0.95);
+      var dk=(typeof depthK==='function')?depthK(bd.x+0.5,bd.y+0.5):1;
+      var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[bd.type])||2.55)*dk;
+      var baseY=c[1]+TW*0.54;
+      bb.minX=Math.min(bb.minX,c[0]-w/2);
+      bb.maxX=Math.max(bb.maxX,c[0]+w/2);
+      bb.minY=Math.min(bb.minY,baseY-w*aspect-TW*0.16);
+      bb.maxY=Math.max(bb.maxY,baseY+TH*0.8);
+      found=true;
+    });
+  }
+  if(!found){
+    var a=iso(4,3), b=iso(13,13);
+    bb={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),
+      maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])};
+  }
+  return bb;
+}
 function camHome(){
-  /* start na osadzie (zachód planszy), cała mapa pod przyciskiem ⌂;
-     telefon bliżej, żeby malowane postacie i budynki były w kadrze.
-     resize(true) najpierw: kadr liczony z rozmiaru planszy sprzed
-     zamknięcia arkusza startowego (albo sprzed schowania paska
-     przeglądarki na GitHub Pages) potrafił pokazać pustą mgłę
-     zamiast osady, choć HUD i menu działały normalnie. */
+  /* Start na osadzie, cała mapa pod kompasem. Zoom wynika z rozmiaru
+     kafla i bboxa rdzenia osady w bezpiecznym prostokącie, nie ze
+     stałej 2,8/53%: ten sam kadr działa w portrecie, po obrocie
+     telefonu i przy pasku stawiania. resize(true) najpierw, żeby
+     nie kadrować rozmiarem sprzed zamknięcia arkusza startowego. */
   if(typeof resize==='function') resize(true);
+  _safeRectCache=null;
   cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
-  cam.tz=STAGE_W<700?2.7:1.25;
-  var c=iso(10.4,8.6);
-  cam.ttx=STAGE_W/2-c[0]*cam.tz;
-  cam.tty=STAGE_H/2-c[1]*cam.tz;
+  cam.angle=cam.tAngle;
+  var safe=camSafeRect(), bb=settlementCoreBBox();
+  var bw=Math.max(1,bb.maxX-bb.minX), bh=Math.max(1,bb.maxY-bb.minY);
+  var desired=(STAGE_W<700?40:42)/Math.max(1,TW);
+  var fit=Math.min(safe.w*0.94/bw,safe.h*0.88/bh);
+  cam.tz=clamp(Math.min(desired,fit),zoomMin(),zoomMax());
+  cam.ttx=safe.x+safe.w/2-(bb.minX+bb.maxX)/2*cam.tz;
+  cam.tty=safe.y+safe.h/2-(bb.minY+bb.maxY)/2*cam.tz;
   cam.velX=0; cam.velY=0; cam.rotVel=0;
   clampCam();
   cam.zoom=cam.tz; cam.tx=cam.ttx; cam.ty=cam.tty;
+}
+/* Punkt świata pod środkiem bezpiecznego prostokąta dla kamery
+   docelowej — resize/orientacja zachowują ten punkt i pozorną
+   wielkość kafla zamiast zostawiać planszę w przypadkowym miejscu. */
+function camTargetCenterWorld(){
+  var safe=camSafeRect();
+  var bx=(safe.x+safe.w/2-cam.ttx)/cam.tz;
+  var by=(safe.y+safe.h/2-cam.tty)/cam.tz;
+  var du=(bx-OX)/(TW/2), dv=(by-OY)/(TH/2);
+  var u=(du+dv)/2, v=(dv-du)/2;
+  var c=Math.cos(cam.tAngle), s=Math.sin(cam.tAngle);
+  return [MAP_CX+u*c+v*s,MAP_CY-u*s+v*c];
+}
+function camSetTargetCenterWorld(world,zoom){
+  cam.tz=clamp(zoom,zoomMin(),zoomMax());
+  var saved=cam.angle; cam.angle=cam.tAngle;
+  var p=iso(world[0],world[1]);
+  cam.angle=saved;
+  var safe=camSafeRect();
+  cam.ttx=safe.x+safe.w/2-p[0]*cam.tz;
+  cam.tty=safe.y+safe.h/2-p[1]*cam.tz;
+  clampCam();
 }
 /* Start gry/misji/zapisu: kamera na osadzie od razu i jeszcze raz
    po ułożeniu layoutu (arkusz startowy znika, pasek przeglądarki
@@ -498,9 +620,18 @@ var lastPointerType=(window.matchMedia&&window.matchMedia('(pointer:fine)').matc
 /* dobre miejsca pod bieżące narzędzie: zielone = przy drodze do składu,
    bursztynowe = wolne, ale odcięte. Liczone przy wyborze narzędzia
    i po postawieniu, rysowane co klatkę spod ducha. */
-var placeTiles=[], placeTilesAt=0, placeSpots=[];
+var placeTiles=[], placeTilesAt=0, placeSpots=[], placeSpotsKey='';
+function placeSpotSignature(){
+  if(!S||!S.tool||S.tool==='demolish'||S.tool==='road') return '';
+  var safeC=camSafeCenter(), c=pickTile(safeC[0],safeC[1]);
+  var d=DEFS[S.tool];
+  var afford=(S.water>=(d.cost||0)&&S.stone>=(d.stone||0))?1:0;
+  return S.tool+'|'+planStateHash()+'|'+afford+'|'+
+    Math.round(c[0]/3)+','+Math.round(c[1]/3);
+}
 function refreshPlaceTiles(){
   placeTiles=[]; placeSpots=[]; placeTilesAt=performance.now();
+  placeSpotsKey=placeSpotSignature();
   if(!S||!S.tool||S.tool==='demolish'||S.tool==='road') return;
   /* zamiast zalewać planszę siatką dobrych pól, pokazujemy tylko
      kilka proponowanych miejsc (te same, po których chodzi ⟳ Inne).
@@ -522,18 +653,28 @@ function refreshPlaceTilesSoon(){
    budynków = krótsze trasy tragarzy). Lista kandydatów zasila też
    przycisk ⟳ Inne — kolejne dobre miejsca bez polowania po mapie. */
 function ghostCandidates(tool,near){
-  var c=near||pickTile(STAGE_W/2,STAGE_H/2);
+  var safeC=(typeof camSafeCenter==='function')?camSafeCenter():
+    [STAGE_W/2,STAGE_H/2];
+  var c=near||pickTile(safeC[0],safeC[1]);
   var distF=(tool==='warehouse')?null:roadDistField(null);
+  var blockers=S.buildings.concat(S.queue.filter(function(q){
+    return q.kind==='building';
+  }));
+  var warehouses=buildingsOf('warehouse');
   var scored=[];
   for(var y=0;y<GH-1;y++)for(var x=0;x<GW-1;x++){
     var info=placementInfo(tool,x,y);
     if(!info.ok) continue;
-    var autoLen=0;
+    var roughAuto=0;
     if(distF){
-      autoLen=1e9;
+      roughAuto=1e9;
       adjacentTiles(x,y).forEach(function(t){
-        if(inMap(t[0],t[1])&&distF[t[1]][t[0]]<autoLen) autoLen=distF[t[1]][t[0]];
+        if(inMap(t[0],t[1])&&distF[t[1]][t[0]]<roughAuto)
+          roughAuto=distF[t[1]][t[0]];
       });
+      /* wstępny odsiew: miejsce poza zasięgiem auto-drogi nie jest
+         „dobrym miejscem”, nawet jeśli sam plac 2×2 jest wolny */
+      if(roughAuto>AUTO_ROAD_MAX) continue;
     }
     /* Malowany sprite jest szerszy niż plac 2×2, więc duch tuż przy
        istniejącym budynku wygląda, jakby na niego nachodził, choć
@@ -541,9 +682,6 @@ function ghostCandidates(tool,near){
        budynków i placów budowy; zwartość kolonii nadal pomaga, ale
        dopiero po zachowaniu czytelnej przerwy między bryłami. */
     var nearB=6, clearancePenalty=0, minGap=99;
-    var blockers=S.buildings.concat(S.queue.filter(function(q){
-      return q.kind==='building';
-    }));
     blockers.forEach(function(b){
       var d=dist(x+0.5,y+0.5,b.x+0.5,b.y+0.5);
       if(d<nearB) nearB=d;
@@ -555,21 +693,63 @@ function ghostCandidates(tool,near){
       if(d<5.0) clearancePenalty+=(5.0-d)*5.5;
     });
     var score=dist(x+0.5,y+0.5,c[0],c[1])*0.34
-      +(autoLen>14?18:autoLen*1.35)
+      +roughAuto*1.35
       +Math.abs(Math.min(nearB,7)-5)*0.35+clearancePenalty
       -(info.connected!==false?2.5:0);
-    scored.push({x:x,y:y,score:score,autoLen:autoLen,minGap:minGap});
+    if(tool==='warehouse'){
+      var access=warehouseAccessInfo(x,y);
+      if(!access.ok) continue;
+      var nearestWh=1e9;
+      warehouses.forEach(function(w){
+        nearestWh=Math.min(nearestWh,dist(x+0.5,y+0.5,w.x+0.5,w.y+0.5));
+      });
+      /* nowy skład ma skracać trasy, nie dublować stary: premiujemy
+         wyjścia drogowe i popielisko/złoże w okolicy, karzemy
+         przyklejenie do istniejącego składu */
+      score+=Math.max(0,7-nearestWh)*1.6
+        -Math.min(4,access.roadable)*0.7
+        -Math.min(18,access.sandNear)*0.10
+        -Math.min(80,access.depositNear)*0.025;
+      scored.push({x:x,y:y,score:score,autoLen:0,minGap:minGap,
+        connected:true,access:access});
+    } else {
+      scored.push({x:x,y:y,score:score,roughAuto:roughAuto,
+        minGap:minGap,connected:!!info.connected});
+    }
   }
   scored.sort(function(a,b){return a.score-b.score;});
   /* jeśli istnieje miejsce z pełnym polem luzu od brył, duch i
      pierścienie nie proponują miejsc przyklejonych do budynków */
   var roomy=scored.filter(function(cand){return cand.minGap>=0.95;});
   if(roomy.length) scored=roomy;
+  if(tool!=='warehouse'){
+    /* Walidacja właściwa: plan liczony z wyłączeniem footprintu
+       kandydata. Wstępne pole odległości mogło prowadzić drogę przez
+       przyszły budynek; takie miejsce nie trafia na pierścień ani
+       pod ducha. Sprawdzamy tylko czołówkę, żeby telefon nie liczył
+       BFS dla każdego wolnego placu. */
+    var validated=[];
+    for(var vi=0;vi<scored.length&&validated.length<28;vi++){
+      var cand0=scored[vi];
+      var plan=planAutoRoad(cand0.x,cand0.y);
+      if(!plan) continue;
+      cand0.autoLen=plan.length;
+      cand0.score+=(plan.length-cand0.roughAuto)*1.35;
+      validated.push(cand0);
+    }
+    scored=validated.sort(function(a,b){return a.score-b.score;});
+  }
   var out=[];
   scored.forEach(function(cand){
     if(out.length>=7) return;
     var far=out.every(function(o){return dist(o[0],o[1],cand.x,cand.y)>=3.1;});
-    if(far) out.push([cand.x,cand.y]);
+    if(far){
+      var spot=[cand.x,cand.y];
+      spot.autoLen=cand.autoLen||0;
+      spot.connected=!!cand.connected;
+      spot.score=cand.score;
+      out.push(spot);
+    }
   });
   return out;
 }
@@ -605,23 +785,26 @@ function cycleGhostSpot(){
   var next=cands[(idx+1)%cands.length];
   placeLock=[next[0],next[1]]; S.hover=[next[0],next[1]];
   pulse(next[0]+0.5,next[1]+0.5,'#82e28d'); haptic(10);
-  refreshPlaceBar();
+  refreshPlaceTiles(); refreshPlaceBar();
 }
 /* stuknięcie tuż obok dobrego pola: duch sam przeskakuje na najbliższe
    wolne dobre miejsce zamiast tylko odmawiać */
 function snapGhostNear(x,y,reason){
   if(!S.tool||S.tool==='road'||S.tool==='demolish') return false;
-  var best=null,bd=2.7;
-  for(var yy=Math.max(0,y-3);yy<=Math.min(GH-2,y+3);yy++)
-    for(var xx=Math.max(0,x-3);xx<=Math.min(GW-2,x+3);xx++){
-      var d=dist(xx,yy,x,y);
-      if(d>=bd) continue;
-      if(placementInfo(S.tool,xx,yy).ok){ best=[xx,yy]; bd=d; }
-    }
-  if(!best) return false;
-  placeLock=best; S.hover=[best[0],best[1]];
+  /* przyciągamy tylko do zwalidowanych dobrych miejsc: wolny plac
+     bez auto-drogi nie może udawać dobrego tylko dlatego, że jest
+     najbliżej palca */
+  var cands=ghostCandidates(S.tool,[x,y]).filter(function(cand){
+    return dist(cand[0],cand[1],x,y)<=3.2;
+  });
+  if(!cands.length) return false;
+  cands.sort(function(a,b){
+    return dist(a[0],a[1],x,y)-dist(b[0],b[1],x,y)||a.score-b.score;
+  });
+  var best=cands[0];
+  placeLock=[best[0],best[1]]; S.hover=[best[0],best[1]];
   pulse(best[0]+0.5,best[1]+0.5,'#82e28d');
-  refreshPlaceBar();
+  refreshPlaceTiles(); refreshPlaceBar();
   if(reason) hintFlash('Tu nie postawisz — '+reason+'. Duch przesunięty na najbliższe wolne dobre miejsce.');
   return true;
 }
@@ -726,7 +909,12 @@ cv.addEventListener('pointerdown',function(e){
   }
   if(S.tool==='road'||S.tool==='demolish'){
     dragState.mode='paint';
-    paintAt(t,t);
+    /* Drogi nie malujemy jeszcze przy dotknięciu: stuknięcie ma
+       najpierw zwalidować całą trasę i zamówić ją od sieci do celu.
+       Dawniej cel trafiał do kolejki przed trasą, budowniczy stawiał
+       odizolowane pole, a przy braku trasy pole zostawało mimo
+       komunikatu, że droga nie dojdzie. Przeciągnięcie maluje ręcznie. */
+    if(S.tool==='demolish') paintAt(t,t);
   }
   /* duch budynku nie skacze przy samym dotknięciu: przesuwa go dopiero
      stuknięcie (przy puszczeniu) albo przeciągnięcie za budynek */
@@ -854,16 +1042,21 @@ cv.addEventListener('pointerup',function(e){
     /* stuknięcie narzędziem drogi (bez przeciągania): cała trasa do sieci
        składu wytycza się sama; przeciąganie nadal maluje ręcznie */
     if(S.tool==='road'&&!ds.moved&&inMap(ds.tile[0],ds.tile[1])){
-      var route=planRoadToTile(ds.tile[0],ds.tile[1]);
+      var ri2=placementInfo('road',ds.tile[0],ds.tile[1]);
+      var route=ri2.ok?planRoadToTile(ds.tile[0],ds.tile[1]):null;
       if(route&&route.length){
         var beforeQ=S.queue.length;
         route.forEach(function(rt){ dispatchCommand({type:'place',tool:'road',x:rt[0],y:rt[1]}); });
         if(S.queue.length>beforeQ){
           pushUndo('Droga: '+(S.queue.length-beforeQ)+' pól',S.queue.slice(beforeQ));
-          hintFlash('✓ Droga wytyczona sama: '+route.length+' pól do sieci składu.');
+          hintFlash('✓ Droga wytyczona sama: '+(S.queue.length-beforeQ)+' pól do sieci składu.');
           sfx('place',ds.tile[0],ds.tile[1],0.8); haptic(14);
         }
-      } else if(!route){
+      } else if(route&&route.length===0){
+        hintFlash('✓ To pole jest już połączone z siecią składu albo droga jest zamówiona.');
+      } else if(!ri2.ok){
+        hintFlash('Tu nie postawisz drogi — '+ri2.reason+'.');
+      } else {
         hintFlash('Tu droga nie dojdzie po skale albo jest za daleko od sieci — przeciągnij ją ręcznie bliżej składu.');
       }
     }
@@ -874,6 +1067,11 @@ cv.addEventListener('pointerup',function(e){
        złe zostawia ducha i powód w pasku — bez osobnego stukania Postaw */
     if(placeLock){
       var gi=placementInfo(S.tool,placeLock[0],placeLock[1]);
+      if(gi.ok&&((S.tool==='warehouse'&&!warehouseAccessInfo(placeLock[0],placeLock[1]).ok)||(S.tool!=='warehouse'&&!cachedPlanAutoRoad(S.tool,placeLock[0],placeLock[1])))){
+        refreshPlaceBar();
+        hintFlash('⚠ To miejsce nie ma pewnego połączenia drogowego. Stuknij ✓ Postaw tylko, jeśli świadomie chcesz budynek bezczynny do czasu dociągnięcia drogi.');
+        return;
+      }
       if(gi.ok){ confirmPlace(); return; }
       if(snapGhostNear(placeLock[0],placeLock[1],gi.reason)){ haptic(12); return; }
       pulse(placeLock[0]+0.5,placeLock[1]+0.5,'#ff6250');
@@ -898,6 +1096,11 @@ cv.addEventListener('pointerup',function(e){
        z automatyczną drogą; złe pole tylko przesuwa ducha i mówi, czemu
        nie. Cofnij (↩) ratuje pomyłkę, a tryb stawiania kończy się
        po postawieniu — drugie stuknięcie nie stawia kopii. */
+    if(info.ok&&((S.tool==='warehouse'&&!warehouseAccessInfo(t[0],t[1]).ok)||(S.tool!=='warehouse'&&!cachedPlanAutoRoad(S.tool,t[0],t[1])))){
+      refreshPlaceBar();
+      hintFlash('⚠ To miejsce nie ma pewnego połączenia drogowego. Stuknij ✓ Postaw tylko, jeśli świadomie chcesz budynek bezczynny do czasu dociągnięcia drogi.');
+      return;
+    }
     if(info.ok){ confirmPlace(); return; }
     if(snapGhostNear(t[0],t[1],info.reason)){ haptic(12); return; }
     pulse(t[0]+0.5,t[1]+0.5,'#ff6250');

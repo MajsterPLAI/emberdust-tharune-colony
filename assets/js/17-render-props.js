@@ -280,8 +280,13 @@ function drawPlaceTiles(){
     var pt=placeSpots[i];
     if(placeLock&&pt[0]===placeLock[0]&&pt[1]===placeLock[1]) continue;
     /* pierścień liczony przy wyborze narzędzia nie może zostać na polu,
-       które w międzyczasie przestało być dobre (kolejka budowy, droga) */
+       które w międzyczasie przestało być dobre (kolejka budowy, droga,
+       mgła): walidujemy plac i prawdziwy plan auto-drogi, a dla składu
+       wyjścia drogowe z jego własnej sieci */
     if(!placementInfo(S.tool,pt[0],pt[1]).ok) continue;
+    if(S.tool==='warehouse'){
+      if(!warehouseAccessInfo(pt[0],pt[1]).ok) continue;
+    } else if(!cachedPlanAutoRoad(S.tool,pt[0],pt[1])) continue;
     var c=iso(pt[0]+0.5,pt[1]+0.5);
     var sx=c[0]*cam.zoom+cam.tx, sy=c[1]*cam.zoom+cam.ty;
     if(sx<-90||sy<-90||sx>STAGE_W+90||sy>STAGE_H+90) continue;
@@ -297,8 +302,7 @@ function drawPlaceTiles(){
 var _ghostRouteCache={key:'',route:null};
 function ghostRouteInfo(tool,x,y){
   var plan=cachedPlanAutoRoad(tool,x,y);
-  var rh=0; for(var rk in S.roads){ var rp=rk.split(','); rh=(rh*31+(+rp[0])*57+(+rp[1]))>>>0; }
-  var key=tool+'|'+x+','+y+'|'+S.queue.length+'|'+rh+'|'+S.buildings.length;
+  var key=tool+'|'+x+','+y+'|'+planStateHash();
   var route=null;
   if(_ghostRouteCache.key===key) route=_ghostRouteCache.route;
   else {
