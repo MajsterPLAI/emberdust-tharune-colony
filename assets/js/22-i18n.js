@@ -282,15 +282,15 @@ Object.assign(EN_DICT,{
 'Zgromadź daninę: 40 żaropyłu w składzie':'Gather the tribute: 40 emberdust in the store',
 'Zbuduj hutę żaropyłu przy drodze':'Build an emberdust smelter by the road',
 'Zbuduj oranżerię: żywność dla poddanych':'Build a greenhouse: food for your subjects',
-'Ukończ misję w 10 minut':'Finish the mission in 10 minutes',
+'Ukończ misję w 7 minut':'Finish the mission in 7 minutes',
 'Rozbuduj osadę: 2 chaty poddanych':'Grow the settlement: 2 subject cottages',
 'Matka Elowen prowadzi cię do doliny, gdzie rosa zbiera się sama: „Tu lenno rośnie jak ogród, kasztelanie. Ale ogród też trzeba podlewać — i nie budzić tego, co śpi pod popiołem.”':'Mother Elowen leads you to a valley where dew gathers by itself: “Here the fief grows like a garden, castellan. But a garden must be watered too — and you must not wake what sleeps beneath the ash.”',
 'Dolina kwitnie, cysterny pełne, a ryjowiec nawet nie drgnął. Elowen dopisuje rozdział o kasztelanie-ogrodniku.':'The valley blooms, cisterns are full, and the burrower never stirred. Elowen adds a chapter about the gardener-castellan.',
 'Zgromadź daninę: 60 żaropyłu':'Gather the tribute: 60 emberdust',
 'Zbuduj cysternę: zapas wody na budowę':'Build a cistern: water reserve for building',
 'Osiedl ludzi: 2 chaty poddanych':'Settle people: 2 subject cottages',
-'Cisza: hałas nigdy nie przekroczy 70%':'Silence: noise never exceeds 70%',
-'Pełne spichlerze: 40 żywności w zapasie':'Full granaries: 40 food in reserve',
+'Cisza: hałas nigdy nie przekroczy 45%':'Silence: noise never exceeds 45%',
+'Pełne spichlerze: 55 żywności w zapasie':'Full granaries: 55 food in reserve',
 'Lira Voss wskazuje równiny usłane żaropyłem: „Bogactwo leży na wierzchu, kasztelanie. Problem w tym, że Seweryn też to widzi.” Złoża są blisko, banici jeszcze bliżej.':'Lira Voss points at plains strewn with emberdust: “Wealth lies on the surface, castellan. The problem is Seweryn sees it too.” Deposits are close; bandits closer.',
 'Równiny oddały daninę, a banici odeszli z pustymi rękami. Gildia płaci złotem gwiezdnym.':'The plains yielded their tribute and the bandits left empty-handed. The Guild pays in star gold.',
 'Zgromadź daninę: 80 żaropyłu':'Gather the tribute: 80 emberdust',
@@ -1258,7 +1258,7 @@ Object.assign(EN_DICT,{
 'Lud Tharune':'People of Tharune','Uczta dla ludzi':'A feast for the people',
 '◉ Misje 1–3 uczą podstaw lenna. Pierwszy inny świat otworzy brama w misji 4, a łączenie światów w jedno lenno nastąpi w misji 9.':'◉ Missions 1–3 teach the basics of the colony. The gate opens the first other world in mission 4, and the worlds merge into one colony in mission 9.',
 '🎓 Samouczek — naucz się obiegu krok po kroku':'🎓 Tutorial — learn the cycle step by step',
-'🌳 Nowa kampania — drzewo decyzji od nowa':'🌳 New campaign — decision tree from scratch',
+'🌳 Nowa kampania od zera':'🌳 New campaign from scratch',
 '🌳 Drzewo decyzji kampanii':'🌳 Campaign decision tree','Misje kampanii':'Campaign missions','🌳 Drzewo decyzji ▸':'🌳 Decision tree ▸',
 'Modlitwa rosy':'Prayer of dew','Zapas dla ludzi':'Reserve for the people',
 '−6 żywności, ale nowy tragarz od razu bierze się do pracy.':'−6 food, but a new porter starts work at once.',
@@ -1560,13 +1560,14 @@ EN_PATTERNS.unshift(
  [/Przepędzić/g,'Drive him off'],[/Odmówić/g,'Refuse'],[/Wypuścić/g,'Release him'],
  [/ukończ najpierw:/g,'finish first:'],
  [/plansza w wolnej grze: danina (\d+)/g,'free-play board: tribute $1'],
- [/Skutki twoich decyzji:/g,'Effects of your decisions:'],
+ [/Skutki decyzji z wcześniejszych misji:/g,'Effects of decisions from earlier missions:'],
  [/Aktywne skutki decyzji:/g,'Active decision effects:'],
  [/Kolejne misje:/g,'Later missions:'],
  [/Odblokowano:/g,'Unlocked:'],
  [/polecane:/g,'recommended:'],
  [/następny cel z chipa nad mapą/g,'the next goal from the chip above the map'],
  [/Odprawa · Misja (\d+) z (\d+) · Akt ([IVX]+)/g,'Briefing · Mission $1 of $2 · Act $3'],
+ [/Decyzja kasztelana podjęta wcześniej w tej kampanii:/g,'Castellan’s decision made earlier in this campaign:'],
  [/Decyzja kasztelana:/g,'Castellan’s decision:'],
  [/Decyzja kasztelana · po misji/g,'Castellan’s decision · after the mission'],
  [/Decyzja kasztelana ·/g,'Castellan’s decision ·'],
@@ -1582,6 +1583,11 @@ EN_PATTERNS.unshift(
 /* komunikaty priorytetów kampanii 3–10: auto-droga, rywal, woda,
    głód i hałas. Wzorce szczegółowe przed terminami ogólnymi. */
 EN_PATTERNS.unshift([/👥 Gracze: ([\d ]+) · wizyty: ([\d ]+)/g,'👥 Players: $1 · visits: $2']);
+EN_DICT['Jeden klik wybiera i od razu stosuje skutki — bez osobnego potwierdzenia. Wybór jest trwały w tej kampanii: zmienia reputację frakcji i kolejne misje.']=
+  'One click chooses and applies the effects at once — no separate confirmation. The choice is permanent in this campaign: it changes faction reputation and later missions.';
+EN_PATTERNS.unshift(
+ [/decyzje z wcześniejszych misji ([+-]\d+)/g,'decisions from earlier missions $1']
+);
 EN_DICT['⚠ To miejsce nie ma pewnego połączenia drogowego. Stuknij ✓ Postaw tylko, jeśli świadomie chcesz budynek bezczynny do czasu dociągnięcia drogi.']=
   '⚠ This spot has no reliable road connection. Tap ✓ Build only if you deliberately want an idle building until a road reaches it.';
 EN_PATTERNS.unshift(
