@@ -1,0 +1,169 @@
+/* Żaropył — moduł JS 21/22: 21-main-loop.js
+   zakładki szuflady, start gry i pętla: stały tick, płynny render.
+   Klasyczny skrypt ładowany w kolejności numerów (assets/ARCHITECTURE.md). */
+"use strict";
+/* ---------- zakładki szuflady: mniej informacji naraz ----------
+   „Więcej” to pięć sekcji przełączanych chipami, jedna widoczna
+   naraz — szuflada nigdy nie zamienia się w długą stronę kart. */
+(function(){
+  var tabs=document.querySelectorAll('.sideTabs button[data-tab]');
+  var moreTabs=document.querySelectorAll('.moreTabs button[data-more-tab]');
+  var curMore='logistyka';
+  function showTab(name,more){
+    if(more) curMore=more;
+    tabs.forEach(function(b){ var on=b.dataset.tab===name; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
+    moreTabs.forEach(function(b){ var on=b.dataset.moreTab===curMore; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
+    document.querySelectorAll('#side [data-panel]').forEach(function(c){
+      c.hidden=c.dataset.panel!==name||(name==='wiecej'&&c.dataset.more&&c.dataset.more!==curMore);
+    });
+    var side=document.getElementById('side');
+    if(side) side.scrollTop=0;
+    if(name==='cel') drawMinimap();
+  }
+  tabs.forEach(function(b){ b.addEventListener('click',function(){ showTab(b.dataset.tab); }); });
+  moreTabs.forEach(function(b){ b.addEventListener('click',function(){ showTab('wiecej',b.dataset.moreTab); }); });
+  window.__showSideTab=showTab;
+})();
+
+/* ---------- pętla: stały tick symulacji, płynny render ---------- */
+newGame();
+resize();
+menuCamPreview();
+setTimeout(function(){ resize(); if(!S.started) menuCamPreview(); },60);
+setTool(null);
+updateHUD();
+/* mapa widoczna nad arkuszem startowym od pierwszej klatki, nie
+   dopiero po cyklu dławienia rAF pod nakładką; po wczytaniu grafik
+   rysujemy raz jeszcze, żeby sprite'y zastąpiły zastępniki */
+try{ draw(); }catch(e){}
+window.addEventListener('load',function(){
+  if(fullOverlayOpen()){ try{ draw(); }catch(e){} }
+});
+var last=performance.now(), hudT=0, accumulator=0, visT=0; /* visT: czas animacji rysunku; S.t: tylko symulacja */
+/* Interpolacja renderu: symulacja idzie stałym krokiem 1/60, ale ekran
+   odświeża się np. 120×/s albo nierówno pod obciążeniem — bez interpolacji
+   ludziki poruszają się skokami i cała plansza wygląda, jakby się trzęsła.
+   Rysujemy pozycje pomiędzy poprzednim a bieżącym krokiem symulacji. */
+var _moversList=[],_savedList=[],_savedPool=[];
+var _interpKeys=[['gait','_pgait'],['lean','_plean'],['tilt','_ptilt'],['face','_pface'],
+  ['cargoSway','_psway'],['animMove','_pmove'],['air','_pair'],['elev','_pelev'],['bobZ','_pbobZ']];
+function snapshotMovers(){
+  var list=_moversList; list.length=0;
+  if(S.builder)list.push(S.builder);
+  if(S.worm)list.push(S.worm);
+  var groups=[S.porters,S.soldiers,S.raiders,S.projectiles,S.parts];
+  for(var gi=0;gi<groups.length;gi++)
+    for(var gj=0;gj<groups[gi].length;gj++) list.push(groups[gi][gj]);
+  for(var i=0;i<list.length;i++){
+    var m=list[i];
+    m._px=m.x; m._py=m.y;
+    m._pgait=m.gait; m._plean=m.lean; m._ptilt=m.tilt;
+    m._pface=m.face; m._psway=m.cargoSway; m._pmove=m.animMove; m._pair=m.air;
+    m._pfacing=m.facing; m._pelev=m.elev; m._pbobZ=m.bobZ;
+  }
+  return list;
+}
+var drawMsEma=8, slowFrames=0, lastFrameAt=0;
+function fullOverlayOpen(){
+  return ['ovStart','ovRules','ovChronicle','ovEnd','ovIntro'].some(function(id){
+    var o=document.getElementById(id); return o&&!o.hidden;
+  });
+}
+function frame(now){
+  /* karta ukryta albo pełnoekranowy overlay (start, kodeks, koniec,
+     intro): pętla rAF stoi, budzi się rzadkim timerem i rysuje mapę
+     raz na ~0,9 s pod overlayem. Telefon nie grzeje się w menu,
+     a po zamknięciu overlaya gra wraca w maks. 200 ms. */
+  if(document.hidden||fullOverlayOpen()){
+    last=now; lastFrameAt=now; accumulator=0;
+    if(!document.hidden&&now-(window._lastOverlayDraw||0)>900){
+      window._lastOverlayDraw=now;
+      try{ draw(); }catch(e){}
+    }
+    setTimeout(function(){ requestAnimationFrame(frame); },document.hidden?400:200);
+    return;
+  }
+  requestAnimationFrame(frame);
+  /* 120 Hz na telefonie to dwa razy więcej pracy i ciepła bez
+     widocznej różnicy w RTS — rysujemy maks. 60 klatek/s, a gdy
+     rysowanie robi się ciężkie (>14 ms), telefon schodzi do ~32 FPS
+     zamiast grzać się i przycinać nieregularnie */
+  var frameGap=(PERF_MOBILE&&drawMsEma>14)?31:15.5;
+  if(now-lastFrameAt<frameGap) return;
+  var frameDt=(now-lastFrameAt)/1000; lastFrameAt=now;
+  if(frameDt>0&&frameDt<0.5)
+    PERF_STATS.fps=PERF_STATS.fps?PERF_STATS.fps*0.92+(1/frameDt)*0.08:1/frameDt;
+  var dt=Math.min(0.06,(now-last)/1000); last=now;
+  trauma=Math.max(0,trauma-dt*1.9);
+  updateCam(dt);
+  tooltipTick();
+  var movers=snapshotMovers(), alpha=1;
+  if(!S.paused&&!S.over){
+    accumulator+=dt*S.speed;
+    var step=1/60, guard=0;
+    while(accumulator>=step&&guard<14){ stepSim(step); accumulator-=step; guard++; }
+    if(guard>=14){ accumulator=0; alpha=1; }
+    else alpha=clamp(accumulator/step,0,1);
+    visT=S.t;
+  } else {
+    /* pauza/menu: zegar gry stoi (najazdy, cooldowny lektora i czas końca
+       nie rosną), rusza się tylko animacja wody, ognia i dymu na rysunku */
+    accumulator=0; visT+=dt*0.35;
+  }
+  var saved=null, realT=S.t;
+  if(alpha<1){
+    saved=_savedList; saved.length=0;
+    for(var i=0;i<movers.length;i++){
+      var u=movers[i], px=u._px==null?u.x:u._px, py=u._py==null?u.y:u._py;
+      var sv=_savedPool[i];
+      if(!sv){ sv={}; _savedPool[i]=sv; }
+      sv.u=u; sv.x=u.x; sv.y=u.y; sv.gait=u.gait; sv.lean=u.lean; sv.tilt=u.tilt;
+      sv.face=u.face; sv.cargoSway=u.cargoSway; sv.animMove=u.animMove; sv.air=u.air;
+      sv.facing=u.facing; sv.elev=u.elev; sv.bobZ=u.bobZ;
+      saved.push(sv);
+      u.x=px+(u.x-px)*alpha; u.y=py+(u.y-py)*alpha;
+      /* faza kroku i przechyły też między krokami symulacji,
+         inaczej przy 120 Hz ciało drga względem płynnej pozycji */
+      for(var ki=0;ki<_interpKeys.length;ki++){
+        var kk=_interpKeys[ki][0], pk=_interpKeys[ki][1];
+        if(u[pk]!=null&&u[kk]!=null) u[kk]=u[pk]+(u[kk]-u[pk])*alpha;
+      }
+      if(u._pfacing!=null&&u.facing!=null){
+        var df=u.facing-u._pfacing;
+        while(df>Math.PI)df-=Math.PI*2;
+        while(df<-Math.PI)df+=Math.PI*2;
+        u.facing=u._pfacing+df*alpha;
+      }
+    }
+  }
+  /* pod pełnym menu/kodeksem mapa jest niewidoczna — nie rysuj jej,
+     symulacja i HUD działają dalej, telefon odpoczywa */
+  var drawStart=performance.now();
+  S.t=visT; draw(); S.t=realT;
+  var drawMs=performance.now()-drawStart;
+  PERF_STATS.frames++;
+  if(saved){
+    saved.forEach(function(sv){
+      sv.u.x=sv.x; sv.u.y=sv.y; sv.u.gait=sv.gait; sv.u.lean=sv.lean;
+      sv.u.tilt=sv.tilt; sv.u.face=sv.face; sv.u.cargoSway=sv.cargoSway;
+      sv.u.animMove=sv.animMove; sv.u.air=sv.air;
+      sv.u.facing=sv.facing; sv.u.elev=sv.elev; sv.u.bobZ=sv.bobZ;
+    });
+  }
+  /* adaptacyjna jakość: gdy rysowanie trwa za długo (telefon), obniż
+     rozdzielczość canvasu krokami — płynność ważniejsza niż ostrość,
+     a szarpanie znika. W górę nie wracamy, żeby nie oscylować. */
+  drawMsEma=drawMsEma*0.92+drawMs*0.08;
+  PERF_STATS.drawMs=drawMsEma;
+  /* sam czas JS rysowania nie widzi rasteryzacji GPU/CPU po draw():
+     gdy klatki realnie wypadają poza rytm mimo umiarkowanego JS,
+     też schodzimy z DPR, zamiast trzymać telefon w przycinkach */
+  var rasterSlow=PERF_MOBILE&&drawMsEma>10&&frameDt>0.034;
+  if((drawMsEma>20||rasterSlow)&&dprCap>1){
+    if(++slowFrames>30){ slowFrames=0; dprCap=Math.max(1,dprCap-0.25); resize(true); }
+  } else slowFrames=0;
+  hudT-=dt;
+  if(hudT<=0){ hudT=PERF_MOBILE?0.25:0.15; updateHUD(); }
+  if(S.started&&!S.paused&&!S.over){ autosaveT+=dt; if(autosaveT>=(PERF_MOBILE?15:10)){ autosaveT=0; autosave(); } }
+}
+requestAnimationFrame(frame);

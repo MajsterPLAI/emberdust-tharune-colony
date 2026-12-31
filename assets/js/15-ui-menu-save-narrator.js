@@ -1,0 +1,759 @@
+/* Żaropył — moduł JS 15/22: 15-ui-menu-save-narrator.js
+   menu i intro, autosave, lektor filmowy (głos chroniony).
+   Klasyczny skrypt ładowany w kolejności numerów (assets/ARCHITECTURE.md). */
+"use strict";
+/* ---------- sterowanie grą / menu / intro ---------- */
+var btnPause=document.getElementById('btnPause');
+function togglePause(){
+  if(S.over) return;
+  S.paused=!S.paused;
+  btnPause.textContent=S.paused?'▶':'❚❚';
+  btnPause.classList.toggle('on',S.paused);
+}
+function startGame(withTutorial,forceNew){
+  document.getElementById('ovStart').hidden=true;
+  document.getElementById('ovEnd').hidden=true;
+  document.getElementById('ovIntro').hidden=true;
+  stopIntroAudio();
+  var changed=S.scenario!==chosenScenario||S.mode!==chosenMode||S.opponent!==chosenOpponent||
+    (S.mission||null)!==(chosenMission||null);
+  if(forceNew||S.over||!S.started||changed){
+    /* świadomy start nowej gry/misji kończy oczekiwanie na decyzję
+       z poprzedniego ekranu (przeładowanie strony go nie kasuje) */
+    if(typeof clearPendingDecision==='function') clearPendingDecision();
+    logEl.innerHTML='';
+    newGame(chosenScenario,chosenMode,chosenOpponent,chosenMission);
+    clearAutosave();
+    /* nowa gra/misja zaczyna w tempie 1× i od góry ekranu: wcześniej
+       3× z poprzedniej rozgrywki przechodziło na start misji, a strona
+       zostawała przewinięta po menu i ucinała HUD */
+    S.speed=1;
+    document.querySelectorAll('.spd').forEach(function(x){
+      x.classList.toggle('on',+x.dataset.spd===1); });
+    try{ window.scrollTo(0,0); }catch(e){}
+    setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHome();
+  }
+  S.started=true;
+  document.getElementById('goalLab').textContent=S.goal;
+  updateChronCard();
+  refreshBuildCatalog();
+  /* pierwsze 60 sekund bez instrukcji: narzędzie huty wybrane,
+     dobre pola przy drodze świecą na zielono, cel mówi resztę */
+  if(!withTutorial&&S.t<5&&!buildingsOf('refinery').length&&
+     !S.queue.some(function(q){return q.kind==='building'&&q.type==='refinery';}))
+    setTool('refinery');
+  /* kronika czeka pod 📜 — start gry nie zatrzymuje się na modalu */
+  if(!S.storySeen['nadanie']) S.storySeen['nadanie']=true;
+  S.paused=false; btnPause.textContent='❚❚'; btnPause.classList.remove('on');
+  if(withTutorial) startTutorial(); else if(!S.tool) stopTutorial();
+  refreshHint(); updateHUD();
+}
+function startMission(i){
+  if(!missionUnlocked(i)) return;
+  var m=CAMPAIGN[i];
+  chosenMissionIdx=i; chosenMission=m.id;
+  chosenScenario=m.map; chosenMode=m.mode; chosenOpponent=m.opp;
+  buildSelectors();
+  startGame(false,true);
+}
+function drawMapPreview(canvas,sc){
+  /* podgląd planszy z prawdziwego generatora terenu: skała, popielisko,
+     złoża żaropyłu i droga startowa; stan gry wraca po rysowaniu */
+  var saved={rock:rock,spiceAmt:spiceAmt,spiceMax:spiceMax,SPICE_START:SPICE_START,
+             valleyMask:valleyMask,passTiles:passTiles};
+  genTerrain(sc);
+  var g=canvas.getContext('2d'), cw=canvas.width/GW, ch=canvas.height/GH;
+  g.fillStyle='#241610'; g.fillRect(0,0,canvas.width,canvas.height);
+  for(var y=0;y<GH;y++)for(var x=0;x<GW;x++){
+    g.fillStyle=rock[y][x]?'#a06a3c':'#d9b47e';
+    g.fillRect(x*cw,y*ch,cw+0.5,ch+0.5);
+    if(spiceAmt[y][x]>0){
+      g.fillStyle='rgba(255,143,46,'+(0.45+Math.min(0.55,spiceAmt[y][x]/60))+')';
+      g.fillRect(x*cw+0.5,y*ch+0.5,cw-1,ch-1);
+    }
+  }
+  if(sc.tint){ g.fillStyle=sc.tint; g.fillRect(0,0,canvas.width,canvas.height); }
+  /* podgląd też pod mgłą: znana jest osada i wschodnia droga,
+     pogranicze zostaje tajemnicą do odkrycia w grze */
+  for(var fy=0;fy<GH;fy++)for(var fx=0;fx<GW;fx++){
+    var fd=Math.min(dist(fx,fy,10,8.6),Math.abs(fy-9)+Math.max(0,fx-(sc.roadEnd||15))*0.7);
+    var fa=clamp((fd-9)/9,0,0.92);
+    if(fa>0){ g.fillStyle='rgba(9,7,18,'+fa+')'; g.fillRect(fx*cw,fy*ch,cw+0.5,ch+0.5); }
+  }
+  g.fillStyle='#7a5a3c';
+  for(var rx=5;rx<=(sc.roadEnd||15);rx++) g.fillRect(rx*cw,9*ch+ch/2-1,cw,2);
+  g.fillStyle='#e07b24'; g.fillRect(8*cw,7*ch,cw*2-1,ch*2-1);
+  g.strokeStyle='rgba(36,22,16,0.85)'; g.strokeRect(8*cw+0.5,7*ch+0.5,cw*2-2,ch*2-2);
+  rock=saved.rock; spiceAmt=saved.spiceAmt; spiceMax=saved.spiceMax;
+  SPICE_START=saved.SPICE_START; valleyMask=saved.valleyMask; passTiles=saved.passTiles;
+  terrainDirty=true;
+}
+function buildSelectors(){
+  /* zakładki startu */
+  document.querySelectorAll('#startTabs button').forEach(function(b){
+    var on=b.dataset.starttab===startTab;
+    b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false');
+  });
+  document.getElementById('campaignPanel').hidden=startTab!=='campaign';
+  document.getElementById('freePanel').hidden=startTab!=='free';
+  /* kampania: postęp, lista misji, szczegóły wybranej */
+  var doneCount=CAMPAIGN.filter(function(m){return CAMP.done[m.id];}).length;
+  var starCount=CAMPAIGN.reduce(function(s,m){return s+(CAMP.stars[m.id]||0);},0);
+  document.getElementById('campProgress').textContent=
+    '⚔ Kampania: misje '+doneCount+'/'+CAMPAIGN.length+' · gwiazdki '+starCount+'/'+(CAMPAIGN.length*3)+
+    ' · adresy bram: '+Object.keys(SCENARIOS).filter(mapUnlocked).length+'/'+Object.keys(SCENARIOS).length;
+  if(!missionUnlocked(chosenMissionIdx)) chosenMissionIdx=0;
+  var list=document.getElementById('missionList'); list.innerHTML='';
+  CAMPAIGN.forEach(function(m,i){
+    var unlocked=missionUnlocked(i), done=!!CAMP.done[m.id];
+    var b=document.createElement('button');
+    b.type='button';
+    b.className='missionBtn'+(i===chosenMissionIdx?' on':'')+(done?' done':'')+(unlocked?'':' locked');
+    b.innerHTML='<span class="mNum">'+(unlocked?(done?'✓':(i+1)):'🔒')+'</span>'+
+      '<span><span class="mTitle">Misja '+(i+1)+': '+m.title+'</span>'+
+      '<span class="mSub">'+m.act+' · '+SCENARIOS[m.map].name+' · danina misji '+
+      (m.goal+((typeof campMods==='function')?campMods().goal:0))+' · '+MODES[m.mode].name+
+      (m.opp==='ai'?' · rywal Kazimir':'')+
+      (unlocked?'':' · 🔒 '+missionLockReason(i))+'</span></span>'+
+      '<span class="mStars">'+starsText(CAMP.stars[m.id]||0)+'</span>';
+    b.addEventListener('click',function(){
+      if(!unlocked){
+        document.getElementById('campProgress').textContent=
+          '🔒 Misja '+(i+1)+' „'+m.title+'”: '+missionLockReason(i)+'.';
+        return;
+      }
+      chosenMissionIdx=i;
+      /* po wyborze lista zwija się sama: cele i start wracają na ekran */
+      var mp=document.getElementById('campaignPanel');
+      if(mp&&window.innerWidth<=700) mp.classList.remove('missions-open');
+      buildSelectors();
+    });
+    list.appendChild(b);
+  });
+  var m=CAMPAIGN[chosenMissionIdx], who=CHARACTERS[m.who];
+  var detail=document.getElementById('missionDetail');
+  detail.innerHTML='<div class="mdHead"><div class="mdPort">'+portraitSVG(m.who)+'</div>'+
+    '<div style="min-width:0"><h3>Misja '+(chosenMissionIdx+1)+': '+m.title+'</h3>'+
+    '<p class="mdWho">'+who.name+' · '+SCENARIOS[m.map].name+' · adres bramy '+SCENARIOS[m.map].addr+' · '+MODES[m.mode].name+
+    (m.opp==='ai'?' · rywal: baron Kazimir':'')+'</p></div></div>'+
+    '<p class="mdBrief">'+m.brief+'</p>'+
+    '<p class="fine">Danina misji: <b>'+(m.goal+campMods().goal)+'</b>'+
+    (campMods().goal?' (bazowa '+m.goal+', decyzje '+(campMods().goal>0?'+':'')+campMods().goal+')':'')+
+    ' · plansza w wolnej grze: danina '+SCENARIOS[m.map].goal+
+    (m.mode==='wyzwanie'?' · tryb wyzwanie: banici wcześniej i hałas ×1,2 (cel misji bez mnożnika)':'')+
+    '. Cele główne muszą być spełnione naraz na końcu misji.</p>'+
+    (modsSummary(campMods()).length
+      ? '<p class="fine">🌳 Skutki twoich decyzji: '+modsSummary(campMods()).join(' · ')+'.</p>' : '')+
+    '<ul class="objList">'+m.obj.map(function(o){
+      return '<li>🎯 '+objParts(o).txt+'</li>';
+    }).join('')+m.opt.map(function(o){
+      return '<li class="opt">★ Cel dodatkowy: '+objParts(o).txt+'</li>';
+    }).join('')+'</ul>'+
+    '<div class="mdActions"><button class="bigbtn" id="btnStartMission" type="button">▶ &nbsp;'+
+    (CAMP.done[m.id]?'Zagraj misję jeszcze raz':'Rozpocznij misję')+'</button></div>';
+  document.getElementById('btnStartMission').addEventListener('click',function(){
+    startMission(chosenMissionIdx);
+  });
+  /* samouczek na wierzchu kampanii, nie schowany w wolnej grze */
+  var tutBtn=document.createElement('button');
+  tutBtn.type='button'; tutBtn.id='btnTutorialMission';
+  tutBtn.textContent='🎓 Samouczek — naucz się obiegu krok po kroku';
+  tutBtn.addEventListener('click',function(){
+    var mm=CAMPAIGN[chosenMissionIdx];
+    chosenMission=mm.id; chosenScenario=mm.map; chosenMode=mm.mode; chosenOpponent=mm.opp;
+    startGame(true,true);
+  });
+  detail.querySelector('.mdActions').appendChild(tutBtn);
+  var resetBtn=document.createElement('button');
+  resetBtn.type='button'; resetBtn.className='ghostbtn'; resetBtn.id='btnResetCampaign';
+  resetBtn.textContent='🌳 Nowa kampania — drzewo decyzji od nowa';
+  resetBtn.addEventListener('click',function(){
+    if(resetBtn.dataset.armed){
+      resetCampaign(); chosenMissionIdx=0; buildSelectors();
+    } else {
+      resetBtn.dataset.armed='1';
+      resetBtn.textContent='⚠ Na pewno? Postęp, gwiazdki i decyzje znikną. Kliknij jeszcze raz.';
+      setTimeout(function(){ delete resetBtn.dataset.armed;
+        resetBtn.textContent='🌳 Nowa kampania — drzewo decyzji od nowa'; },4000);
+    }
+  });
+  if(typeof renderDecisionTree==='function') renderDecisionTree();
+  /* reset kampanii mieszka w przewijanym drzewie, nie w rzędzie startu:
+     na telefonie rząd startu musi zostać w całości widoczny */
+  var treeBox=document.getElementById('decisionTree');
+  if(treeBox) treeBox.appendChild(resetBtn);
+  else detail.querySelector('.mdActions').appendChild(resetBtn);
+  /* zwijana lista misji (telefon): jedna karta wybranej misji na wierzchu */
+  var mToggle=document.getElementById('btnMissionListToggle');
+  var mPanel=document.getElementById('campaignPanel');
+  if(mToggle&&mPanel){
+    var mTxt=document.getElementById('missionListToggleTxt');
+    if(mTxt) mTxt.textContent='Misje kampanii';
+    mToggle.setAttribute('aria-expanded',mPanel.classList.contains('missions-open')?'true':'false');
+    if(!mToggle._wired){
+      mToggle._wired=true;
+      mToggle.addEventListener('click',function(){
+        var open=mPanel.classList.toggle('missions-open');
+        mToggle.setAttribute('aria-expanded',open?'true':'false');
+      });
+    }
+  }
+  /* wolna gra: siatka plansz z podglądem i zamkami kampanii */
+  if(!mapUnlocked(chosenScenario)) chosenScenario='lenno';
+  var grid=document.getElementById('mapGrid'); grid.innerHTML='';
+  Object.keys(SCENARIOS).forEach(function(id){
+    var sc=SCENARIOS[id], unlocked=mapUnlocked(id);
+    var card=document.createElement('button');
+    card.type='button';
+    card.className='mapCard'+(id===chosenScenario?' on':'')+(unlocked?'':' locked');
+    card.innerHTML=(unlocked?'':'<span class="mapLock">🔒</span>')+
+      '<canvas width="128" height="92" aria-hidden="true"></canvas>'+
+      '<span class="mapName">'+sc.name+'</span>'+
+      '<span class="mapMeta">'+sc.addr+' · '+sc.diff+' · danina '+sc.goal+(sc.lateTools?' · dodatki':'')+
+      (unlocked?'':' · misja '+(mapUnlockMission(id)+1))+'</span>';
+    card.title=unlocked?sc.desc:'Odblokuj w kampanii: misja '+(mapUnlockMission(id)+1)+
+      ' „'+CAMPAIGN[mapUnlockMission(id)].title+'”';
+    card.addEventListener('click',function(){
+      if(!unlocked){
+        var unlockInfo=document.getElementById('mapUnlockInfo');
+        unlockInfo.textContent=
+          '🔒 „'+sc.name+'” odblokuje kampania — misja '+(mapUnlockMission(id)+1)+
+          ' „'+CAMPAIGN[mapUnlockMission(id)].title+'”.';
+        unlockInfo.scrollIntoView({behavior:'smooth',block:'nearest'});
+        return;
+      }
+      chosenScenario=id; chosenMission=null; buildSelectors();
+    });
+    grid.appendChild(card);
+    drawMapPreview(card.querySelector('canvas'),sc);
+  });
+  function row(elId,registry,chosen,setter){
+    var el=document.getElementById(elId); el.innerHTML='';
+    Object.keys(registry).forEach(function(id){
+      var b=document.createElement('button');
+      b.type='button'; b.className='selbtn'+(id===chosen?' on':'');
+      b.innerHTML='<b>'+registry[id].name+'</b>'+registry[id].desc;
+      b.addEventListener('click',function(){ setter(id); buildSelectors(); });
+      el.appendChild(b);
+    });
+  }
+  row('modeRow',MODES,chosenMode,function(id){chosenMode=id;chosenMission=null;});
+  row('opponentRow',OPPONENTS,chosenOpponent,function(id){chosenOpponent=id;chosenMission=null;});
+}
+document.querySelectorAll('#startTabs button').forEach(function(b){
+  b.addEventListener('click',function(){ startTab=b.dataset.starttab; buildSelectors(); });
+});
+/* wybrana misja startowa: pierwsza nieukończona odblokowana */
+for(var _mi=0;_mi<CAMPAIGN.length;_mi++){
+  if(missionUnlocked(_mi)&&!CAMP.done[CAMPAIGN[_mi].id]){ chosenMissionIdx=_mi; break; }
+  chosenMissionIdx=_mi;
+}
+buildSelectors();
+
+/* ---------- autosave: co 10 s na tym urządzeniu ----------
+   Zapisuje cały stan lenna (budynki, ludzi, złoża, czas), a referencje
+   tragarz->budynek, budowniczy->zamówienie i żołnierz->cel zamienia na
+   indeksy, żeby po wczytaniu wskazywały te same obiekty. Na ekranie
+   startu pojawia się „Kontynuuj zapis”. Nowa gra i koniec gry kasują zapis. */
+var AUTOSAVE_KEY='zaropyl-autosave-v4', autosaveT=0;
+var _lastAutosaveAt=0,_lastAutosaveSig='';
+function autosave(force){
+  if(!S||!S.started||S.over) return;
+  /* visibilitychange i pagehide przychodzą zwykle parą: drugi
+     zapis tego samego stanu to drugie synchroniczne JSON.stringify
+     całego lenna (~125 kB) dokładnie w chwili zamykania gry */
+  var sig=[S.t,S.tick,S.buildings.length,S.queue.length,Object.keys(S.roads).length,
+    S.spice,Math.round(S.water*10),Math.round(S.food*10),Math.round(S.stone*10),
+    S.porters.length,S.soldiers.length,S.raiders.length].join('|');
+  var nowMs=Date.now();
+  if(!force&&sig===_lastAutosaveSig&&nowMs-_lastAutosaveAt<2000) return;
+  _lastAutosaveSig=sig; _lastAutosaveAt=nowMs;
+  try{
+    /* mapa referencji zamiast indexOf dla każdego obiektu stanu:
+       na późnej planszy autosave nie skanuje budynków/kolejki
+       setki razy w jednym synchronicznym zapisie */
+    var refMap=(typeof Map!=='undefined')?new Map():null;
+    if(refMap){
+      S.buildings.forEach(function(b,i){ refMap.set(b,{__b:i}); });
+      S.queue.forEach(function(q,i){ refMap.set(q,{__q:i}); });
+      S.raiders.forEach(function(r,i){ refMap.set(r,{__r:i}); });
+    }
+    var skip={selected:1,selSoldiers:1,groups:1,hover:1,tool:1,pendingOrder:1,
+      patrolFirst:1,floats:1,parts:1,pulses:1,projectiles:1,storyQueue:1,commandLog:1};
+    var json=JSON.stringify({v:4,at:Date.now(),spiceAmt:spiceAmt,
+      fog:(typeof serializeFog==='function'?serializeFog():''),S:S},function(k,v){
+      if(skip[k]) return undefined;
+      if(k==='tut') return {active:false,step:0};
+      if(refMap&&v&&typeof v==='object'&&!Array.isArray(this)){
+        var ref=refMap.get(v); if(ref) return ref;
+      }
+      return v;
+    });
+    localStorage.setItem(AUTOSAVE_KEY,json);
+  }catch(e){ /* brak miejsca / tryb prywatny: gra działa dalej bez zapisu */ }
+}
+function readAutosave(){
+  try{
+    var raw=localStorage.getItem(AUTOSAVE_KEY); if(!raw) return null;
+    var d=JSON.parse(raw);
+    if(!d||d.v!==4||!d.S||d.S.over||!SCENARIOS[d.S.scenario]||!d.spiceAmt) return null;
+    /* uszkodzony albo częściowy zapis nie może wysadzić gry po
+       stuknięciu „Kontynuuj”: wymagamy rdzenia stanu, resztę
+       uzupełnia normalizacja przy wczytaniu */
+    var st=d.S;
+    if(!Array.isArray(st.buildings)||!Array.isArray(st.porters)||
+       !Array.isArray(st.soldiers)||!Array.isArray(st.raiders)||
+       !Array.isArray(st.queue)||!st.roads||typeof st.roads!=='object'||
+       !st.builder||typeof st.builder!=='object'||
+       !st.worm||typeof st.worm!=='object') return null;
+    if(!Array.isArray(d.spiceAmt)) return null;
+    /* zapis sprzed większej planszy ma złoża 32×23: przyjmujemy go
+       i dokładamy pogranicze z generatora przy wczytaniu */
+    var oldMap=d.spiceAmt.length===23&&d.spiceAmt[0]&&d.spiceAmt[0].length===32;
+    if(!oldMap){
+      if(d.spiceAmt.length!==GH) return null;
+      for(var y=0;y<GH;y++)
+        if(!Array.isArray(d.spiceAmt[y])||d.spiceAmt[y].length!==GW) return null;
+    }
+    return d;
+  }catch(e){ return null; }
+}
+function clearAutosave(){
+  try{ localStorage.removeItem(AUTOSAVE_KEY); }catch(e){}
+  refreshContinueBtn();
+}
+function refreshContinueBtn(){
+  var b=document.getElementById('btnContinue'); if(!b) return;
+  /* menu otwarte w trakcie gry musi mieć drogę powrotną: „Kontynuuj
+     zapis” wtedy znika, więc pokazuje się „Wróć do gry” */
+  var back=document.getElementById('btnBackToGame');
+  if(back) back.hidden=!(S&&S.started&&!S.over);
+  var d=(S&&S.started&&!S.over)?null:readAutosave();
+  if(!d){ b.hidden=true; return; }
+  var mm=Math.floor(d.S.t/60), ss=Math.floor(d.S.t%60);
+  b.hidden=false;
+  var mSave=d.S.mission?missionById(d.S.mission):null;
+  b.textContent='▶ Kontynuuj zapis'+(mSave?' — misja „'+mSave.title+'”':'')+' — '+mm+':'+(ss<10?'0':'')+ss+', żaropył '+Math.floor(d.S.spice)+'/'+d.S.goal;
+}
+function loadAutosave(){
+  var d=readAutosave(); if(!d) return false;
+  chosenScenario=d.S.scenario; chosenMode=d.S.mode; chosenOpponent=d.S.opponent;
+  chosenMission=d.S.mission||null;
+  if(chosenMission) chosenMissionIdx=CAMPAIGN.indexOf(missionById(chosenMission));
+  buildSelectors();
+  genTerrain(SCENARIOS[chosenScenario]);
+  S=d.S;
+  if(d.spiceAmt.length===GH&&d.spiceAmt[0]&&d.spiceAmt[0].length===GW){
+    spiceAmt=d.spiceAmt;
+  } else {
+    /* migracja zapisu 32×23: stare złoża wracają na swoje pola,
+       pogranicze większej planszy zostaje z generatora */
+    for(var oy=0;oy<d.spiceAmt.length&&oy<GH;oy++)
+      for(var ox=0;ox<d.spiceAmt[oy].length&&ox<GW;ox++)
+        spiceAmt[oy][ox]=d.spiceAmt[oy][ox];
+  }
+  /* starsze zapisy v4 mogły nie mieć pól dokładanych później:
+     brakujące tablice/obiekty wracają jako puste, liczby jako
+     bezpieczne wartości, zamiast undefined w środku symulacji */
+  ['respawn','history'].forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
+  ['missionDone','storySeen','connRoads'].forEach(function(k){
+    if(!S[k]||typeof S[k]!=='object') S[k]={}; });
+  if(!S.rival||typeof S.rival!=='object')
+    S.rival={spice:0,influence:34,strategy:'rozpoznanie',difficulty:1,thinkT:4,actT:14,feast:0};
+  if(!S.metrics||typeof S.metrics!=='object')
+    S.metrics={builds:0,roads:0,towers:0,economy:0,firstSpiceT:null,style:'nieznany',skill:0.5};
+  if(!S.stats||typeof S.stats!=='object')
+    S.stats={loads:0,eaten:0,built:0,raids:0,stolen:0,raidersStopped:0,rawDelivered:0,foodDelivered:0};
+  if(!S.flags||typeof S.flags!=='object') S.flags={};
+  if(!Array.isArray(S.worm.trail)) S.worm.trail=[];
+  if(!Array.isArray(S.builder.path)) S.builder.path=[];
+  ['t','tick','water','food','stone','spice','noise','morale','goal'].forEach(function(k){
+    if(typeof S[k]!=='number'||!isFinite(S[k])) S[k]=(k==='goal'?40:(k==='morale'?85:0)); });
+  if(!(S.speed>0)) S.speed=1;
+  if(!S.missionDone) S.missionDone={};
+  if(S.maxNoise==null) S.maxNoise=S.noise||0;
+  function rb(v){ return (v&&v.__b!=null)?(S.buildings[v.__b]||null):v; }
+  S.porters.forEach(function(p){
+    if(p.job){ p.job.from=rb(p.job.from); p.job.to=rb(p.job.to);
+      if(!p.job.to||(p.job.kind!=='raw'&&!p.job.from)){ p.job=null; p.cargo=null; p.amount=0; p.phase='idle'; p.path=[]; } }
+  });
+  if(S.builder&&S.builder.job&&S.builder.job.__q!=null) S.builder.job=S.queue[S.builder.job.__q]||null;
+  S.raiders.forEach(function(r){ r.targetWh=rb(r.targetWh); });
+  if(!S.mods&&S.mission&&typeof campMods==='function') S.mods=campMods();
+  S.soldiers.forEach(function(so){
+    so.home=rb(so.home);
+    if(so.order&&so.order.target&&so.order.target.__r!=null) so.order.target=S.raiders[so.order.target.__r]||null;
+    if(so.order&&so.order.kind==='attack'&&!so.order.target) so.order=null;
+  });
+  S.selected=null; S.selSoldiers=[]; S.groups={}; S.tool=null; S.hover=null; S.pendingOrder=null;
+  /* pola celowo pomijane w autosave muszą wrócić jako puste, nie undefined:
+     bez commandLog dispatchCommand wyrzucał błąd przy każdej budowie */
+  S.commandLog=[]; S.patrolFirst=null;
+  /* zapis sprzed cięcia: edykty, moce i złoty wiek nie wracają do gry */
+  delete S.edicts; delete S.edictPending; delete S.goldenT; delete S.favor;
+  delete S.powerCd; delete S.warCryT; delete S.warCryCd;
+  if(S.milestoneTier==null) S.milestoneTier=S.edictTier||0;
+  delete S.edictTier;
+  S.formation='line';
+  S.soldiers.forEach(function(so){ so.stance='defensive';
+    if(so.order&&(so.order.kind==='retreat'||so.order.kind==='patrol'))
+      so.order={kind:'hold',x:so.x,y:so.y}; });
+  S.floats=[]; S.parts=[]; S.pulses=[]; S.projectiles=[]; S.storyQueue=[]; S.tut={active:false,step:0};
+  S.connDirty=true; S.started=true; S.over=false; terrainDirty=true;
+  if(typeof restoreFog==='function'&&!restoreFog(d.fog)&&typeof deriveFogFromState==='function')
+    deriveFogFromState();
+  if(typeof resetNarrator==='function') resetNarrator();
+  if(typeof resetEchoState==='function') resetEchoState();
+  if(typeof undoStack!=='undefined'){ undoStack=[]; var _ub=document.getElementById('btnUndo'); if(_ub)_ub.hidden=true; }
+  if(typeof trendHist!=='undefined'){ trendHist=[]; prevSpiceHud=S.spice; }
+  document.getElementById('ovStart').hidden=true;
+  document.getElementById('ovEnd').hidden=true;
+  document.getElementById('goalLab').textContent=S.goal;
+  setTool(null); resize(); camHome(); updateChronCard(); refreshBuildCatalog();
+  S.paused=false; btnPause.textContent='❚❚'; btnPause.classList.remove('on');
+  stopTutorial(); refreshHint(); updateHUD();
+  log('Wczytano autosave lenna. Powodzenia, kasztelanie!');
+  /* przeładowanie na modalu wydarzenia: ten sam wybór wraca od razu */
+  if(typeof restorePendingDecision==='function') restorePendingDecision();
+  return true;
+}
+document.getElementById('btnContinue').addEventListener('click',function(){ loadAutosave(); });
+/* Cykl życia telefonu: schowanie gry (blokada ekranu, inna aplikacja)
+   zapisuje stan i usypia cały dźwięk — wiatr, muzyka i pogłos nie
+   pracują w tle i nie grzeją telefonu. Powrót wznawia kontekst
+   tylko, jeśli grał przed schowaniem; intro pauzuje i wraca
+   w tym samym miejscu, a krótki alarm lektora nie wraca po czasie. */
+var _acWasRunning=false,_introWasPlaying=false;
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){
+    autosave();
+    _acWasRunning=!!(AC&&AC.state==='running');
+    if(AC&&AC.state==='running'){ try{ AC.suspend(); }catch(e){} }
+    if(typeof resetNarrator==='function') resetNarrator(true);
+    var ia=document.getElementById('narrator');
+    _introWasPlaying=!!(ia&&!ia.paused&&!document.getElementById('ovIntro').hidden);
+    if(_introWasPlaying){
+      ia.pause(); introPausedAt=ia.currentTime;
+      document.getElementById('introPause').textContent='▶ Wznów';
+    }
+  } else {
+    if(_acWasRunning&&AC&&AC.state==='suspended'){
+      try{ var pr=AC.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){}
+    }
+    _acWasRunning=false;
+    if(_introWasPlaying){
+      _introWasPlaying=false;
+      var ib=document.getElementById('narrator');
+      if(ib&&!document.getElementById('ovIntro').hidden){
+        introPausedAt=0;
+        var pr2=ib.play(); if(pr2&&pr2.catch) pr2.catch(function(){});
+        document.getElementById('introPause').textContent='❚❚ Pauza';
+      }
+    }
+  }
+});
+window.addEventListener('pagehide',autosave);
+refreshContinueBtn();
+/* przeładowanie na ekranie końca misji przed decyzją po misji:
+   ten sam wybór wraca nad ekranem startowym (decyzja w trakcie
+   misji wraca po „Kontynuuj”, gdy autosave jest wczytany) */
+if(typeof restorePendingDecision==='function') restorePendingDecision();
+
+/* priorytety logistyki */
+document.querySelectorAll('#prioBtns button').forEach(function(b){
+  b.addEventListener('click',function(){
+    S.priority=b.dataset.prio;
+    document.querySelectorAll('#prioBtns button').forEach(function(x){x.classList.toggle('on',x===b);});
+    log('Priorytet tragarzy: '+b.textContent.trim()+'.');
+    S.jobT=0;
+  });
+});
+/* akcje gracza 2 (hot-seat) */
+document.querySelectorAll('#rivalBtns button').forEach(function(b){
+  b.addEventListener('click',function(){
+    if(S.opponent==='hotseat') dispatchCommand({type:'rival',kind:b.dataset.act,playerId:1});
+  });
+});
+btnPause.addEventListener('click',togglePause);
+document.querySelectorAll('.spd').forEach(function(b){
+  b.addEventListener('click',function(){
+    S.speed=+b.dataset.spd;
+    document.querySelectorAll('.spd').forEach(function(x){x.classList.toggle('on',x===b);});
+  });
+});
+function syncSoundBtn(){
+  var b=document.getElementById('btnSound');
+  b.textContent=soundMuted?'🔇':'🔊';
+  b.classList.toggle('on',!soundMuted);
+  b.setAttribute('aria-pressed',soundMuted?'false':'true');
+  b.title=soundMuted?'Efekty wyciszone — kliknij, by włączyć':'Efekty: budowa, kroki, walka, wiatr — kliknij, by wyciszyć';
+}
+document.getElementById('btnSound').addEventListener('click',function(){
+  audioInit(); soundMuted=!soundMuted;
+  if(masterGain) masterGain.gain.value=soundMuted?0:((typeof narratorBusy!=='undefined'&&narratorBusy)?0.15:0.5);
+  syncSoundBtn(); saveAudioPrefs();
+  if(!soundMuted) sfx('ui');
+});
+syncSoundBtn();
+/* suwak muzyki: osobny od efektów, panel przy przycisku ♪ */
+(function(){
+  var btn=document.getElementById('btnMusic');
+  var panel=document.getElementById('musicPanel');
+  var range=document.getElementById('musicRange');
+  var val=document.getElementById('musicVal');
+  range.value=Math.round(musicVol*100);
+  function sync(){
+    val.textContent=range.value+'%';
+    btn.classList.toggle('on',+range.value>0);
+    btn.style.opacity=+range.value>0?'1':'0.55';
+  }
+  btn.addEventListener('click',function(ev){
+    ev.stopPropagation();
+    audioInit();
+    var open=panel.hidden;
+    panel.hidden=!open;
+    btn.setAttribute('aria-expanded',open?'true':'false');
+    if(open) range.focus();
+  });
+  panel.addEventListener('click',function(ev){ ev.stopPropagation(); });
+  range.addEventListener('input',function(){
+    audioInit();
+    setMusicVolume(+range.value/100);
+    sync(); saveAudioPrefs();
+  });
+  document.addEventListener('click',function(){
+    if(!panel.hidden){ panel.hidden=true; btn.setAttribute('aria-expanded','false'); }
+  });
+  document.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape'&&!panel.hidden){
+      panel.hidden=true; btn.setAttribute('aria-expanded','false'); btn.focus();
+    }
+  });
+  sync();
+})();
+var menuWasPaused=false;
+function closeStartMenu(){
+  document.getElementById('ovStart').hidden=true;
+  if(S.started&&!S.over&&!menuWasPaused){
+    S.paused=false;
+    btnPause.textContent='❚❚'; btnPause.classList.remove('on');
+  }
+}
+document.getElementById('btnHelp').addEventListener('click',function(){
+  refreshContinueBtn(); buildSelectors();
+  menuWasPaused=!!S.paused;
+  document.getElementById('ovStart').hidden=false;
+  if(!S.over) S.paused=true;
+});
+document.getElementById('btnBackToGame').addEventListener('click',closeStartMenu);
+document.getElementById('ovStart').addEventListener('click',function(e){
+  /* stuknięcie w mapę nad arkuszem wraca do trwającej gry */
+  if(e.target===this&&S.started&&!S.over) closeStartMenu();
+});
+document.getElementById('btnExpedition').addEventListener('click',sendExpedition);
+document.querySelectorAll('#expTeam button').forEach(function(b){
+  b.addEventListener('click',function(){ expTeam=b.dataset.team; renderExpedition(true); });
+});
+var _btnBottleneck=document.getElementById('btnBottleneck');
+if(_btnBottleneck) _btnBottleneck.addEventListener('click',function(){
+  if(bottleneckAt){ centerCam(bottleneckAt[0]+0.5,bottleneckAt[1]+0.5);
+    pulse(bottleneckAt[0]+0.5,bottleneckAt[1]+0.5,'#ffd9a0');
+    if(window.__closeSideDrawer) window.__closeSideDrawer();
+  } else hintFlash('Drogi drożne — brak zatorów do pokazania.');
+});
+var _btnEcho=document.getElementById('btnEcho');
+if(_btnEcho) _btnEcho.addEventListener('click',startEcho);
+document.querySelectorAll('.echoPads button').forEach(function(b){
+  b.addEventListener('click',function(){ echoTap(+b.dataset.echo); });
+});
+document.getElementById('btnPlay').addEventListener('click',function(){
+  chosenMission=null; startGame(false);
+});
+document.getElementById('btnTutorial').addEventListener('click',function(){
+  chosenMission=null; startGame(true);
+});
+document.getElementById('btnAgain').addEventListener('click',function(){
+  document.getElementById('ovEnd').hidden=true;
+  if(S.mission){
+    var mi=CAMPAIGN.indexOf(missionById(S.mission));
+    startMission(mi); return;
+  }
+  logEl.innerHTML='';
+  newGame(chosenScenario,chosenMode,chosenOpponent,null); S.started=true; clearAutosave();
+  document.getElementById('goalLab').textContent=S.goal;
+  setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHome();
+  S.paused=false; btnPause.textContent='❚❚'; btnPause.classList.remove('on');
+});
+document.getElementById('btnNextMission').addEventListener('click',function(){
+  var avail=availableMissions();
+  if(avail.length) startMission(avail[0]);
+});
+document.getElementById('btnEndMenu').addEventListener('click',function(){
+  document.getElementById('ovEnd').hidden=true;
+  startTab='campaign'; buildSelectors(); refreshContinueBtn();
+  document.getElementById('ovStart').hidden=false;
+});
+document.getElementById('tutNext').addEventListener('click',tutAdvance);
+document.getElementById('tutSkip').addEventListener('click',function(){
+  stopTutorial(); setTool(null);
+  log('Samouczek pominięty. Cel: danina '+S.goal+' żaropyłu w składzie.');
+});
+
+
+/* ---------- lektor jak z filmu ----------
+   Głęboki głos zwiastuna (ok. 98 Hz zamiast dawnych 140 Hz), wolne
+   tempo, pauzy w kwestiach, kompresja i pogłos kamiennej sali.
+   Intro ma podkład: niski dron, wiatr i bęben pod każdą kwestią,
+   przyciszenie tła pod głosem. Ten sam głos komentuje zdarzenia;
+   kolejka, cooldown na każde zdarzenie, wyłącznik w pasku u góry. */
+var NARRATOR_LINES={
+  /* lektor tylko przy ważnych alarmach; intro ma własny głos.
+     Reszta zdarzeń mówi obrazem: banner, chip celu, ikony przestoju. */
+  attack:{file:'assets/narrator-v3-attack.mp3',text:'Kasztelanie! Banici atakują składy. Do broni!',cd:60},
+  wormHunt:{file:'assets/narrator-v3-worm-hunt.mp3',text:'Ryjowiec poluje! Zbieracze — uciekajcie na skałę!',cd:60},
+  waterEmpty:{file:'assets/narrator-v3-water-empty.mp3',text:'Woda się skończyła. To ostatnie chwile lenna. Ratuj je!',cd:90},
+  win:{file:'assets/narrator-v3-win.mp3',text:'Danina przyjęta. Lenno Tharune... należy do ciebie, kasztelanie.',cd:9999},
+  lose:{file:'assets/narrator-v3-lose.mp3',text:'Lenno upadło. A kronika... zamyka się przedwcześnie.',cd:9999}
+};
+var narratorOn=AUDIO_PREFS.narrator, narratorQueue=[], narratorBusy=false, narratorLast={};
+var narratorGen=0;
+function resetNarrator(keepLast){
+  narratorGen++;
+  if(!keepLast) narratorLast={};
+  narratorQueue=[]; narratorBusy=false;
+  var a=document.getElementById('eventNarrator');
+  if(a){
+    if(a._narrDone){ a.removeEventListener('ended',a._narrDone); a.removeEventListener('error',a._narrDone); a._narrDone=null; }
+    if(a.pause) a.pause();
+  }
+  if(typeof duckGameAudio==='function') duckGameAudio(false);
+}
+function narrate(id){
+  if(!narratorOn||!NARRATOR_LINES[id]) return;
+  var now=S?S.t:0;
+  if(narratorLast[id]!=null&&now-narratorLast[id]<NARRATOR_LINES[id].cd) return;
+  /* cooldown dopiero, gdy kwestia naprawdę wejdzie do kolejki:
+     odrzucony duplikat/limit nie może uciszyć późniejszego alarmu */
+  if(narratorQueue.length>=3||narratorQueue.indexOf(id)>=0) return;
+  narratorLast[id]=now;
+  narratorQueue.push(id);
+  playNextNarration();
+}
+function duckGameAudio(on){
+  /* jak w filmie: efekty, wiatr i muzyka schodzą pod głos lektora */
+  musicDuck=!!on;
+  if(!AC) return;
+  if(musicGain) musicGain.gain.setTargetAtTime(musicGainValue(),AC.currentTime,on?0.10:0.45);
+  if(!masterGain) return;
+  var target=soundMuted?0:(on?0.15:0.5), t=AC.currentTime;
+  masterGain.gain.cancelScheduledValues(t);
+  masterGain.gain.setTargetAtTime(target,t,on?0.08:0.35);
+}
+function playNextNarration(){
+  if(narratorBusy||!narratorQueue.length||!narratorOn) return;
+  var id=narratorQueue.shift();
+  var a=document.getElementById('eventNarrator');
+  if(!a) return;
+  narratorBusy=true;
+  var gen=++narratorGen;
+  a.src=NARRATOR_LINES[id].file;
+  log('🎙 Kronikarz: „'+NARRATOR_LINES[id].text+'”');
+  duckGameAudio(true);
+  var finished=false;
+  var done=function(){ if(finished||gen!==narratorGen) return; finished=true;
+    narratorBusy=false; a.removeEventListener('ended',done); a.removeEventListener('error',done);
+    if(a._narrDone===done) a._narrDone=null;
+    if(narratorQueue.length) playNextNarration(); else duckGameAudio(false); };
+  a._narrDone=done;
+  a.addEventListener('ended',done);
+  a.addEventListener('error',done);
+  var pr=a.play();
+  if(pr&&pr.catch) pr.catch(function(){ done(); });
+  setTimeout(function(){ if(gen===narratorGen&&narratorBusy&&a.paused) done(); },12000);
+}
+function syncNarratorBtn(){
+  var b=document.getElementById('btnNarrator');
+  b.classList.toggle('on',narratorOn);
+  b.setAttribute('aria-pressed',narratorOn?'true':'false');
+  b.style.opacity=narratorOn?'1':'0.55';
+}
+document.getElementById('btnNarrator').addEventListener('click',function(){
+  narratorOn=!narratorOn;
+  syncNarratorBtn(); saveAudioPrefs();
+  this.textContent='🎙';
+  this.title=narratorOn?'Lektor włączony: intro i ważne alarmy — kliknij, by wyłączyć':'Lektor wyłączony — kliknij, by włączyć';
+  if(!narratorOn){
+    resetNarrator(true);
+    log('Lektor wyłączony.');
+  } else log('Lektor włączony — odezwie się tylko przy ważnych alarmach.');
+});
+syncNarratorBtn();
+if(!narratorOn) document.getElementById('btnNarrator').title='Lektor wyłączony — kliknij, by włączyć';
+
+/* intro z narratorem: animowana grafika + głos + napisy */
+var INTRO_LINES=[
+  'Na krańcu świata... gdzie woda jest życiem, a popiół pamięta dawne lasy... leży lenno Tharune.',
+  'Ja, Auron Vey, oddaję je w twoje ręce, kasztelanie. W zamian żądam daniny: żaropyłu.',
+  'Buduj drogi. Wysyłaj tragarzy na popieliska. I gromadź żaropył, zanim kupcy zamkną sezon.',
+  'Karm swoich poddanych. Strzeż składów przed banitami Czarnego Seweryna.',
+  'Lecz pamiętaj... każdy krok na popielisku niesie się echem. A pod popiołem... śpi ryjowiec.',
+  'Zgromadź daninę, zanim wyschnie ostatnia cysterna. Zawiedziesz — lenno przejdzie w inne ręce.'
+];
+/* starty kwestii w nagraniu (s) — napisy idą za głosem, nie za znakami */
+var INTRO_TIMES=[0.9,9.58,18.06,27.12,33.75,43.33];
+var introTimer=null, introStart=0, introPausedAt=0, introLineIdx=-1;
+function introDuration(){
+  var a=document.getElementById('narrator');
+  return (a&&isFinite(a.duration)&&a.duration>5)?a.duration:52.8;
+}
+function playIntro(){
+  document.getElementById('ovStart').hidden=true;
+  var ov=document.getElementById('ovIntro');
+  ov.hidden=false;
+  var img=document.getElementById('introImg');
+  img.style.animation='none'; void img.offsetWidth; img.style.animation='';
+  var a=document.getElementById('narrator');
+  introStart=performance.now(); introPausedAt=0; introLineIdx=-1;
+  document.getElementById('introSub').textContent='';
+  document.getElementById('introPause').textContent='❚❚ Pauza';
+  duckGameAudio(true);
+  if(a){ a.currentTime=0; var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){}); }
+  if(introTimer) clearInterval(introTimer);
+  introTimer=setInterval(updateIntro,120);
+  updateIntro();
+}
+function updateIntro(){
+  var a=document.getElementById('narrator');
+  var dur=introDuration();
+  var t=(a&&!a.paused)||(a&&a.currentTime>0)?a.currentTime:(performance.now()-introStart)/1000;
+  if(introPausedAt) t=introPausedAt;
+  var idx=0;
+  for(var i=0;i<INTRO_TIMES.length;i++) if(t>=INTRO_TIMES[i]-0.15) idx=i;
+  if(idx!==introLineIdx){
+    introLineIdx=idx;
+    var sub=document.getElementById('introSub');
+    sub.classList.add('fade');
+    (function(line){ setTimeout(function(){ sub.textContent=line; sub.classList.remove('fade'); },190); })(INTRO_LINES[idx]);
+  }
+  document.getElementById('introBar').style.width=clamp(t/dur*100,0,100)+'%';
+  if(t>=dur-0.15) endIntro();
+}
+function stopIntroAudio(){
+  var a=document.getElementById('narrator');
+  if(a&&a.pause) a.pause();
+  if(typeof duckGameAudio==='function'&&!narratorBusy) duckGameAudio(false);
+  if(introTimer){ clearInterval(introTimer); introTimer=null; }
+}
+function endIntro(){
+  stopIntroAudio();
+  document.getElementById('ovIntro').hidden=true;
+  document.getElementById('ovStart').hidden=false;
+}
+document.getElementById('btnIntro').addEventListener('click',playIntro);
+document.getElementById('introSkip').addEventListener('click',endIntro);
+document.getElementById('introPause').addEventListener('click',function(){
+  var a=document.getElementById('narrator');
+  if(a&&!a.paused){ a.pause(); introPausedAt=a.currentTime; this.textContent='▶ Wznów'; }
+  else if(a){ introPausedAt=0; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); this.textContent='❚❚ Pauza'; }
+});
+

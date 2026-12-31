@@ -1,0 +1,831 @@
+/* Żaropył — moduł JS 13/22: 13-input-camera.js
+   kamera (obrót, zoom) oraz wejście: mysz i dotyk.
+   Klasyczny skrypt ładowany w kolejności numerów (assets/ARCHITECTURE.md). */
+"use strict";
+/* ---------- kamera i wejście (mysz + dotyk) ----------
+   Płynna kamera RTS: swobodny obrót o dowolny kąt (przytrzymaj Q/E,
+   przyciski ⟲⟳ albo skręt dwoma palcami), przesuwanie z bezwładnością,
+   zoom do kursora. Rzut izometryczny liczony z kąta kamery, więc
+   budynki pokazują właściwe fasady przy każdym ustawieniu. */
+var cam={zoom:1,tx:0,ty:0,tz:1,ttx:0,tty:0,angle:0,tAngle:0,velX:0,velY:0,rotVel:0,zoomVel:0,angleVel:0};
+var keysHeld={};
+var MAP_CX=(GW-1)/2, MAP_CY=(GH-1)/2;
+/* cos/sin kąta kamery liczone raz na zmianę kąta, nie przy każdym
+   iso(): rysunek woła iso() tysiące razy na klatkę (złoża, klify,
+   podwórka, ludziki), a trygonometria była czystym kosztem. */
+var _rotAngle=null,_rotC=1,_rotS=0;
+function rotTrig(){
+  if(_rotAngle!==cam.angle){ _rotAngle=cam.angle; _rotC=Math.cos(cam.angle); _rotS=Math.sin(cam.angle); }
+}
+function rotUV(x,y){
+  rotTrig();
+  var dx=x-MAP_CX, dy=y-MAP_CY;
+  return [dx*_rotC-dy*_rotS, dx*_rotS+dy*_rotC];
+}
+function viewDepth(x,y){ var uv=rotUV(x,y); return uv[0]+uv[1]; }
+function iso(x,y){
+  var uv=rotUV(x,y);
+  return [OX+(uv[0]-uv[1])*TW/2, OY+(uv[0]+uv[1])*TH/2];
+}
+function screenToBase(mx,my){ return [(mx-cam.tx)/cam.zoom,(my-cam.ty)/cam.zoom]; }
+function pickTileFloat(mx,my){
+  var b=screenToBase(mx,my);
+  var du=(b[0]-OX)/(TW/2), dv=(b[1]-OY)/(TH/2);
+  var u=(du+dv)/2, v=(dv-du)/2;
+  rotTrig();
+  return [MAP_CX+u*_rotC+v*_rotS, MAP_CY-u*_rotS+v*_rotC];
+}
+function pickTile(mx,my){
+  var t=pickTileFloat(mx,my);
+  return [Math.round(t[0]),Math.round(t[1])];
+}
+function rotateCamBy(dAngle){ cam.tAngle+=dAngle; }
+function rotateCam(dir){ rotateCamBy(dir*Math.PI/2); }
+/* bliższy zoom: malowane sprite'y budynków i postaci są w wysokiej
+   rozdzielczości, więc przy 5× na telefonie widać twarze, fryzury,
+   dachówki, beczki i detale fasad */
+function zoomMax(){ return STAGE_W<700?5.2:4.4; }
+function clampCam(){
+  cam.tz=clamp(cam.tz,0.42,zoomMax());
+  /* limity z rozmiaru dużej planszy: kamera ma dojechać do wschodnich
+     i południowych rubieży za mgłą, nie tylko wokół środka mapy */
+  var limX=Math.max(STAGE_W*0.35,(GW+GH)*TW/4*cam.tz-STAGE_W*0.16);
+  var limY=Math.max(STAGE_H*0.35,(GW+GH)*TH/4*cam.tz-STAGE_H*0.16);
+  cam.ttx=clamp(cam.ttx,-limX,limX);
+  cam.tty=clamp(cam.tty,-limY,limY);
+}
+function zoomAt(mx,my,factor){
+  var before=screenToBase(mx,my);
+  cam.tz=clamp(cam.tz*factor,0.42,zoomMax());
+  cam.ttx=mx-before[0]*cam.tz;
+  cam.tty=my-before[1]*cam.tz;
+  clampCam();
+}
+function camFit(){
+  /* cała duża plansza w kadrze (⌂ / Home): zoom dopasowany do
+     izometrycznego rombu 48×34, środek mapy na środku ekranu */
+  var fitW=STAGE_W/((GW+GH)*TW/2+TW*1.5);
+  var fitH=STAGE_H/((GW+GH)*TH/2+TW*2.2);
+  cam.tz=clamp(Math.min(fitW,fitH),0.42,1);
+  cam.ttx=0; cam.tty=0; cam.velX=0; cam.velY=0; cam.rotVel=0;
+  /* wyprostuj do najbliższej północy najkrótszą drogą */
+  cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
+}
+/* start mobilny: arkusz zajmuje dół ekranu, więc kamera menu pokazuje
+   osadę w widocznym pasku mapy nad arkuszem, nie pusty horyzont */
+function menuCamPreview(){
+  if(window.innerWidth>700) return;
+  cam.angle=0; cam.tAngle=0;
+  cam.tz=1.26;
+  var c=iso(10.8,8.0); /* osada na zachodzie, nie środek mgły */
+  /* szuflada startowa ma 48dvh: osada ma siedzieć w środku widocznego
+     paska mapy nad nią (canvas zaczyna się pod listwą zasobów ~92 px),
+     nie pod szufladą ani przy samej górnej krawędzi */
+  var sheetTop=window.innerHeight*0.43;
+  var stripY=clamp((sheetTop-92)/2,60,260);
+  cam.ttx=STAGE_W/2-c[0]*cam.tz;
+  cam.tty=stripY-c[1]*cam.tz;
+  clampCam();
+  cam.zoom=cam.tz; cam.tx=cam.ttx; cam.ty=cam.tty;
+}
+function camHome(){
+  /* start na osadzie (zachód planszy), cała mapa pod przyciskiem ⌂;
+     telefon bliżej, żeby malowane postacie i budynki były w kadrze */
+  cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
+  cam.tz=STAGE_W<700?2.7:1.25;
+  var c=iso(10.4,8.6);
+  cam.ttx=STAGE_W/2-c[0]*cam.tz;
+  cam.tty=STAGE_H/2-c[1]*cam.tz;
+  cam.velX=0; cam.velY=0; cam.rotVel=0;
+  clampCam();
+  cam.zoom=cam.tz; cam.tx=cam.ttx; cam.ty=cam.tty;
+}
+function updateCam(dt){
+  if(dt<=0)return;
+  /* przytrzymane klawisze: obrót i przesuwanie */
+  var rot=0;
+  if(keysHeld.q)rot-=1;
+  if(keysHeld.e)rot+=1;
+  if(rot)cam.tAngle+=rot*1.55*dt;
+  var panX=0,panY=0,panSp=560*dt;
+  /* edge-pan jak w KaM Remake i klasycznych RTS (tylko mysz, delikatnie) */
+  if(mousePos&&!dragState&&S&&S.started&&!S.tool&&
+     !document.querySelector('.overlay:not([hidden])')){
+    var m=16, es=620*dt;
+    if(mousePos[0]<m)panX+=es*(1-mousePos[0]/m);
+    if(mousePos[0]>STAGE_W-m)panX-=es*(1-(STAGE_W-mousePos[0])/m);
+    if(mousePos[1]<m)panY+=es*(1-mousePos[1]/m);
+    if(mousePos[1]>STAGE_H-m)panY-=es*(1-(STAGE_H-mousePos[1])/m);
+  }
+  if(keysHeld.a||keysHeld.arrowleft)panX+=panSp;
+  if(keysHeld.d||keysHeld.arrowright)panX-=panSp;
+  if(keysHeld.w||keysHeld.arrowup)panY+=panSp;
+  if(keysHeld.s||keysHeld.arrowdown)panY-=panSp;
+  if(panX||panY){ cam.ttx+=panX; cam.tty+=panY; clampCam(); }
+  /* bezwładność obrotu: skręt dwoma palcami albo puszczenie Q/E
+     dokręca planszę z tarciem, jak ciężki stół z makietą */
+  if(!dragState&&Math.abs(cam.rotVel)>0.02&&!rot){
+    cam.tAngle+=cam.rotVel*dt;
+    cam.rotVel*=Math.pow(0.06,dt);
+  } else if(rot){
+    cam.rotVel=rot*1.55;
+  }
+  /* bezwładność po przeciągnięciu */
+  if(!dragState&& (Math.abs(cam.velX)>4||Math.abs(cam.velY)>4)){
+    cam.ttx+=cam.velX*dt; cam.tty+=cam.velY*dt; clampCam();
+    var damp=Math.pow(0.02,dt);
+    cam.velX*=damp; cam.velY*=damp;
+  }
+  /* podczas przeciągania/szczypania kamera idzie 1:1 za palcem —
+     bez gumowego opóźnienia plansza nie pływa i nie trzęsie się pod ręką */
+  var direct=(typeof dragState!=='undefined')&&dragState&&
+    (dragState.mode==='pinch'||(dragState.mode==='maybePan'&&dragState.moved));
+  if(direct){
+    cam.tx=cam.ttx; cam.ty=cam.tty; cam.zoom=cam.tz; cam.angle=cam.tAngle;
+    cam.zoomVel=0; cam.angleVel=0;
+  } else {
+    /* sprężyny kamery: obrót i zoom dochodzą z lekkim, fizycznym
+       przesterowaniem (masa obiektywu), przesuw krytycznie tłumiony */
+    var kP=1-Math.exp(-dt*10);
+    cam.angleVel+=((cam.tAngle-cam.angle)*52-cam.angleVel*13.5)*dt;
+    cam.angle+=cam.angleVel*dt;
+    cam.zoomVel+=((cam.tz-cam.zoom)*46-cam.zoomVel*12.2)*dt;
+    cam.zoom=clamp(cam.zoom+cam.zoomVel*dt,0.38,zoomMax()*1.04);
+    cam.tx+=(cam.ttx-cam.tx)*kP;
+    cam.ty+=(cam.tty-cam.ty)*kP;
+    /* dociągnij do celu, gdy różnica jest podpikselowa — inaczej kamera
+       nigdy się nie zatrzymuje i obraz drży o ułamki piksela */
+    if(Math.abs(cam.ttx-cam.tx)<0.05)cam.tx=cam.ttx;
+    if(Math.abs(cam.tty-cam.ty)<0.05)cam.ty=cam.tty;
+    if(Math.abs(cam.tz-cam.zoom)<0.0004&&Math.abs(cam.zoomVel)<0.002){cam.zoom=cam.tz;cam.zoomVel=0;}
+    if(Math.abs(cam.tAngle-cam.angle)<0.0004&&Math.abs(cam.angleVel)<0.002){cam.angle=cam.tAngle;cam.angleVel=0;}
+  }
+  if(updateCam._na==null||Math.abs(updateCam._na-cam.angle)>0.0004){
+    updateCam._na=cam.angle;
+    var needle=document.getElementById('compassNeedle');
+    if(needle)needle.style.transform='rotate('+(-cam.angle*180/Math.PI)+'deg)';
+  }
+}
+function canvasPos(e){
+  var r=cv.getBoundingClientRect();
+  return [e.clientX-r.left, e.clientY-r.top];
+}
+/* Stuknięcie trafia DOKŁADNIE w pole pod palcem — duch pojawia się tam,
+   gdzie gracz stuknął, bez zgadywania przesunięcia. Tylko podczas
+   przeciągania ducha celujemy nad palec, żeby budynek było widać
+   spod dłoni; po puszczeniu duch zostaje na pokazanym polu. */
+function aimTile(e,p){ return pickTile(p[0],p[1]); }
+function dragTile(e,p){
+  if(e.pointerType==='touch') return pickTile(p[0],p[1]-58);
+  return pickTile(p[0],p[1]);
+}
+var pointers={}, dragState=null;
+var placeLock=null, pendingRally=false; /* duch budynku zatwierdzany przyciskiem Postaw */
+var lastPointerType=(window.matchMedia&&window.matchMedia('(pointer:fine)').matches)?'mouse':'touch';
+/* dobre miejsca pod bieżące narzędzie: zielone = przy drodze do składu,
+   bursztynowe = wolne, ale odcięte. Liczone przy wyborze narzędzia
+   i po postawieniu, rysowane co klatkę spod ducha. */
+var placeTiles=[], placeTilesAt=0, placeSpots=[];
+function refreshPlaceTiles(){
+  placeTiles=[]; placeSpots=[]; placeTilesAt=performance.now();
+  if(!S||!S.tool||S.tool==='demolish'||S.tool==='road') return;
+  /* zamiast zalewać planszę siatką dobrych pól, pokazujemy tylko
+     kilka proponowanych miejsc (te same, po których chodzi ⟳ Inne).
+     Dawna lista placeTiles dla całej planszy nie była już nigdzie
+     rysowana, a jej liczenie przy wyborze narzędzia i malowaniu
+     dróg przycinało późną planszę — kandydaci liczą się raz. */
+  if(typeof ghostCandidates==='function') placeSpots=ghostCandidates(S.tool);
+}
+function refreshPlaceTilesSoon(){
+  if(performance.now()-placeTilesAt>160) refreshPlaceTiles();
+  else if(!refreshPlaceTilesSoon._t)
+    refreshPlaceTilesSoon._t=setTimeout(function(){
+      refreshPlaceTilesSoon._t=null; refreshPlaceTiles();
+    },170);
+}
+/* Duch startuje na naprawdę dobrym polu, nie tylko najbliższym:
+   punktacja łączy odległość od środka widoku, długość automatycznej
+   drogi (przy sieci = najlepiej), zwartość kolonii (bliżej istniejących
+   budynków = krótsze trasy tragarzy). Lista kandydatów zasila też
+   przycisk ⟳ Inne — kolejne dobre miejsca bez polowania po mapie. */
+function ghostCandidates(tool,near){
+  var c=near||pickTile(STAGE_W/2,STAGE_H/2);
+  var distF=(tool==='warehouse')?null:roadDistField(null);
+  var scored=[];
+  for(var y=0;y<GH-1;y++)for(var x=0;x<GW-1;x++){
+    var info=placementInfo(tool,x,y);
+    if(!info.ok) continue;
+    var autoLen=0;
+    if(distF){
+      autoLen=1e9;
+      adjacentTiles(x,y).forEach(function(t){
+        if(inMap(t[0],t[1])&&distF[t[1]][t[0]]<autoLen) autoLen=distF[t[1]][t[0]];
+      });
+    }
+    var nearB=6;
+    S.buildings.forEach(function(b){
+      var d=dist(x+0.5,y+0.5,b.x+0.5,b.y+0.5);
+      if(d<nearB) nearB=d;
+    });
+    var score=dist(x+0.5,y+0.5,c[0],c[1])*0.55
+      +(autoLen>14?18:autoLen*1.35)
+      +nearB*0.35
+      -(info.connected!==false?2.5:0);
+    scored.push({x:x,y:y,score:score,autoLen:autoLen});
+  }
+  scored.sort(function(a,b){return a.score-b.score;});
+  var out=[];
+  scored.forEach(function(cand){
+    if(out.length>=7) return;
+    var far=out.every(function(o){return dist(o[0],o[1],cand.x,cand.y)>=2.6;});
+    if(far) out.push([cand.x,cand.y]);
+  });
+  return out;
+}
+function findGhostStart(tool,near){
+  var cands=ghostCandidates(tool,near);
+  if(cands.length) return cands[0];
+  var c=near||pickTile(STAGE_W/2,STAGE_H/2);
+  return [clamp(c[0],0,GW-2),clamp(c[1],0,GH-2)];
+}
+/* ⟳ Inne: następne dobre miejsce z listy kandydatów */
+function cycleGhostSpot(){
+  if(!S.tool||S.tool==='road'||S.tool==='demolish') return;
+  var cands=ghostCandidates(S.tool);
+  if(!cands.length){ hintFlash('Brak wolnego dobrego miejsca dla: '+DEFS[S.tool].name+'.'); return; }
+  var idx=-1;
+  if(placeLock) cands.forEach(function(cand,i){
+    if(cand[0]===placeLock[0]&&cand[1]===placeLock[1]) idx=i;
+  });
+  var next=cands[(idx+1)%cands.length];
+  placeLock=[next[0],next[1]]; S.hover=[next[0],next[1]];
+  pulse(next[0]+0.5,next[1]+0.5,'#82e28d'); haptic(10);
+  refreshPlaceBar();
+}
+/* stuknięcie tuż obok dobrego pola: duch sam przeskakuje na najbliższe
+   wolne dobre miejsce zamiast tylko odmawiać */
+function snapGhostNear(x,y){
+  if(!S.tool||S.tool==='road'||S.tool==='demolish') return false;
+  var best=null,bd=2.7;
+  for(var yy=Math.max(0,y-3);yy<=Math.min(GH-2,y+3);yy++)
+    for(var xx=Math.max(0,x-3);xx<=Math.min(GW-2,x+3);xx++){
+      var d=dist(xx,yy,x,y);
+      if(d>=bd) continue;
+      if(placementInfo(S.tool,xx,yy).ok){ best=[xx,yy]; bd=d; }
+    }
+  if(!best) return false;
+  placeLock=best; S.hover=[best[0],best[1]];
+  pulse(best[0]+0.5,best[1]+0.5,'#82e28d');
+  refreshPlaceBar();
+  return true;
+}
+var boxMode=false, mousePos=null, lastGroupKey='', lastGroupT=0;
+var hintTimer=null, hintFlashUntil=0;
+function hintFlash(msg){
+  var h=document.getElementById('hint');
+  h.innerHTML=msg; h.classList.add('flash');
+  document.body.classList.remove('hint-hide');
+  hintFlashUntil=performance.now()+2600;
+  if(hintTimer){ clearTimeout(hintTimer); hintTimer=null; }
+  hintTimer=setTimeout(function(){ hintTimer=null; hintFlashUntil=0; h.classList.remove('flash'); refreshHint(); },2600);
+}
+function refreshHint(){
+  if(performance.now()<hintFlashUntil){ document.body.classList.remove('hint-hide'); return; }
+  /* telefon/tablet: podpowiedź to toast na mapie; gdy działa pasek
+     Postaw/Rozkazy albo karta wyboru, toast ustępuje im miejsca */
+  var hintBusy=!!(S.tool||S.pendingOrder||pendingRally||S.selSoldiers.length);
+  document.body.classList.toggle('hint-hide',hintBusy);
+  /* domyślna podpowiedź sama znika z mapy po kilku sekundach */
+  if(hintTimer){ clearTimeout(hintTimer); hintTimer=null; }
+  if(!hintBusy) hintTimer=setTimeout(function(){
+    if(!document.getElementById('hint').classList.contains('flash'))
+      document.body.classList.add('hint-hide');
+  },7000);
+  var toolHint=S.tool?HINTS[S.tool]:null;
+  var narrow=window.matchMedia&&window.matchMedia('(max-width:980px)').matches;
+  document.getElementById('hint').innerHTML=toolHint||
+    (pendingRally?'⚑ Stuknij pole, w którym mają zbierać się rekruci z tych koszar.':
+    (S.pendingOrder?(S.pendingOrder==='attackmove'?'⚔ Atakuj: stuknij cel — oddział walczy po drodze.':'➜ Idź: stuknij miejsce docelowe. Oddział nie ściga banitów.'):
+    (S.selSoldiers.length?'Oddział: '+S.selSoldiers.length+' żołnierzy.':
+    (narrow?'Stuknij obiekt · przeciągaj mapę · skręt dwoma palcami obraca planszę.':
+    'Stuknięcie wybiera obiekt · przeciąganie przesuwa · skręt dwoma palcami obraca planszę · szczypanie przybliża.'))));
+}
+/* tooltip tylko na żądanie: Alt, przytrzymanie kursora ~0,7 s
+   albo długie dotknięcie — plansza zostaje czysta */
+var tipState={x:0,y:0,tile:null,since:0,shown:false,alt:false,longPress:false};
+function hideTooltip(){ document.getElementById('tooltip').hidden=true; tipState.shown=false; }
+function noteHover(p,t,pointerType){
+  var key=t?t[0]+','+t[1]:'';
+  if(key!==tipState.key||dist(p[0],p[1],tipState.x,tipState.y)>26){
+    tipState.key=key; tipState.since=performance.now(); tipState.shown=false;
+    if(!tipState.alt) hideTooltip();
+  }
+  tipState.x=p[0]; tipState.y=p[1]; tipState.tile=t; tipState.pointerType=pointerType;
+  if(tipState.alt&&t) updateTooltip(p,t,pointerType);
+}
+function tooltipTick(){
+  if(tipState.shown||!tipState.tile||tipState.pointerType==='touch') return;
+  if(performance.now()-tipState.since>700&&S.hover){
+    tipState.shown=true;
+    updateTooltip([tipState.x,tipState.y],tipState.tile,tipState.pointerType);
+  }
+}
+cv.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  cv.setPointerCapture&&e.pointerId!=null&&cv.setPointerCapture(e.pointerId);
+  var p=canvasPos(e), t=aimTile(e,p);
+  pointers[e.pointerId]={x:p[0],y:p[1]};
+  hideTooltip(); tipState.longPress=false;
+  cam.velX=0; cam.velY=0;
+  if(Object.keys(pointers).length===2){
+    var pts=Object.keys(pointers).map(function(k){return pointers[k];});
+    dragState={mode:'pinch',pinchD:dist(pts[0].x,pts[0].y,pts[1].x,pts[1].y),
+      pinchA:Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x),
+      pinchMid:[(pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2]};
+    return;
+  }
+  if(e.button===2){
+    /* prawy przycisk ma jedno znaczenie: rozkaz zaznaczonego wojska
+       (albo wyjście z trybu budowy/rozkazu, gdy wojska nie zaznaczono) */
+    if(S.tool){ setTool(null); return; }
+    if(S.pendingOrder||pendingRally){ S.pendingOrder=null; pendingRally=false; refreshArmyButtons(); refreshHint(); return; }
+    if(S.selSoldiers.length&&inMap(t[0],t[1])){
+      var rd=describeTile(t);
+      if(rd&&rd.kind==='raider') dispatchCommand({type:'attackTarget',target:rd.ref});
+      else dispatchCommand({type:'order',kind:'move',x:t[0],y:t[1]});
+      hintFlash('Rozkaz przyjęty: '+(rd&&rd.kind==='raider'?'atak na banitę':'idź')+'.');
+    }
+    return;
+  }
+  lastPointerType=e.pointerType||'touch';
+  var panMode=(e.button===1)||(!S.tool);
+  var wantBox=!S.tool&&e.button===0&&(boxMode||e.shiftKey);
+  /* chwyt ducha: przeciąganie zaczęte na budynku przesuwa budynek,
+     przeciąganie zaczęte gdzie indziej przesuwa mapę — jak w grach
+     mobilnych, bez trybów do zgadywania */
+  var grabGhost=!!(e.pointerType!=='mouse'&&S.tool&&S.tool!=='road'&&S.tool!=='demolish'&&placeLock&&
+    t[0]>=placeLock[0]-1&&t[0]<=placeLock[0]+2&&t[1]>=placeLock[1]-1&&t[1]<=placeLock[1]+2);
+  dragState={mode:wantBox?'box':(panMode?'maybePan':'tool'),sx:p[0],sy:p[1],cx:p[0],cy:p[1],lx:p[0],ly:p[1],lt:performance.now(),
+             tile:t,lastTile:t,moved:false,button:e.button,vx:0,vy:0,pointerType:e.pointerType,
+             grabGhost:grabGhost,panned:false};
+  if(e.pointerType==='touch'){
+    dragState.longTimer=setTimeout(function(){
+      if(dragState&&!dragState.moved){
+        tipState.longPress=true; tipState.shown=true;
+        updateTooltip(p,t,'mouse');
+      }
+    },560);
+  }
+  if(S.tool==='road'||S.tool==='demolish'){
+    dragState.mode='paint';
+    paintAt(t,t);
+  }
+  /* duch budynku nie skacze przy samym dotknięciu: przesuwa go dopiero
+     stuknięcie (przy puszczeniu) albo przeciągnięcie za budynek */
+});
+cv.addEventListener('pointermove',function(e){
+  var p=canvasPos(e), t=aimTile(e,p);
+  mousePos=e.pointerType==='mouse'?p:null;
+  if(pointers[e.pointerId]) pointers[e.pointerId]={x:p[0],y:p[1]};
+  if(dragState&&dragState.mode==='pinch'){
+    var pts=Object.keys(pointers).map(function(k){return pointers[k];});
+    if(pts.length===2){
+      var d=dist(pts[0].x,pts[0].y,pts[1].x,pts[1].y);
+      var mid=[(pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2];
+      if(dragState.pinchD) zoomAt(mid[0],mid[1],d/dragState.pinchD);
+      /* skręt dwoma palcami = obrót planszy o ten sam kąt */
+      var pa=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
+      var dA=pa-dragState.pinchA;
+      while(dA>Math.PI)dA-=Math.PI*2;
+      while(dA<-Math.PI)dA+=Math.PI*2;
+      cam.tAngle+=dA; dragState.pinchA=pa;
+      var nowP=performance.now(), dtP=Math.max(8,nowP-(dragState.pinchT||nowP))/1000;
+      dragState.pinchT=nowP;
+      cam.rotVel=clamp((cam.rotVel||0)*0.6+(dA/dtP)*0.4,-3.2,3.2);
+      /* przesunięcie środka szczypania przesuwa kamerę */
+      cam.ttx+=mid[0]-dragState.pinchMid[0];
+      cam.tty+=mid[1]-dragState.pinchMid[1];
+      dragState.pinchMid=mid;
+      clampCam();
+      dragState.pinchD=d;
+    }
+    return;
+  }
+  var aimT=t;
+  if(e.pointerType==='mouse'){
+    lastPointerType='mouse';
+    S.hover=inMap(aimT[0],aimT[1])?aimT:null;
+    /* mysz: duch podąża za kursorem, klik stawia — klasyczne RTS */
+    if(S.tool&&S.tool!=='road'&&S.tool!=='demolish'&&inMap(aimT[0],aimT[1]))
+      placeLock=[aimT[0],aimT[1]];
+    noteHover(p,aimT,e.pointerType);
+    if(S.tool) refreshPlaceBar();
+  }
+  if(!dragState) return;
+  var dx=p[0]-dragState.lx, dy=p[1]-dragState.ly;
+  var now=performance.now(), dtm=Math.max(8,now-dragState.lt)/1000;
+  if(Math.abs(p[0]-dragState.sx)+Math.abs(p[1]-dragState.sy)>7){
+    dragState.moved=true;
+    if(dragState.longTimer){ clearTimeout(dragState.longTimer); dragState.longTimer=null; }
+    hideTooltip();
+  }
+  if(dragState.mode==='box'){
+    dragState.cx=p[0]; dragState.cy=p[1];
+  } else if(dragState.mode==='paint'){
+    if(inMap(t[0],t[1])) paintAt(dragState.lastTile,t);
+    dragState.lastTile=t;
+  } else if(dragState.mode==='tool'&&dragState.moved&&dragState.grabGhost&&
+      S.tool&&S.tool!=='road'&&S.tool!=='demolish'){
+    /* przeciąganie za budynek: duch idzie nad palcem, żeby było go
+       widać; po puszczeniu zostaje na pokazanym polu i czeka na Postaw */
+    var gt=dragTile(e,p);
+    if(inMap(gt[0],gt[1])&&(!placeLock||placeLock[0]!==gt[0]||placeLock[1]!==gt[1])){
+      placeLock=[gt[0],gt[1]]; S.hover=[gt[0],gt[1]];
+      refreshPlaceBar();
+    }
+  } else if((dragState.mode==='maybePan'||dragState.mode==='tool')&&dragState.moved){
+    dragState.panned=true;
+    cam.ttx+=dx; cam.tty+=dy; clampCam();
+    /* prędkość bezwładności uśredniona z kilku ruchów — ostatni, czasem
+       przypadkowy segment nie wyrzuca kamery po puszczeniu palca */
+    dragState.vx=(dragState.vx||0)*0.65+(dx/dtm)*0.35;
+    dragState.vy=(dragState.vy||0)*0.65+(dy/dtm)*0.35;
+    cv.style.cursor='grabbing';
+  }
+  dragState.lx=p[0]; dragState.ly=p[1]; dragState.lt=now;
+});
+function placementHint(t){ refreshPlaceBar(); }
+function paintAt(from,to){
+  if(S.tool==='road'){
+    paintRoadLine(from[0],from[1],to[0],to[1]);
+    refreshPlaceTilesSoon();
+  } else if(S.tool==='demolish'){
+    var steps=Math.max(Math.abs(to[0]-from[0]),Math.abs(to[1]-from[1]),1);
+    for(var i=0;i<=steps;i++){
+      var x=Math.round(from[0]+(to[0]-from[0])*i/steps), y=Math.round(from[1]+(to[1]-from[1])*i/steps);
+      if(isRoad(x,y)) dispatchCommand({type:'demolish',x:x,y:y});
+      else if(i===steps) dispatchCommand({type:'demolish',x:x,y:y});
+    }
+  }
+}
+cv.addEventListener('pointerup',function(e){
+  var p=canvasPos(e), t=aimTile(e,p);
+  delete pointers[e.pointerId];
+  cv.style.cursor=S.tool?'crosshair':'grab';
+  if(!dragState) return;
+  var ds=dragState; dragState=null;
+  if(ds.longTimer) clearTimeout(ds.longTimer);
+  if(tipState.longPress){ tipState.longPress=false; return; }
+  if(ds.mode==='pinch'||ds.button===2) return;
+  if(ds.mode==='box'){
+    boxMode=false;
+    var bb=document.getElementById('btnBoxSel'); if(bb)bb.classList.remove('on');
+    var x0=Math.min(ds.sx,ds.cx||p[0]),x1=Math.max(ds.sx,ds.cx||p[0]);
+    var y0=Math.min(ds.sy,ds.cy||p[1]),y1=Math.max(ds.sy,ds.cy||p[1]);
+    if(x1-x0<10&&y1-y0<10){ /* Shift+klik: dodaj żołnierza do wyboru */
+      var dd=inMap(t[0],t[1])?describeTile(t):null;
+      if(dd&&dd.kind==='soldier') selectSoldiers([dd.ref],true);
+      else selectAt(t);
+      return;
+    }
+    var picked=S.soldiers.filter(function(so){
+      var c=iso(so.x,so.y), sx=c[0]*cam.zoom+cam.tx, sy=c[1]*cam.zoom+cam.ty;
+      return sx>=x0&&sx<=x1&&sy>=y0&&sy<=y1;
+    });
+    if(picked.length){ selectSoldiers(picked,e.shiftKey); hintFlash('⬚ Zaznaczono żołnierzy: '+picked.length+'.'); haptic(15); }
+    else hintFlash('⬚ Ramka pusta — przeciągnij ją wokół swoich żołnierzy.');
+    return;
+  }
+  if(ds.mode==='paint'){
+    /* stuknięcie narzędziem drogi (bez przeciągania): cała trasa do sieci
+       składu wytycza się sama; przeciąganie nadal maluje ręcznie */
+    if(S.tool==='road'&&!ds.moved&&inMap(ds.tile[0],ds.tile[1])){
+      var route=planRoadToTile(ds.tile[0],ds.tile[1]);
+      if(route&&route.length){
+        var beforeQ=S.queue.length;
+        route.forEach(function(rt){ dispatchCommand({type:'place',tool:'road',x:rt[0],y:rt[1]}); });
+        if(S.queue.length>beforeQ){
+          pushUndo('Droga: '+(S.queue.length-beforeQ)+' pól',S.queue.slice(beforeQ));
+          hintFlash('✓ Droga wytyczona sama: '+route.length+' pól do sieci składu.');
+          sfx('place',ds.tile[0],ds.tile[1],0.8); haptic(14);
+        }
+      } else if(!route){
+        hintFlash('Tu droga nie dojdzie po skale albo jest za daleko od sieci — przeciągnij ją ręcznie bliżej składu.');
+      }
+    }
+    refreshPlaceTiles(); refreshPlaceBar(); return;
+  }
+  if(ds.moved&&ds.mode==='tool'&&ds.grabGhost&&S.tool&&S.tool!=='road'&&S.tool!=='demolish'){
+    /* przeciągnij budynek i puść: dobre pole stawia od razu (z auto-drogą),
+       złe zostawia ducha i powód w pasku — bez osobnego stukania Postaw */
+    if(placeLock){
+      var gi=placementInfo(S.tool,placeLock[0],placeLock[1]);
+      if(gi.ok){ confirmPlace(); return; }
+      if(snapGhostNear(placeLock[0],placeLock[1])){ haptic(12); return; }
+      pulse(placeLock[0]+0.5,placeLock[1]+0.5,'#ff6250');
+      haptic(30); shakePlaceBar();
+    }
+    refreshPlaceBar();
+    return;
+  }
+  if(ds.moved&&(ds.mode==='maybePan'||ds.mode==='tool')){
+    /* przeciąganie mapy (także w trybie budowy, gdy nie chwytamy ducha) */
+    var stale=performance.now()-ds.lt>90;  /* palec stał przed puszczeniem */
+    cam.velX=stale?0:clamp(ds.vx||0,-950,950);   /* bezwładność kamery */
+    cam.velY=stale?0:clamp(ds.vy||0,-950,950);
+    return;
+  }
+  if(ds.mode==='tool'&&S.tool&&S.tool!=='road'&&S.tool!=='demolish'){
+    if(!inMap(t[0],t[1])) return;
+    placeLock=[t[0],t[1]]; S.hover=[t[0],t[1]];
+    var info=placementInfo(S.tool,t[0],t[1]);
+    /* jedno stuknięcie/klik w dobre pole stawia budynek od razu, razem
+       z automatyczną drogą; złe pole tylko przesuwa ducha i mówi, czemu
+       nie. Cofnij (↩) ratuje pomyłkę, narzędzie zostaje do kolejnego. */
+    if(info.ok){ confirmPlace(); return; }
+    if(snapGhostNear(t[0],t[1])){ haptic(12); return; }
+    pulse(t[0]+0.5,t[1]+0.5,'#ff6250');
+    haptic(30); shakePlaceBar(); sfx('error',t[0],t[1],0.7);
+    refreshPlaceBar();
+    return;
+  }
+  if(ds.mode==='maybePan'&&!ds.moved){
+    /* stuknięcie ma jedno znaczenie: wybór obiektu. Wyjątki to tylko
+       jawnie włączone tryby: oczekujący rozkaz albo punkt zbiórki. */
+    if(!inMap(t[0],t[1])) return;
+    var d0=describeTile(t);
+    if(pendingRally&&S.selected&&S.selected.kind==='building'&&S.selected.ref.type==='barracks'){
+      S.selected.ref.rally=[t[0],t[1]]; pendingRally=false;
+      var rb=document.getElementById('btnRally'); if(rb)rb.classList.remove('on');
+      pulse(t[0],t[1],'#35d8c6');
+      hintFlash('⚑ Punkt zbiórki koszar ustawiony — nowi rekruci pójdą tam sami.');
+      return;
+    }
+    if(S.pendingOrder&&S.selSoldiers.length){
+      if(S.pendingOrder==='attackmove'&&d0&&d0.kind==='raider'){
+        dispatchCommand({type:'attackTarget',target:d0.ref});
+        hintFlash('⚔ Atak! Oddział ściga banitę.');
+      } else {
+        dispatchCommand({type:'order',kind:S.pendingOrder,x:t[0],y:t[1]});
+        hintFlash(S.pendingOrder==='attackmove'?'⚔ Atakuj! Oddział walczy po drodze.':'➜ Idź! Oddział idzie na wskazane miejsce.');
+      }
+      S.pendingOrder=null; refreshArmyButtons(); refreshHint();
+      return;
+    }
+    if(d0&&d0.kind==='soldier'){
+      selectSoldiers([d0.ref],e.shiftKey);
+      pulse(t[0],t[1],'#35d8c6');
+      hintFlash((d0.ref.hero?'★ Ser Radomir':UNIT_TYPES[d0.ref.type].name+' '+d0.ref.name)+' gotowy do rozkazu.');
+      return;
+    }
+    selectAt(t);
+    refreshHint();
+  }
+});
+cv.addEventListener('pointercancel',function(e){ delete pointers[e.pointerId]; dragState=null; hideTooltip(); });
+cv.addEventListener('pointerleave',function(){ S.hover=null; mousePos=null; hideTooltip(); });
+cv.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+cv.addEventListener('wheel',function(e){
+  e.preventDefault();
+  var p=canvasPos(e);
+  zoomAt(p[0],p[1],Math.exp(-e.deltaY*0.0016));
+},{passive:false});
+window.addEventListener('keydown',function(e){
+  /* Escape zamyka kronikę/kodeks/rozdział, także gdy pod spodem jest menu startu */
+  if(e.key==='Escape'){
+    if(!document.getElementById('ovStoryEvent').hidden){ e.preventDefault(); closeStoryEvent(false); return; }
+    if(!document.getElementById('ovChronicle').hidden){ e.preventDefault(); closeOverlay('ovChronicle'); return; }
+    if(!document.getElementById('ovRules').hidden){ e.preventDefault(); closeOverlay('ovRules'); return; }
+    if(!document.getElementById('ovStart').hidden&&S.started&&!S.over){ e.preventDefault(); closeStartMenu(); return; }
+  }
+  /* skróty gry nie działają pod menu/kroniką/końcem gry — spacja nie
+     odblokowuje pauzy pod overlayem, narzędzia nie wybierają się w tle */
+  if(document.querySelector('.overlay:not([hidden])')) return;
+  if(e.target&&e.target.tagName==='INPUT') return; /* suwak muzyki: strzałki należą do niego */
+  var k=e.key.toLowerCase();
+  if(e.key==='Alt'){ e.preventDefault(); tipState.alt=true; if(tipState.tile)updateTooltip([tipState.x,tipState.y],tipState.tile,'mouse'); }
+  if(S.tool&&k.indexOf('arrow')===0){
+    /* budowanie z klawiatury: strzałki przesuwają ducha, Enter stawia */
+    e.preventDefault();
+    if(!S.hover) S.hover=[Math.round(MAP_CX),Math.round(MAP_CY)];
+    var dxy={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
+    S.hover=[clamp(S.hover[0]+dxy[0],0,GW-1),clamp(S.hover[1]+dxy[1],0,GH-1)];
+    if(S.tool!=='road'&&S.tool!=='demolish') placeLock=[S.hover[0],S.hover[1]];
+    placementHint.key=null; placementHint(S.hover); refreshPlaceBar();
+    return;
+  }
+  if(S.tool&&e.key==='Enter'){
+    e.preventDefault();
+    if(!placeLock&&S.hover) placeLock=[S.hover[0],S.hover[1]];
+    confirmPlace();
+    return;
+  }
+  if(['q','e','w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].indexOf(k)>=0){
+    keysHeld[k]=true;
+    if(k.indexOf('arrow')===0)e.preventDefault();
+    return;
+  }
+  if((e.ctrlKey||e.metaKey)&&k==='z'){ e.preventDefault(); doUndo(); return; }
+  if(k==='g'&&!S.tool){ placeBeacon(); return; }
+  if(k==='r'){
+    /* R: w trybie budowy inne dobre miejsce, poza nim powrót do
+       ostatniego narzędzia — budowanie seryjne bez arkusza */
+    if(S.tool&&S.tool!=='road'&&S.tool!=='demolish') cycleGhostSpot();
+    else if(lastTool) setTool(lastTool);
+    return;
+  }
+  if(e.key==='Tab'&&S.started&&!S.over){
+    /* Tab: cykl szybkich narzędzi (polecane + ostatnie) */
+    e.preventDefault();
+    var recT=recommendedTool();
+    var cyc=(recT?[recT.tool]:[]).concat(quickTools.filter(function(t){return !recT||t!==recT.tool;})).slice(0,4);
+    var ci=cyc.indexOf(S.tool);
+    var ni=e.shiftKey?(ci<=0?cyc.length-1:ci-1):((ci+1)%cyc.length);
+    setTool(cyc[ni]);
+    return;
+  }
+  if((e.ctrlKey||e.altKey)&&['7','8','9'].indexOf(e.key)>=0){
+    e.preventDefault();
+    if(e.ctrlKey){ S.groups[e.key]=S.selSoldiers.slice(); hintFlash('Grupa '+e.key+' zapisana: '+S.selSoldiers.length+' żołnierzy. Alt+'+e.key+' przywołuje, podwójnie centruje kamerę.'); }
+    else if(S.groups[e.key]&&S.groups[e.key].length){
+      selectSoldiers(S.groups[e.key],false);
+      var nowG=performance.now();
+      if(lastGroupKey===e.key&&nowG-lastGroupT<480&&S.selSoldiers.length){
+        var ax=0,ay=0; S.selSoldiers.forEach(function(so){ax+=so.x;ay+=so.y;});
+        centerCam(ax/S.selSoldiers.length,ay/S.selSoldiers.length);
+        hintFlash('Grupa '+e.key+' — kamera na oddziale.');
+      } else hintFlash('Grupa '+e.key+': '+S.selSoldiers.length+' żołnierzy gotowych.');
+      lastGroupKey=e.key; lastGroupT=nowG;
+    }
+    return;
+  }
+  if(e.key==='Escape'){ setBuildOpen(false); setTool(null); S.selected=null; S.selSoldiers=[]; S.pendingOrder=null; pendingRally=false; refreshArmyButtons(); refreshHint(); hideTooltip(); }
+  else if(k==='f'&&S.soldiers.length){ selectSoldiers(S.soldiers,false); hintFlash('Całe wojsko zaznaczone: '+S.selSoldiers.length+'.'); }
+  else if(['m','n'].indexOf(k)>=0&&S.selSoldiers.length){
+    S.pendingOrder={m:'move',n:'attackmove'}[k]; refreshArmyButtons(); refreshHint();
+  }
+  else if(k==='b'){ toggleAlarm(); }
+  else if(k==='i'){ findIdlePorter(); }
+  else if(k==='v'){ jumpToAttack(); }
+  else if(k==='h'&&S.selSoldiers.length){ S.pendingOrder=null; dispatchCommand({type:'order',kind:'hold'}); refreshArmyButtons(); hintFlash('🛡 Oddział trzyma pozycję.'); }
+  else if(e.key===' '){ e.preventDefault(); togglePause(); }
+  else if(e.key==='['||e.key===']'){
+    var speeds=[1,2,3], si=speeds.indexOf(S.speed);
+    si=clamp(si+(e.key===']'?1:-1),0,speeds.length-1);
+    S.speed=speeds[si];
+    document.querySelectorAll('.spd').forEach(function(x){ x.classList.toggle('on',+x.dataset.spd===S.speed); });
+    hintFlash('Tempo gry: '+S.speed+'×');
+  }
+  else if(e.key===','&&S.opponent==='hotseat') dispatchCommand({type:'rival',kind:'raid',playerId:1});
+  else if(e.key==='.'&&S.opponent==='hotseat') dispatchCommand({type:'rival',kind:'stir',playerId:1});
+  else if(e.key==='/'&&S.opponent==='hotseat') dispatchCommand({type:'rival',kind:'tribute',playerId:1});
+  else if(e.key==='Home'){ e.preventDefault(); camFit(); }
+  else if(TOOL_KEYS.indexOf(e.key)>=0){ var tool=TOOL_ORDER[TOOL_KEYS.indexOf(e.key)]; if(tool) setTool(S.tool===tool?null:tool); }
+  else if(e.key==='+'||e.key==='=') zoomAt(STAGE_W/2,STAGE_H/2,1.25);
+  else if(e.key==='-') zoomAt(STAGE_W/2,STAGE_H/2,0.8);
+});
+window.addEventListener('keyup',function(e){
+  keysHeld[e.key.toLowerCase()]=false;
+  if(e.key==='Alt'){ tipState.alt=false; hideTooltip(); }
+});
+window.addEventListener('blur',function(){ keysHeld={}; tipState.alt=false; hideTooltip(); });
+document.getElementById('camIn').addEventListener('click',function(){ zoomAt(STAGE_W/2,STAGE_H/2,1.35); });
+document.getElementById('camOut').addEventListener('click',function(){ zoomAt(STAGE_W/2,STAGE_H/2,0.74); });
+document.getElementById('camFit').addEventListener('click',camFit);
+(function(){
+  var comp=document.getElementById('compass'), cDrag=null;
+  comp.addEventListener('pointerdown',function(e){
+    cDrag={x:e.clientX,moved:false};
+    comp.setPointerCapture&&e.pointerId!=null&&comp.setPointerCapture(e.pointerId);
+  });
+  comp.addEventListener('pointermove',function(e){
+    if(!cDrag) return;
+    var dx=e.clientX-cDrag.x;
+    if(Math.abs(dx)>3) cDrag.moved=true;
+    if(cDrag.moved){ cam.tAngle+=dx*0.012; cDrag.x=e.clientX; }
+  });
+  comp.addEventListener('pointerup',function(){
+    if(cDrag&&!cDrag.moved) camFit(); /* stuknięcie: cała mapa i północ */
+    cDrag=null;
+  });
+  comp.addEventListener('pointercancel',function(){ cDrag=null; });
+})();
+function placeBeacon(){
+  var t=pickTile(STAGE_W/2,STAGE_H/2);
+  if(!inMap(t[0],t[1])) t=[Math.round(MAP_CX),Math.round(MAP_CY)];
+  S.beacon={x:t[0],y:t[1],t:S.t}; pulse(t[0],t[1],'#ffd9a0'); haptic(12);
+  hintFlash('⚑ Znacznik postawiony — widać go na mapie i minimapie.');
+}
+document.getElementById('btnUndo').addEventListener('click',doUndo);
+/* confirmPlace żyje w module 14 (UI budowy), ładowanym po tym module —
+   odwołanie odroczone do kliknięcia, jak przy setTool poniżej */
+document.getElementById('btnPlaceOk').addEventListener('click',function(){ confirmPlace(); });
+document.getElementById('btnPlaceAlt').addEventListener('click',cycleGhostSpot);
+document.getElementById('btnPlaceCancel').addEventListener('click',function(){ setTool(null); });
+document.getElementById('banner').addEventListener('click',jumpToAttack);
+document.getElementById('goalChip').addEventListener('click',function(){
+  if(!currentGoal) return;
+  if(currentGoal.at) centerCam(currentGoal.at[0],currentGoal.at[1]);
+  if(currentGoal.tool) setTool(currentGoal.tool);
+  else if(!currentGoal.at){
+    if(window.__showSideTab) window.__showSideTab('cel');
+    if(window.__openSideDrawer) window.__openSideDrawer();
+  }
+});
+document.getElementById('btnRally').addEventListener('click',function(){
+  pendingRally=!pendingRally;
+  this.classList.toggle('on',pendingRally);
+  refreshHint();
+});
+function holdRotate(id,dir){
+  /* stuknięcie obraca planszę o 45°, przytrzymanie obraca płynnie */
+  var el=document.getElementById(id), timer=null,last=0,downAt=0,held=false;
+  function step(now){
+    if(!timer)return;
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    if(now-downAt>240){ held=true; cam.tAngle+=dir*1.55*dt; }
+    timer=requestAnimationFrame(step);
+  }
+  el.addEventListener('pointerdown',function(e){
+    e.preventDefault();
+    downAt=performance.now(); last=downAt; held=false;
+    timer=requestAnimationFrame(step);
+  });
+  function end(ev){
+    if(timer)cancelAnimationFrame(timer); timer=null;
+    if(ev.type==='pointerup'&&!held&&performance.now()-downAt<=400)
+      cam.tAngle+=dir*Math.PI/4;
+  }
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
+    el.addEventListener(ev,end);
+  });
+}
+holdRotate('camRotL',-1);
+holdRotate('camRotR',1);
+/* panel wojska: rekrut i trzy rozkazy */
+document.querySelectorAll('#trainBtns button').forEach(function(b){
+  b.addEventListener('click',function(){
+    S.trainType=b.dataset.train; refreshArmyButtons();
+    log('Koszary będą szkolić: '+UNIT_TYPES[S.trainType].name+' ('+UNIT_TYPES[S.trainType].cost+' żywności, '+UNIT_TYPES[S.trainType].desc+').');
+  });
+});
+document.getElementById('btnSelAll').addEventListener('click',function(){
+  selectSoldiers(S.soldiers,false);
+  hintFlash(S.selSoldiers.length?('Zaznaczono żołnierzy: '+S.selSoldiers.length+'.'):'Brak wojska — zbuduj koszary przy drodze.');
+});
+document.querySelectorAll('#orderBtns button, #orderBar button[data-order]').forEach(function(b){
+  b.addEventListener('click',function(){
+    var kind=b.dataset.order;
+    if(!S.selSoldiers.length){ hintFlash('Najpierw stuknij żołnierza, aby go zaznaczyć.'); return; }
+    if(kind==='move'||kind==='attackmove'){
+      S.pendingOrder=S.pendingOrder===kind?null:kind; refreshArmyButtons(); refreshHint();
+    } else {
+      S.pendingOrder=null;
+      dispatchCommand({type:'order',kind:kind});
+      refreshArmyButtons();
+      hintFlash('🛡 Oddział trzyma pozycję.');
+    }
+  });
+});
+/* kronika i kodeks */
+document.getElementById('btnStory').addEventListener('click',function(){ openOverlay('ovChronicle'); });
+document.getElementById('btnRules').addEventListener('click',function(){ openOverlay('ovRules'); });
+document.getElementById('btnChronOpen').addEventListener('click',function(){ openOverlay('ovChronicle'); });
+document.getElementById('btnRulesOpen').addEventListener('click',function(){ openOverlay('ovRules'); });
+var bro2=document.getElementById('btnRulesOpen2');
+if(bro2) bro2.addEventListener('click',function(){ openOverlay('ovRules'); });
+document.getElementById('btnStoryStart').addEventListener('click',function(){ openOverlay('ovChronicle'); });
+document.getElementById('btnRulesStart').addEventListener('click',function(){ openOverlay('ovRules'); });
+document.getElementById('btnChronicleClose').addEventListener('click',function(){ closeOverlay('ovChronicle'); });
+document.querySelectorAll('[data-close-overlay]').forEach(function(b){
+  b.addEventListener('click',function(){ closeOverlay(b.dataset.closeOverlay); });
+});
+document.getElementById('btnRulesClose').addEventListener('click',function(){ closeOverlay('ovRules'); });
+document.getElementById('btnStoryEventNext').addEventListener('click',function(){ closeStoryEvent(true); });
+document.getElementById('btnStoryEventLater').addEventListener('click',function(){ closeStoryEvent(false); });
+document.getElementById('storyChip').addEventListener('click',openStoryEvent);
+document.getElementById('btnAlarm').addEventListener('click',toggleAlarm);
+document.getElementById('btnIdle').addEventListener('click',findIdlePorter);
+document.getElementById('btnAttackPing').addEventListener('click',jumpToAttack);
+document.getElementById('btnHeroSel').addEventListener('click',function(){
+  var h=heroUnit();
+  if(h){ selectSoldiers([h],false); centerCam(h.x,h.y); hintFlash('★ Ser Radomir zaznaczony.'); }
+  else hintFlash('Kasztelan wraca przy składzie za '+Math.ceil(S.heroRespawn)+' s.');
+});
+/* minimapa ma jedno znaczenie: stuknięcie i przeciąganie przesuwają kamerę */
+(function(){
+  var mm=document.getElementById('minimap'), down=false;
+  function mmTile(e){ var r=mm.getBoundingClientRect();
+    return [(e.clientX-r.left)/r.width*GW-0.5,(e.clientY-r.top)/r.height*GH-0.5]; }
+  function mmCam(e){ var w=mmTile(e), c=iso(w[0],w[1]);
+    cam.ttx=STAGE_W/2-c[0]*cam.tz; cam.tty=STAGE_H/2-c[1]*cam.tz; clampCam(); }
+  mm.addEventListener('pointerdown',function(e){
+    e.preventDefault(); mm.setPointerCapture&&mm.setPointerCapture(e.pointerId);
+    if(e.button===2) return;
+    down=true; mmCam(e);
+  });
+  mm.addEventListener('pointermove',function(e){ if(down) mmCam(e); });
+  ['pointerup','pointercancel'].forEach(function(ev){ mm.addEventListener(ev,function(){down=false;}); });
+  mm.addEventListener('contextmenu',function(e){e.preventDefault();});
+})();
+
