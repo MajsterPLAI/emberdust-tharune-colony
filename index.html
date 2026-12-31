@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Żaropył — Lenno Tharune</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Alegreya+Sans:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/01-base.css">
+<link rel="stylesheet" href="assets/css/02-skin-hud.css">
+<link rel="stylesheet" href="assets/css/03-mobile-build.css">
+<link rel="stylesheet" href="assets/css/04-campaign-map.css">
+<link rel="stylesheet" href="assets/css/05-mobile-final.css">
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="res" id="resWater" title="Woda"><div class="lab"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#35d8c6" stroke-width="2"><path d="M12 3c3.5 4.2 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 2.5-6.8 6-11z"/></svg>Woda</div><div class="val water" id="rWater">–</div><div class="bar"><i id="waterFill"></i></div><div class="sub" id="rWaterSub"></div></div>
+    <div class="res" id="resSpice" title="Żaropył — danina"><div class="lab"><svg class="ic" viewBox="0 0 24 24" fill="#ff8f2e"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>Żaropył<span id="goalLab" hidden>100</span></div><div class="val spice" id="rSpice">–</div><div class="bar"><i id="spiceFill"></i></div><div class="sub" id="rSpiceSub"></div></div>
+    <div class="res" id="resFood" title="Żywność"><div class="lab"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#9ed06a" stroke-width="2"><path d="M12 21v-8M12 13c0-4 3-7 8-7 0 5-3 8-8 7zM12 13c0-4-3-7-8-7 0 5 3 8 8 7z"/></svg>Żywność</div><div class="val food" id="rFood">–</div><div class="bar"><i id="foodFill"></i></div><div class="sub" id="rFoodSub"></div></div>
+    <div class="res"><div class="lab"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#e8ac5c" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.5a3.2 3.2 0 0 1 0 5.8M18.5 14.8c1.8.8 2.9 2.5 2.9 5.2"/></svg>Poddani</div><div class="val" id="rPop">–</div><div class="sub" id="rPopSub"></div></div>
+    <div class="res"><div class="lab"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#b9a7c9" stroke-width="2"><path d="M4 18l3-9h9l4 9z"/><path d="M7 9l4 4 5-4M11 13v5"/></svg>Budulec</div><div class="val" id="rStone" style="color:#d8c8ec">–</div><div class="sub" id="rStoneSub">kamień z kamieniołomu</div></div>
+    <div class="res" id="resNoise" title="Hałas — ryjowiec"><div class="lab"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ff6250" stroke-width="2"><path d="M3 17c3-6 6-9 9-9s6 3 9 9M6 20c2-3.4 4-5 6-5s4 1.6 6 5"/></svg>Hałas</div><div class="val" id="rNoise">–</div><div class="bar"><i id="noiseFill"></i></div><div class="sub" id="rNoiseSub">ryjowiec śpi</div></div>
+    <div id="ctrls">
+      <button class="cbtn" id="btnPause" data-label="pauza" title="Pauza (spacja)" aria-label="Pauza">❚❚</button>
+      <button class="cbtn spd on" data-spd="1">1×</button>
+      <button class="cbtn spd" data-spd="2">2×</button>
+      <button class="cbtn spd" data-spd="3">3×</button>
+      <button class="cbtn" id="btnSound" data-label="efekty" aria-pressed="true" title="Efekty: budowa, kroki, walka, wiatr" aria-label="Włącz lub wycisz efekty dźwiękowe">🔊</button>
+      <span id="musicWrap"><button class="cbtn" id="btnMusic" data-label="muzyka" title="Muzyka: lutnia, flet i bęben — suwak głośności" aria-label="Głośność muzyki" aria-expanded="false" aria-controls="musicPanel">♪</button><span id="musicPanel" hidden><label for="musicRange">Muzyka <span id="musicVal">55%</span></label><input type="range" id="musicRange" min="0" max="100" step="1" value="55" aria-label="Głośność muzyki"><span class="musicNote">Karawana: lutnia, flet i bęben. Melodia zmienia się co kilka taktów, przy ataku wchodzi warstwa bojowa.</span></span></span>
+      <button class="cbtn on" id="btnNarrator" data-label="lektor" aria-pressed="true" title="Lektor: tylko intro i ważne alarmy — kliknij, by wyłączyć" aria-label="Włącz lub wyłącz lektora (intro i ważne alarmy)">🎙</button>
+      <button class="cbtn" id="btnStory" data-label="kronika" title="Kronika lenna: historia i postacie">📜</button>
+      <button class="cbtn" id="btnRules" data-label="zasady" title="Zasady gry i kodeks wojska">⚖</button>
+      <button class="cbtn" id="btnHelp" data-label="menu" title="Menu, intro i samouczek" aria-label="Menu">?</button>
+      <button class="cbtn" id="btnLang" data-label="język" title="Language / Język" aria-label="Switch language / Zmień język">EN</button>
+      <button class="cbtn" id="btnPanels" type="button" aria-expanded="false" title="Cel, wojsko, dziennik i logistyka">☰ Panele: cel · wojsko · dziennik</button>
+      <button class="cbtn" id="btnCtrlMenu" type="button" aria-expanded="false" aria-label="Sterowanie: tempo, dźwięk, lektor, język i panele" title="Sterowanie">☰</button>
+    </div>
+  </div>
+
+  <div id="mid">
+    <div id="leftCol">
+    <div id="stage">
+      <canvas id="cv" role="img" aria-label="Mapa lenna Tharune: płaskowyż, drogi, budynki i tragarze. Buduj narzędziami pod mapą, kamerę przesuwaj przeciąganiem."></canvas>
+      <button id="compass" type="button" title="Kompas: przeciągnij w bok, by obrócić planszę; stuknij, by pokazać całą mapę i północ" aria-label="Wyprostuj kamerę na północ"><span class="nlab">N</span><span class="needle" id="compassNeedle"></span></button>
+      <button id="banner" type="button" hidden title="Stuknij, aby kamera pokazała problem"></button>
+      <button id="goalChip" type="button" hidden title="Następny cel — stuknij, aby zacząć go realizować"><span class="gIco">🎯</span><span class="gTxt" id="goalTxt"></span><span class="gGo">▸</span></button>
+      <button id="storyChip" type="button" hidden title="Nowy rozdział kroniki — stuknij, aby czytać, gdy będziesz gotowy"><span>📜</span><span class="sTxt" id="storyChipTxt"></span><span class="sGo">czytaj ▸</span></button>
+      <div id="placeBar" hidden data-state=""><span id="placeIco" aria-hidden="true"></span><span id="placeTxt"></span><button type="button" id="btnPlaceOk">✓ Postaw</button><button type="button" id="btnPlaceAlt" title="Pokaż inne dobre miejsce (R)" aria-label="Inne dobre miejsce">⟳ Inne</button><button type="button" id="btnPlaceCancel" aria-label="Zakończ budowanie">✕ Zakończ</button></div>
+      <div id="orderBar" hidden aria-label="Rozkazy oddziału"><span class="oLab" id="orderLab">⚔</span><button type="button" data-order="move">➜ Idź</button><button type="button" data-order="attackmove">⚔ Atakuj</button><button type="button" data-order="hold">🛡 Trzymaj</button></div>
+      <div id="tooltip" hidden></div>
+      <div id="tut" hidden>
+        <div class="tutStep" id="tutStep">Samouczek</div>
+        <h4 id="tutTitle"></h4>
+        <p id="tutText"></p>
+        <div class="tutBtns">
+          <button id="tutSkip" type="button">Pomiń samouczek</button>
+          <button id="tutNext" type="button">Dalej →</button>
+        </div>
+        <div class="dots" id="tutDots"></div>
+      </div>
+      <div id="camBtns">
+        <button id="camRotL" type="button" title="Obróć planszę w lewo: stuknij = 45°, przytrzymaj = płynnie (Q)" aria-label="Obróć kamerę w lewo">⟲</button>
+        <button id="camRotR" type="button" title="Obróć planszę w prawo: stuknij = 45°, przytrzymaj = płynnie (E)" aria-label="Obróć kamerę w prawo">⟳</button>
+        <button id="camOut" type="button" title="Oddal (−)" aria-label="Oddal">−</button>
+        <button id="camFit" type="button" title="Pokaż całą mapę (Home)" aria-label="Cała mapa">⌂</button>
+        <button id="camIn" type="button" title="Przybliż (+)" aria-label="Przybliż">+</button>
+      </div>
+      <button id="sideEdgeTab" type="button" aria-expanded="false" aria-controls="side" title="Wysuń szufladę paneli: cel, wojsko, logistyka">☰ Panele</button>
+    </div>
+    <div id="buildScrim" aria-hidden="true"></div>
+    <div id="buildDock"><button type="button" id="buildToggle" aria-expanded="false" aria-controls="buildbar">🔨 Buduj<span id="buildToggleTool"></span><span class="chev">▴</span><span id="buildQueueBadge" hidden></span></button><div id="quickTools" aria-label="Szybkie narzędzia budowy"></div></div>
+    <div id="buildbar"><div id="buildHead"><span class="bhTitle">🔨 Budowa — wybierz budynek</span><button type="button" id="buildClose" aria-label="Zamknij arkusz budowy">✕</button></div></div>
+    <div id="hintRow"><div id="hint">Stuknięcie wybiera obiekt · przeciąganie przesuwa · skręt dwoma palcami obraca planszę · szczypanie przybliża.</div><button type="button" id="btnUndo" hidden title="Cofnij ostatnie zamówienie (Ctrl+Z)">↩ Cofnij</button></div>
+    <div id="actionbar" aria-label="Alarm i pomoc">
+      <button type="button" id="btnAlarm" aria-label="Dzwon alarmowy" title="Dzwon alarmowy (B): tragarze chowają się przy składzie, wojsko wraca bronić. Kliknij ponownie, by odwołać.">🔔 Dzwon<small>alarm B</small></button>
+      <button type="button" id="btnIdle" aria-label="Znajdź wolnego tragarza" title="Znajdź wolnego tragarza (I)">🧺 Wolny<small>tragarz I</small></button>
+      <button type="button" id="btnAttackPing" aria-label="Skocz kamerą do ataku" title="Skocz kamerą do ostatniego ataku (V)">⚠ Atak<small>kamera V</small></button>
+    </div>
+    </div>
+    <div id="sideScrim" aria-hidden="true"></div>
+    <div id="side" aria-label="Panele gry">
+      <div class="drawerHead">
+        <button type="button" id="sideHandle" aria-label="Rozwiń lub zwiń szufladę paneli — przeciągnij w dół, aby zamknąć"><span></span></button>
+        <div class="sideTabs" role="tablist" aria-label="Panele gry">
+          <button type="button" data-tab="cel" class="on" role="tab" aria-selected="true">🎯 Cel</button>
+          <button type="button" data-tab="wojsko" id="tabWojsko" role="tab" aria-selected="false">⚔ Wojsko</button>
+          <button type="button" data-tab="wiecej" role="tab" aria-selected="false">☰ Więcej</button>
+          <button type="button" id="sideClose" aria-label="Zamknij szufladę paneli">✕</button>
+        </div>
+      </div>
+      <div class="moreTabs" data-panel="wiecej" hidden role="tablist" aria-label="Sekcje panelu Więcej">
+        <button type="button" data-more-tab="logistyka" class="on" role="tab" aria-selected="true">🧺 Logistyka</button>
+        <button type="button" data-more-tab="brama" role="tab" aria-selected="false">◉ Brama</button>
+        <button type="button" data-more-tab="rywal" role="tab" aria-selected="false">♞ Rywal</button>
+        <button type="button" data-more-tab="kronika" role="tab" aria-selected="false">📜 Kronika</button>
+        <button type="button" data-more-tab="zasady" role="tab" aria-selected="false">📖 Zasady</button>
+      </div>
+      <div class="card" data-panel="cel"><h3>🎯 Następny cel</h3><ul id="tasks"></ul>
+        <ul id="queueList" aria-label="Kolejka budowy"></ul>
+        <p class="fine" style="margin-top:7px">Ikona nad budynkiem = przyczyna przestoju: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny, czeka na tragarza · 🍞 brak żywności.</p>
+        <div class="legend"><span><i></i>trasa po żaropył</span><span><i class="w"></i>woda</span><span><i class="f"></i>żywność</span><span><i style="border-color:#b9a7c9"></i>budulec</span></div>
+      </div>
+      <div class="card" data-panel="cel"><h3>Mapa lenna <span id="fogLab" class="fine"></span></h3><canvas id="minimap" width="228" height="162" title="Kliknij, aby przenieść kamerę" role="img" aria-label="Minimapa lenna — kliknij, aby przenieść kamerę"></canvas>
+        <div class="legend"><span style="color:#35d8c6">■ twoi ludzie</span><span style="color:#ff6250">■ banici (tylko w zasięgu wzroku)</span><span style="color:#ff8f2e">■ żaropył</span><span>■ mgła wojny</span></div>
+      </div>
+      <div class="card" id="milCard" data-panel="wojsko" hidden><h3>⚔ Wojsko</h3>
+        <p id="milInfo">Brak koszar — zbuduj je przy drodze, a wyszkolą wojsko do obrony składów.</p>
+        <p id="heroInfo" style="margin-top:6px">★ Ser Radomir, kasztelan — prowadzi wojsko.</p>
+        <div class="milbtns"><button type="button" id="btnHeroSel">★ Zaznacz kasztelana</button>
+        <button type="button" data-selarmy="all" id="btnSelAll">Zaznacz wszystkich <span class="fine">F</span></button></div>
+        <div class="milGroup"><div class="milLab">Następny rekrut z koszar</div>
+          <div class="milbtns three" id="trainBtns">
+            <button type="button" data-train="knight" class="on">♞ Rycerz<small>4 żywności</small></button>
+            <button type="button" data-train="spearman">⚔ Włócznik<small>3 żywności</small></button>
+            <button type="button" data-train="archer">🏹 Łucznik<small>3 żywności</small></button>
+          </div>
+        </div>
+        <div class="milGroup"><div class="milLab">Trzy rozkazy</div>
+          <div class="milbtns three" id="orderBtns">
+            <button type="button" data-order="move">➜ Idź <span class="fine">M</span></button>
+            <button type="button" data-order="attackmove">⚔ Atakuj <span class="fine">N</span></button>
+            <button type="button" data-order="hold">🛡 Trzymaj <span class="fine">H</span></button>
+          </div>
+        </div>
+        <p class="fine" style="margin-top:7px">Stuknij żołnierza, wybierz rozkaz nad mapą, stuknij cel. <b>Idź</b> nie ściga, <b>Atakuj</b> walczy po drodze, <b>Trzymaj</b> broni miejsca — przy składzie ranni leczą się sami.</p>
+      </div>
+      <div class="card" id="selCard"><button type="button" id="selClose" hidden aria-label="Zamknij opis wybranego obiektu">✕</button><h3>Wybrane</h3><div class="selFlex"><div id="selPortrait" hidden></div><div style="min-width:0"><div class="selName" id="selName">Nic nie wybrano</div><div class="selBody" id="selBody">Stuknij budynek, tragarza, żołnierza albo pole żaropyłu, aby zobaczyć szczegóły. Przeciąganie przesuwa mapę, szczypanie przybliża.</div><button type="button" id="btnRally" hidden>⚑ Ustaw punkt zbiórki rekrutów</button></div></div></div>
+      <div class="card" id="chronCard" data-panel="wiecej" data-more="kronika" hidden><h3>📜 Kronika lenna</h3>
+        <p id="chronInfo">Rozdział I: Nadanie lenna.</p>
+        <div class="milbtns"><button type="button" id="btnChronOpen">Czytaj kronikę i postacie</button>
+        <button type="button" id="btnRulesOpen">Kodeks zasad</button></div>
+      </div>
+      <div class="card" id="expCard" data-panel="wiecej" data-more="brama" hidden><h3>◉ Brama Popielisk — ekspedycje</h3>
+        <p id="expInfo">Starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach. Wybierz adres i drużynę: ekspedycja wraca z wiedzą, sojusznikami i zapasami — daninę nadal noszą tragarze.</p>
+        <div class="dialRow" aria-label="Znaki adresu bramy"><span class="dialLab">ADRES</span><span class="dialGlyph" data-dial="0">◉</span><span class="dialGlyph" data-dial="1">△</span><span class="dialGlyph" data-dial="2">≋</span><span class="dialGlyph" data-dial="3">♜</span></div>
+        <div class="priobtns" id="expDest"></div>
+        <div class="teamBtns" id="expTeam" role="tablist" aria-label="Drużyna ekspedycji">
+          <button type="button" data-team="zwiad" role="tab" aria-selected="false">🧭 Zwiad<small>60 s · mapa i cisza</small></button>
+          <button type="button" data-team="handel" class="on" role="tab" aria-selected="true">⚖ Handel<small>90 s · zapasy</small></button>
+          <button type="button" data-team="nauka" role="tab" aria-selected="false">🔭 Naukowcy<small>110 s · wiedza</small></button>
+        </div>
+        <div class="milbtns" style="margin-top:8px"><button type="button" id="btnExpedition">◉ Wybierz adres i wyślij drużynę (15 wody, 20 żywności)</button></div>
+        <div class="echoBox">
+          <h4>◉ Echo Talu — eksperyment</h4>
+          <p id="echoInfo">Spod popiołu odpowiada echo. Wyślij sygnał, posłuchaj trzech tonów i powtórz je w tej samej kolejności — tak uczycie się wspólnego języka.</p>
+          <div class="echoPads">
+            <button type="button" data-echo="0" disabled>♪<small>niski</small></button>
+            <button type="button" data-echo="1" disabled>♫<small>średni</small></button>
+            <button type="button" data-echo="2" disabled>♬<small>wysoki</small></button>
+          </div>
+          <button type="button" id="btnEcho" class="drawerWideBtn">◉ Wyślij sygnał do Talu</button>
+        </div>
+      </div>
+      <div class="card" data-panel="cel"><h3>Dziennik</h3><ul id="log"></ul></div>
+      <div class="card" id="rivalCard" data-panel="wiecej" data-more="rywal" hidden><h3 id="rivalTitle">Rywal</h3>
+        <p id="rivalInfo">Gra solo — bez wyścigu o daninę.</p>
+        <div class="bar" style="margin:6px 0"><i id="rivalFill" style="background:linear-gradient(90deg,#7d6a96,#b9a7c9);width:0%"></i></div>
+        <p id="rivalMind" class="fine"></p>
+        <div class="priobtns" id="rivalBtns" hidden>
+          <button type="button" data-act="raid">⚔ Najazd banitów (40) <span class="fine">,</span></button>
+          <button type="button" data-act="stir">◉ Pobudka ryjowca (30) <span class="fine">.</span></button>
+          <button type="button" data-act="tribute">✦ Danina rywala +4 (25) <span class="fine">/</span></button>
+          <button type="button" data-act="feast">♞ Uczta rycerzy: morale rywala</button>
+        </div>
+      </div>
+      <div class="card" data-panel="wiecej" data-more="logistyka" hidden><h3>Logistyka lenna</h3>
+        <p id="logiInfo">Tragarze czekają na zadania.</p>
+        <canvas id="logiGraph" width="520" height="104" aria-label="Wykres wody, żywności i daniny z ostatnich sekund"></canvas>
+        <div class="logiRow"><p id="bottleneckInfo" class="fine">Drogi drożne — brak zatorów.</p><button type="button" id="btnBottleneck">Pokaż zator</button></div>
+        <div class="priobtns" id="prioBtns">
+          <button type="button" data-prio="balanced" class="on">⚖ Równowaga</button>
+          <button type="button" data-prio="water">💧 Najpierw woda</button>
+          <button type="button" data-prio="food">🌾 Najpierw żywność</button>
+          <button type="button" data-prio="spice">✦ Najpierw danina</button>
+        </div>
+      </div>
+      <div class="card" data-panel="wiecej" data-more="zasady" hidden><h3>Zasady lenna</h3>
+        <ul class="ruleRows">
+          <li><span class="rIco">🏰</span><div><b>Buduj na skale</b><small>przy drodze do składu — na popielisku się nie buduje</small></div></li>
+          <li><span class="rIco">⛏</span><div><b>Żaropył leży na popielisku</b><small>huta przerabia go na daninę dla seniora</small></div></li>
+          <li><span class="rIco">🛣</span><div><b>Tragarze chodzą tylko drogami</b><small>noszą wszystko fizycznie, beczkę po beczce</small></div></li>
+          <li><span class="rIco">◉</span><div><b>Hałas budzi ryjowca</b><small>kroki na popielisku i praca huty go drażnią</small></div></li>
+          <li><span class="rIco">⚔</span><div><b>Wojsko ma 3 rozkazy</b><small>Idź · Atakuj · Trzymaj</small></div></li>
+        </ul>
+        <div class="chainChips"><span>kamieniołom → budulec</span><span>oranżeria → kłosy → piekarnia → żywność</span><span>popielisko → huta → skład</span></div>
+        <button type="button" id="btnRulesOpen2" class="drawerWideBtn">⚖ Pełny kodeks zasad</button>
+        <p id="perfInfo">Wydajność: pomiar po starcie gry.</p>
+        <p class="fine credits">Pomysły mechanik inspirowane otwartymi projektami <a href="https://github.com/kromster80/kam_remake" target="_blank" rel="noopener" style="color:var(--ochre)">KaM Remake</a> (AGPL-3.0), <a href="https://github.com/widelands/widelands" target="_blank" rel="noopener" style="color:var(--ochre)">Widelands</a> (GPL-2.0), OpenTTD (GPL-2.0) i <a href="https://github.com/oscarcs/isometric-city" target="_blank" rel="noopener" style="color:var(--ochre)">isometric-city</a> — tylko inspiracja, kod i grafika własne, bez cudzych zasobów.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovIntro" hidden>
+  <div id="introStage">
+    <img id="introImg" src="assets/intro-keyart.webp" alt="">
+    <div id="introShade"></div>
+    <div id="introTitle"><div class="t1">ŻAROPYŁ</div><div class="t2">Lenno Tharune</div></div>
+    <div id="introSub"></div>
+    <div id="introBarWrap"><div id="introBar"></div></div>
+    <div id="introBtns">
+      <button id="introPause" type="button">❚❚ Pauza</button>
+      <button id="introSkip" type="button">Pomiń intro →</button>
+    </div>
+    <audio id="narrator" src="assets/narrator-v3-intro.mp3" preload="none"></audio>
+    <audio id="eventNarrator" preload="none"></audio>
+  </div>
+</div>
+
+<div class="overlay" id="ovStart">
+  <div class="sheet">
+    <img class="bgimg" src="assets/intro-keyart.webp" alt="">
+    <div class="shade"></div>
+    <div class="inner">
+      <button type="button" id="btnLangStart" title="Language / Język" aria-label="Switch language / Zmień język">EN</button>
+      <h1>ŻAROPYŁ</h1>
+      <h2>Lenno Tharune · feudalne lenno gwiezdne</h2>
+      <p class="startLong">Senior żąda daniny pomarańczowego <b style="color:var(--spice)">żaropyłu</b>. <b style="color:var(--turq)">Woda</b> i <b style="color:var(--food)">żywność</b> trzymają ludzi przy życiu, a pod popiołem śpi ryjowiec — słyszy każdy krok na popielisku.</p>
+      <p class="goalLine">🎯 <b>Zbuduj hutę przy drodze.</b> Tragarze sami przyniosą żaropył z popieliska do składu.<br>🏰 Budujesz na <b>skale</b> · zbierasz na <b>popielisku</b> · łączysz <b>drogami</b>.</p>
+      <button class="bigbtn" id="btnContinue" hidden>▶ &nbsp;Kontynuuj zapis</button>
+      <button class="bigbtn" id="btnBackToGame" hidden>✕ &nbsp;Wróć do gry</button>
+      <div id="startTabs" role="tablist" aria-label="Kampania albo wolna gra">
+        <button type="button" data-starttab="campaign" class="on" role="tab" aria-selected="true">⚔ Kampania</button>
+        <button type="button" data-starttab="free" role="tab" aria-selected="false">🗺 Wolna gra · plansze</button>
+      </div>
+      <div id="campaignPanel">
+        <div id="campProgress"></div>
+        <div class="campaignTop">
+          <button type="button" id="btnMissionListToggle" aria-expanded="false" aria-controls="missionList"><span id="missionListToggleTxt">Misje kampanii</span><span aria-hidden="true">▾</span></button>
+          <button type="button" id="btnDecisionTree" aria-haspopup="dialog" aria-controls="ovTree">🌳 Drzewo decyzji ▸</button>
+        </div>
+        <div id="missionList"></div>
+        <div id="missionDetail"></div>
+        <div id="decisionTree"></div>
+      </div>
+      <div id="freePanel" hidden>
+        <p style="margin:10px 0 0"><b>Plansza</b> <span class="fine" id="mapUnlockInfo">nowe plansze odblokowuje kampania</span></p>
+        <div id="mapGrid"></div>
+        <p style="margin:8px 0 0"><b>Tryb</b></p>
+        <div class="selrow" id="modeRow"></div>
+        <p style="margin:8px 0 0"><b>Przeciwnik</b></p>
+        <div class="selrow" id="opponentRow"></div>
+        <div class="rowbtns" id="playRow">
+          <button class="bigbtn" id="btnPlay" style="margin-top:10px">▶ &nbsp;Graj — zbuduj hutę</button>
+          <button class="ghostbtn" id="btnTutorial">Samouczek krok po kroku</button>
+        </div>
+      </div>
+      <div class="startLinks">
+        <button class="ghostbtn" id="btnIntro">▶ &nbsp;Intro — głos seniora</button>
+        <button class="ghostbtn" id="btnStoryStart">📜 Historia i postacie</button>
+        <button class="ghostbtn" id="btnRulesStart">⚖ Zasady gry</button>
+      </div>
+      <p class="fine" style="margin-top:12px">Przeciągaj mapę · Q/E obraca kamerę · kółko przybliża. Gra zapisuje się sama co 10 s na tym urządzeniu. Szczegóły: ⚖ Zasady.</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="sheet">
+    <img class="bgimg" src="assets/intro-keyart.webp" alt="">
+    <div class="shade"></div>
+    <div class="inner">
+      <h1 id="endTitle">—</h1>
+      <h2 id="endSub">—</h2>
+      <p id="endText"></p>
+      <canvas id="endChart" width="640" height="110" aria-label="Wykres wody, żywności i daniny w czasie gry"></canvas>
+      <p class="fine">Wykres lenna: <span style="color:#35d8c6">— woda</span> · <span style="color:#9ed06a">— żywność</span> · <span style="color:#ff8f2e">— danina</span></p>
+      <p class="fine" id="endStats"></p>
+      <div id="endMission" hidden></div>
+      <div id="endBtns">
+        <div id="endNextBtns"></div>
+        <button class="bigbtn" id="btnNextMission" hidden>▶ &nbsp;Następna misja</button>
+        <button class="bigbtn" id="btnAgain">↻ &nbsp;Zagraj jeszcze raz</button>
+        <button class="ghostbtn" id="btnEndMenu">⚔ Menu · kampania i plansze</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovStoryEvent" hidden>
+  <div class="sheet" id="storySheet">
+    <img class="bgimg" src="assets/intro-keyart.webp" alt="">
+    <div class="shade"></div>
+    <div class="inner">
+      <h2 id="storyEventKicker">Kronika lenna</h2>
+      <h1 id="storyEventTitle" style="font-size:28px">—</h1>
+      <div class="storyFlex" style="margin-top:12px">
+        <div id="storyPortrait"></div>
+        <div style="min-width:0">
+          <p id="storyEventWho" style="color:var(--turq);text-transform:uppercase;letter-spacing:.07em;font-size:12.5px;margin-top:0"></p>
+          <p id="storyEventText"></p>
+          <p id="storyEventQuote" style="font-style:italic;color:var(--ochre)"></p>
+        </div>
+      </div>
+      <div id="storyBtns">
+        <button class="ghostbtn" id="btnStoryEventLater">Później</button>
+        <button class="bigbtn" id="btnStoryEventNext">Dalej — do dzieła</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovDecision" hidden>
+  <div class="sheet" id="decisionSheet">
+    <img class="bgimg" src="assets/intro-keyart.webp" alt="">
+    <div class="shade"></div>
+    <div class="inner">
+      <h2 id="decisionKicker">Decyzja kasztelana</h2>
+      <h1 id="decisionTitle" style="font-size:28px">—</h1>
+      <div class="storyFlex" style="margin-top:12px">
+        <div id="decisionPortrait"></div>
+        <div style="min-width:0">
+          <p id="decisionWho" style="color:var(--turq);text-transform:uppercase;letter-spacing:.07em;font-size:12.5px;margin-top:0"></p>
+          <p id="decisionText"></p>
+        </div>
+      </div>
+      <div id="decisionOpts" class="decisionOpts"></div>
+      <p class="fine">Wybór jest trwały w tej kampanii: zmienia reputację frakcji i kolejne misje.</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovTree" hidden role="dialog" aria-modal="true" aria-label="Drzewo decyzji kampanii">
+  <div class="sheet wide" id="treeSheet">
+    <div class="inner">
+      <button type="button" class="ghostbtn overlayCloseTop" id="btnTreeClose">✕ Zamknij</button>
+      <div id="treeSheetBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovChronicle" hidden>
+  <div class="sheet wide">
+    <div class="inner">
+      <button type="button" class="ghostbtn overlayCloseTop" data-close-overlay="ovChronicle">✕ Zamknij</button>
+      <h1 style="font-size:30px">KRONIKA LENNA THARUNE</h1>
+      <h2>Cała historia · postacie · rozdziały odblokowywane w grze</h2>
+      <div id="chronicleBody"></div>
+      <h3>Kampania — misje i odblokowane plansze</h3>
+      <div id="campChronicle"></div>
+      <h3>Postacie dworu i popielisk</h3>
+      <div class="charGrid" id="charGrid"></div>
+      <button class="bigbtn" id="btnChronicleClose">Zamknij kronikę</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovRules" hidden>
+  <div class="sheet wide">
+    <div class="inner">
+      <button type="button" class="ghostbtn overlayCloseTop" data-close-overlay="ovRules">✕ Zamknij</button>
+      <h1 style="font-size:30px">KODEKS LENNA</h1>
+      <h2>Zasady gry · ekonomia · wojsko · sterowanie</h2>
+
+      <h3>1. Cel i koniec gry</h3>
+      <p>Jesteś kasztelanem lenna Tharune. <b>Wygrywasz</b>, gdy w składach kupieckich zgromadzisz daninę żaropyłu wymaganą w scenariuszu (zależnie od planszy 70–150; w wolnej grze w trybie Wyzwanie o 20% więcej), zanim rywal zrobi to pierwszy. <b>Przegrywasz</b>, gdy woda spadnie do zera i przez 45 sekund nie wróci ani kropla — lenno wysycha. W trybie z rywalem przegrywasz też, gdy rywal-lennik (SI albo gracz 2) zgromadzi daninę przed tobą.</p>
+
+      <h3>1a. Kampania nieliniowa: drzewo decyzji</h3>
+      <p>Kampania nie jest linią misji. Akty II i III mają <b>gałęzie równoległe</b> (Wyspy/Granica oraz Twierdza/Krater) — kolejność wybierasz sam. Po każdej misji podejmujesz <b>decyzję kasztelana</b>, a w trakcie misji jedno <b>wydarzenie decyzyjne</b>: wybory zmieniają reputację czterech frakcji (Senior, Gildia, Lud, Talu) oraz start, daninę i zagrożenia <b>kolejnych misji</b>. Część gałęzi otwiera tylko styl gry (cisza, brak kradzieży, powaleni banici) albo reputacja. Finał i epilog zależą od najsilniejszej frakcji. Cele główne misji są żywe jak danina: muszą być spełnione naraz na końcu misji.</p>
+
+      <h3>2. Teren, drogi i budowa</h3>
+      <ul>
+        <li>Budować można tylko na <b>skale</b>, na wolnym polu 2×2. Żaropył leży wyłącznie na <b>popielisku</b>; dróg na popielisku nie postawisz — tragarze wychodzą na nie z końca drogi.</li>
+        <li>Każdy budynek produkcyjny działa tylko, gdy ma <b>drogę do składu kupieckiego</b> (flaga wejścia przy drodze). Bez drogi stoi bezczynnie — nad budynkiem pokazuje się ikona przyczyny przestoju (⛓ brak drogi). Dotyczy to też wieży rosy, oranżerii i kamieniołomu.</li>
+        <li>Budowa kosztuje <b>wodę i budulec</b> (kamień z kamieniołomu) i trwa: budowniczy musi dojść na plac. Jeśli nie dojdzie, zamówienie wraca z pełnym zwrotem kosztów.</li>
+        <li>Nie zbudujesz na polu, na którym stoi człowiek — najpierw go odsuń. Rozbiórka placu budowy zwraca koszty; rozbiórka cysterny lub składu obniża pojemność wody i nadmiar przepada. Ostatniego składu nie rozbierzesz.</li>
+      </ul>
+
+      <h3>3. Łańcuchy produkcji i tragarze</h3>
+      <table class="rulesTable">
+        <tr><th>Łańcuch</th><th>Zasada</th></tr>
+        <tr><td>Żaropył (danina)</td><td>Tragarz zbiera 5 surowca z pola → huta przerabia 5 surowca na 5 gotowego żaropyłu (ok. 7,5 s) → tragarz zanosi 5 do składu. Tylko żaropył w składzie liczy się do daniny.</td></tr>
+        <tr><td>Woda</td><td>Wieża rosy daje beczkę 8 wody co ok. 10 s (maks. 2 czekające). Cysterna +90 pojemności, skład +60, baza 80.</td></tr>
+        <tr><td>Żywność</td><td>Oranżeria: skrzynia kłosów co ok. 14 s, podlewanie 1 wody. Bez piekarni kłosy = 7 żywności w składzie. Piekarnia: 1 skrzynia kłosów → 2 skrzynie żywności (po 7), ok. 9 s.</td></tr>
+        <tr><td>Budulec</td><td>Kamieniołom: blok 4 kamienia co ok. 16 s (maks. 2 czekające).</td></tr>
+        <tr><td>Tragarze</td><td>Chaty dają +2 tragarzy. Zadanie powstaje tylko, gdy cała trasa istnieje; bierze je najbliższy wolny tragarz. Priorytety towarów ustawiasz w panelu Logistyka; krytyczny brak wody lub żywności sam wskakuje na górę kolejki.</td></tr>
+      </table>
+      <p><b>Potrzeby:</b> każdy człowiek (tragarze, wojsko i budowniczy) pije 1 wody co 19 s i je 1 żywności co 26 s. Głód, pragnienie i polujący ryjowiec zwalniają pracę ludzi — trzymaj wodę i żywność nad kreską.</p>
+
+      <h3>4. Wojsko — typy jednostek</h3>
+      <p>Koszary przy drodze szkolą do <b>3 żołnierzy na koszary</b> (kolejny co ok. 16 s, jeśli masz żywność). Typ następnego rekruta wybierasz w panelu Garnizon. Żołnierze piją i jedzą jak wszyscy; głód spowalnia ich marsz. Ranni leczą się powoli przy składzie lub koszarach, gdy nie walczą. Po 2 zabójstwach żołnierz zostaje <b>weteranem</b> (+2 zdrowia), po 4 — <b>czempionem</b> (+1 obrażeń); rangi widać jako chevrony nad sylwetką.</p>
+      <table class="rulesTable">
+        <tr><th>Jednostka</th><th>Koszt</th><th>Zdrowie</th><th>Obrażenia</th><th>Zasięg</th><th>Rola</th></tr>
+        <tr><td>♞ Rycerz</td><td>4 żywności</td><td>9</td><td>1 co 0,95 s</td><td>wręcz</td><td>Mur obronny składów; tarcza i zbroja znoszą ciosy banitów najlepiej.</td></tr>
+        <tr><td>⚔ Włócznik</td><td>3 żywności</td><td>6</td><td>1 co 0,8 s</td><td>długa włócznia</td><td>Szybki pościg; dosięga banity, zanim ten odda cios z bliska.</td></tr>
+        <tr><td>🏹 Łucznik</td><td>3 żywności</td><td>4</td><td>1 co 1,5 s</td><td>ok. 3,6 pola</td><td>Zdejmuje banitów z daleka, ale w zwarciu pada szybko — trzymaj go za rycerzami.</td></tr>
+        <tr><td>Wieża rycerza</td><td>12 wody + 3 kamienia</td><td>—</td><td>1 co 1,1 s</td><td>4,6 pola</td><td>Strzela sama; nie strzela do uciekających bez łupu.</td></tr>
+      </table>
+
+      <h3>5. Trzy rozkazy</h3>
+      <ul>
+        <li><b>Wybór:</b> stuknięcie żołnierza; <kbd>Shift</kbd>+klik dodaje do oddziału; <kbd>F</kbd> — całe wojsko. Stuknięcie zawsze tylko wybiera — nigdy nie wydaje rozkazu samo z siebie.</li>
+        <li><b>Trzy rozkazy</b> na pasku nad mapą: <b>➜ Idź</b> (<kbd>M</kbd>, potem stuknij miejsce; oddział nie ściga banitów), <b>⚔ Atakuj</b> (<kbd>N</kbd>, walczy po drodze; stuknięcie banity = pościg) i <b>🛡 Trzymaj</b> (<kbd>H</kbd>, broni miejsca; przy składzie ranni leczą się sami). Prawy przycisk myszy to skrót Idź/Atakuj.</li>
+        <li><b>Bez rozkazu</b> wojsko trzyma wartę przy składzie.</li>
+        <li><b>Grupy:</b> <kbd>Ctrl</kbd>+<kbd>7</kbd>/<kbd>8</kbd>/<kbd>9</kbd> zapisuje zaznaczony oddział, <kbd>Alt</kbd>+<kbd>7</kbd>/<kbd>8</kbd>/<kbd>9</kbd> go przywołuje.</li>
+        <li><b>Uwaga:</b> wojsko na popielisku też hałasuje — długi pościg po popieliskach może obudzić ryjowca.</li>
+      </ul>
+
+      <h3>6. Większa mapa i mgła wojny</h3>
+      <ul>
+        <li>Plansza ma <b>48×34 pola</b> — osada zaczyna na zachodzie, a wschód i południe kryje <b>mgła wojny</b> jak w Knights and Merchants: czarna ziemia jest nieodkryta, przyciemniona to teren znany z pamięci, jasna jest w zasięgu wzroku.</li>
+        <li><b>Zwiad:</b> kasztelan i wojsko widzą najdalej, tragarze i budowniczy bliżej, a wieże rycerza, baszty, latarnie i obserwatorium odsłaniają duży obszar na stałe. Wyślij oddział rozkazem <b>➜ Idź</b> w mgłę, by znaleźć nowe skały pod drugi skład i bogate złoża żaropyłu.</li>
+        <li>Budować i kłaść drogi można tylko na odkrytej ziemi. Tragarze zbierają tylko z odkrytych złóż. Banici i ryjowiec wychodzą z mgły — na mapie i minimapie widać ich dopiero w zasięgu wzroku, więc wieże na rubieżach to też oczy lenna.</li>
+      </ul>
+
+      <h3>7. Banici i popielny ryjowiec</h3>
+      <ul>
+        <li>Najazd banitów jest zapowiadany ok. 12 s wcześniej (dziennik i róg). Banici idą do składu i kradną 5 żaropyłu, a gdy go brak — wodę albo żywność, po czym uciekają na wschód. Zabity banita oddaje łup; ranny (1 zdrowie) porzuca najazd i ucieka. Liczba banitów rośnie wraz z twoją daniną (1–3).</li>
+        <li>Ruch i zbiór na popielisku podnoszą <b>hałas</b>. Przy 70% ryjowiec zaczyna się budzić, przy 85% zbieracze wstrzymują zbiór, przy 100% ryjowiec poluje na ludzi na popielisku — skała go zatrzymuje. Cisza usypia go z powrotem.</li>
+      </ul>
+
+      <h3>8. Tryby i rywal</h3>
+      <ul>
+        <li><b>Kampania</b>: 10 misji z historią, celami głównymi i dwoma celami dodatkowymi na gwiazdki (★). Danina kończy misję dopiero, gdy wszystkie cele główne są spełnione. Misje tworzą drzewo: akty II i III mają gałęzie równoległe, a ukończenie misji odblokowuje kolejne gałęzie grafu i plansze w wolnej grze; postęp zapisuje się na tym urządzeniu. Ostatnia misja to samotny sygnał: eksperymentami uczysz się rozmawiać z Talu, obcym sojusznikiem spod popielisk, i ratujesz kolonię osadników.</li>
+        <li><b>Brama Popielisk</b>: starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach (cztery znaki przy nazwie planszy). Kampania odblokowuje adresy kolejnych plansz, a w panelu <b>Więcej → Brama</b> wybierzesz adres znak po znaku i wyślesz drużynę na odblokowany świat: koszt 15 wody i 20 żywności. Zwiad wraca po 60 s z mapą złoża i ciszą, handel po 90 s z zapasami budulca albo żywności, naukowcy po 110 s z wiedzą. Żaropyłu do daniny brama nie przywozi — noszą go tragarze. Tam też odpowiada echo Talu: powtórz trzy tony, by uczyć się wspólnego języka.</li>
+        <li><b>Plansze</b> (10): Płaskowyż Tharune, Dolina rosy, Popielne równiny, Wyspy popielisk, Granica seniora, Kanion Seweryna, Twierdza Kazimira, Krater ryjowca, Korona Aurona i Archipelag sygnału — każda misja kampanii ma własną planszę, z innym układem skały, dolin, grobli i złóż oraz własną barwą ziemi i roślinnością. <b>Spokojny rozwój</b>: bez banitów, ryjowiec śpi głębiej. <b>Wyzwanie</b>: banici wcześniej i hałas ×1,2; danina +20% tylko w wolnej grze (w kampanii cel misji jest stały).</li>
+        <li><b>Komputer adaptacyjny</b>: rywal-lennik ściga się o daninę, rozpoznaje twój styl (rush, obronny, gospodarczy, ekspansywny), szacuje skill z tempa daniny i dobiera kontrtaktykę: najazdy, budzenie ryjowca albo wyścig daniny. Pamięta styl między grami w tej sesji.</li>
+        <li><b>2 graczy (hot-seat)</b>: gracz 2 wydaje akcje rywala przyciskami albo klawiszami <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd>, wydając wpływ, który odnawia się sam.</li>
+      </ul>
+
+      <h3>9. Sterowanie</h3>
+      <table class="rulesTable">
+        <tr><th>Akcja</th><th>Jak</th></tr>
+        <tr><td>Kamera</td><td>Przeciąganie przesuwa mapę; szczypanie przybliża, a skręt dwoma palcami obraca planszę; stuknięcie ⟲ ⟳ obraca o 45°, przytrzymanie płynnie, tak samo klawisze <kbd>Q</kbd>/<kbd>E</kbd> i przeciąganie kompasu w bok; <kbd>Home</kbd> pokazuje całą mapę (klawisz <kbd>0</kbd> wybiera skład kupiecki); minimapa służy tylko kamerze. Alarm sam prowadzi kamerę do problemu, a stuknięcie banera alarmu wraca tam.</td></tr>
+        <tr><td>Budowa</td><td><b>Szybkie budowanie:</b> ostatnie narzędzia masz w docku pod mapą — stuknięcie wybiera budynek, drugie stuknięcie tego samego stawia go na proponowanym polu. Albo otwórz arkusz <b>🔨 Buduj</b>: duch od razu stoi na dobrym polu, <b>pierścienie</b> pokazują inne dobre miejsca, a <b>jedno stuknięcie w dobre pole stawia budynek od razu</b> (przeciągnięcie budynku i puszczenie też). <b>Droga dociąga się sama</b>: jasne pola pod duchem to trasa, którą budowniczy zbuduje przed budynkiem — budynek z drogą w jednym zamówieniu, cofnięcie obejmuje cały pakiet. Narzędziem drogi stuknij pole, dokąd ma dojść, a cała trasa wytyczy się sama (podgląd trasy widać przed stuknięciem); przeciąganie maluje ręcznie. Pierwszy slot docku ze znakiem ★ to polecany następny budynek z powodem, przycisk ⟳ Inne pokazuje kolejne dobre miejsce, a stuknięcie tuż obok dobrego pola samo przesuwa ducha na nie. Narzędzie zostaje w ręce, więc postawisz kilka budynków pod rząd, a <b>✕ Zakończ</b> kończy. Klawisze <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> (skład), <kbd>Z</kbd> (koszary), <kbd>X</kbd> (rozbiórka) wybierają narzędzia, <kbd>Tab</kbd> cykluje szybkie narzędzia, <kbd>R</kbd> = inne dobre miejsce albo powrót do ostatniego narzędzia, strzałki przesuwają ducha, <kbd>Enter</kbd> = Postaw, <kbd>Esc</kbd> = Anuluj.</td></tr>
+        <tr><td>Cel i przestoje</td><td>Chip 🎯 nad mapą pokazuje zawsze jeden następny cel — stuknięcie zaczyna go realizować; w kryzysie (odcięty budynek, kończąca się woda lub żywność) chip robi się czerwony i pokazuje najpierw kryzys. Pod wodą, żywnością i daniną HUD pokazuje bilans na minutę i prognozę: kiedy zasób się skończy albo kiedy danina będzie gotowa. Ikona nad budynkiem mówi, czemu stoi: ⛓ brak drogi · 💧 brak wody · 🌾 brak kłosów · ⛏ brak surowca · 📦 pełny · 🍞 brak żywności.</td></tr>
+        <tr><td>Gra</td><td><kbd>Spacja</kbd> pauza; przyciski 1×/2×/3× albo <kbd>[</kbd> <kbd>]</kbd> tempo; 🔊 dźwięk; 🎙 lektor (tylko intro i ważne alarmy — można wyłączyć); 📜 kronika; ⚖ zasady.</td></tr>
+        <tr><td>Podpowiedzi</td><td>Plansza jest czysta — opis obiektu pokaże się po przytrzymaniu kursora, z <kbd>Alt</kbd> albo długim dotknięciem.</td></tr>
+      </table>
+      <h3>10. Rdzeń gry</h3>
+      <ul>
+        <li><b>Tragarze i drogi:</b> towary nie teleportują się — każdy ładunek niesie człowiek po drodze. Krótka, prosta droga to szybsza danina.</li>
+        <li><b>Skała kontra popielisko:</b> na skale budujesz i jesteś bezpieczny, na popielisku leży żaropył i śpi ryjowiec. Hałas rośnie od ruchu na popielisku.</li>
+        <li><b>12 narzędzi</b> w głównym trybie: droga, wieża rosy, cysterna, kamieniołom, huta, oranżeria, piekarnia, chaty, wieża rycerza, skład, koszary i rozbiórka. Misja <b>Granica seniora</b> odblokowuje dodatkowe budynki rzemiosła, obrony, morale i ciszy <b>na stałe</b> — zostają w kolejnych misjach i wolnej grze (plansze Granica, Twierdza, Krater i Korona mają je od razu). Dodatki gromadzą paczki zasobów, które do składu noszą tragarze.</li>
+        <li><b>Jeden cel naraz:</b> chip 🎯 nad mapą pokazuje następny krok; kryzys (brak drogi, wody, żywności) przebija kolejkę. Alarm sam prowadzi kamerę do problemu.</li>
+        <li><b>Lektor</b> mówi tylko w intro i przy ważnych alarmach: atak banitów, polowanie ryjowca, koniec wody i koniec gry.</li>
+      </ul>
+      <button class="bigbtn" id="btnRulesClose">Zamknij kodeks</button>
+    </div>
+  </div>
+</div>
+
+<!-- Kod gry podzielony na moduły tematyczne (assets/js, assets/css).
+     Kolejność ładowania = kolejność numerów plików; opis: assets/ARCHITECTURE.md -->
+<script src="assets/js/01-core.js"></script>
+<script src="assets/js/02-art-sprites.js"></script>
+<script src="assets/js/03-art-characters.js"></script>
+<script src="assets/js/04-data-scenarios.js"></script>
+<script src="assets/js/04b-decisions.js"></script>
+<script src="assets/js/05-world-terrain.js"></script>
+<script src="assets/js/06-data-buildings.js"></script>
+<script src="assets/js/07-state-paths.js"></script>
+<script src="assets/js/08-audio.js"></script>
+<script src="assets/js/09-units.js"></script>
+<script src="assets/js/10-commands-economy.js"></script>
+<script src="assets/js/11-ai-combat.js"></script>
+<script src="assets/js/12-story-simulation.js"></script>
+<script src="assets/js/13-input-camera.js"></script>
+<script src="assets/js/14-ui-build-hud.js"></script>
+<script src="assets/js/15-ui-menu-save-narrator.js"></script>
+<script src="assets/js/16-render-terrain.js"></script>
+<script src="assets/js/17-render-props.js"></script>
+<script src="assets/js/18-render-walls.js"></script>
+<script src="assets/js/19-render-buildings.js"></script>
+<script src="assets/js/20-render-draw.js"></script>
+<script src="assets/js/20b-fog-exploration.js"></script>
+<script src="assets/js/21-main-loop.js"></script>
+<script src="assets/js/22-i18n.js"></script>
+</body>
+</html>
