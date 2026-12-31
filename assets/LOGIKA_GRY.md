@@ -1,0 +1,664 @@
+# Żaropył / Emberdust: Tharune Colony — logika gry
+
+> Dokument opisuje **stan faktyczny kodu** na 31.12.2026 (po naprawie
+> niespójności z audytu i wdrożeniu drzewa decyzji kampanii),
+> a nie życzenia projektowe. Liczby pochodzą z modułów danych i symulacji
+> w `assets/js/`. Układ plików i zasady pracy z kodem opisuje osobno
+> `assets/ARCHITECTURE.md`. Na końcu tego pliku jest audyt sensu logiki:
+> co działa dobrze, co jest niespójne i co warto poprawić w pierwszej
+> kolejności. **Przy każdej zmianie balansu, misji albo budynku aktualizuj
+> ten plik w tym samym commicie/edycji** — inaczej znów „zginie” prawda
+> o grze i zostanie tylko kod.
+
+## 1. Czym jest gra
+
+Przeglądarkowa strategia czasu rzeczywistego w duchu Knights and Merchants:
+średniowieczne lenno na obcej planecie. Gracz jest kasztelanem Ser Radomirem.
+Senior gwiezdny Auron Vey nadał mu płaskowyż Tharune i żąda **daniny
+żaropyłu** zgromadzonej w składzie kupieckim, zanim lenno wyschnie.
+
+Trzy zdania, które trzymają całą grę:
+
+1. **Budować można tylko na skale, żaropył leży na popielisku (piasku).**
+2. **Nic nie teleportuje się do magazynu** — tragarze fizycznie noszą wodę,
+   żywność, budulec i żaropył, a po skale chodzą tylko drogami. Budynek bez
+   drogi do składu stoi bezczynnie.
+3. **Praca na popielisku robi hałas**, a hałas budzi ryjowca, który poluje
+   na tragarzy. Skała jest schronieniem.
+
+Do tego: ludzie piją i jedzą, banici kradną ze składów, wojsko broni lenna,
+a plansza 48×34 pól jest zakryta mgłą wojny i odkrywana zwiadem.
+
+## 2. Pętla rozgrywki
+
+```
+zwiad (kasztelan/wojsko) → odkryta skała i złoża
+        ↓
+droga + budynek przy drodze (budowniczy stawia, koszt z góry)
+        ↓
+tragarze: pole żaropyłu → huta → skład   = danina rośnie
+        ↓
+woda (wieże rosy) i żywność (oranżeria/piekarnia) utrzymują ludzi
+        ↓
+hałas / banici / rywal przeszkadzają → wieże, wojsko, cisza, alarm
+        ↓
+danina + cele misji = wygrana;  brak wody 45 s albo rywal pierwszy = porażka
+```
+
+### Start każdej gry
+
+- Plansza 48×34, osada na zachodzie, wschód i południe za mgłą.
+- Gotowe budynki: **skład kupiecki, chaty poddanych, wieża rosy**.
+- Gotowa sieć dróg: wschodnia droga (długość zależy od planszy, `roadEnd`)
+  plus krótkie odnogi do startowych budynków.
+- Ludzie: **4 tragarzy, 1 budowniczy (Tomasz z Ciosu), kasztelan-bohater**.
+  HUD pokazuje 6 poddanych (tragarze + żołnierze z kasztelanem + 1).
+- Zasoby startowe zależą od planszy (woda 68–96, żywność 30–48,
+  budulec 30–52, żaropył 0). Morale startowe 85, popularność 52.
+- Tempo gry: pauza, 1×, 2×, 3×. Symulacja ma stały tick, render jest płynny.
+
+### Wygrana i porażka
+
+- **Wolna gra:** wygrana po zgromadzeniu daniny planszy (× mnożnik trybu).
+- **Kampania:** danina to za mało — muszą być spełnione **wszystkie cele
+  główne misji naraz w chwili ukończenia**. Wszystkie cele są żywe jak
+  danina (bez zatrzasku): rozbiórka huty, utrata żołnierzy albo kradzież
+  żaropyłu cofa cel, a dziennik mówi o tym wprost. Jednorazowe są tylko
+  efekty eksperymentów Talu w misji 10.
+- **Porażka:** woda = 0 przez 45 s (licznik pragnienia; powrót wody powyżej
+  zera resetuje go do 45) albo rywal zgromadzi daninę pierwszy.
+- Brak żywności **nie kończy gry** — obniża morale i spowalnia wojsko.
+  Budynków nie da się zniszczyć najazdem; banici tylko kradną, ryjowiec
+  zabija wyłącznie tragarzy na popielisku.
+
+## 3. Zasoby i ekonomia
+
+| Zasób | Skąd | Dokąd / na co | Limit |
+|---|---|---|---|
+| Woda | wieża rosy: beczka **8 co 10 s** (bufor 2 beczki); dodatki dają stały dopływ | picie ludzi, koszt budowy, oranżeria (1/skrzynię), ekspedycja | 80 + 60/skład + 90/cysterna (+ dodatki); start 140 |
+| Żywność | oranżeria: skrzynia **7 co 14 s** (bufor 2); przez piekarnię: 1 skrzynia kłosów → **2 skrzynie po 7** | jedzenie ludzi, szkolenie wojska (3–4/os.), ekspedycja | 80 (+ spichlerz/wędzarnia) |
+| Budulec (kamień) | kamieniołom: blok **4 co 16 s** (bufor 2) | koszt budowy budynków | bez limitu; zlecenia transportu gasną przy ≥ 80 |
+| Żaropył surowy | złoże na popielisku: tragarz zbiera **5** w 3,4 s kopania | huta | bufor huty: zamówienia do ~16 w potoku |
+| Żaropył gotowy (danina) | huta: **5 surowca → 5 gotowego w 7,5 s** (bufor 15) | skład kupiecki = postęp misji | bez limitu |
+
+Wszystkie ilości w transporcie są „paczkami” tragarza: woda 8, żywność 7,
+kłosy 1 skrzynia, budulec 4, surowiec 5, danina 5. Produkcja budynku działa
+tylko, gdy budynek jest **podłączony drogą do składu**; bufor 2 paczek
+oznacza, że budynek bez odbioru tragarzy szybko staje.
+
+### Zużycie i morale
+
+- Picie: co 19 s ubywa tyle wody, ilu jest ludzi (tragarze + żołnierze
+  z kasztelanem + 1). Start: 6/19 s ≈ **19 wody/min**.
+- Jedzenie: co 26 s ubywa tyle żywności, ilu jest ludzi. Start ≈ **14/min**.
+- Jedna wieża rosy produkuje do 48 wody/min, jedna oranżeria do 30
+  żywności/min (60/min przez piekarnię) — **produkcja z zapasem pokrywa
+  zużycie; prawdziwym kosztem wody jest budowa** (6–20 wody/budynek).
+- Morale dąży co sekundę do celu: baza 88; woda < 30: −10, woda < 15: −28;
+  żywność < 12: −14, żywność = 0: −34; świeża strata (45 s): −16;
+  polowanie ryjowca: −10; popularność dokłada od −9 do +12; budynki morale
+  dokładają swoje. Zakres 18–100, zmiana maks. +1,4/−2,2 na sekundę.
+- Tempo pracy = `0,62 + 0,38 × morale/100` (przy morale 85 ≈ 0,94;
+  przy 18 ≈ 0,69; przy 100 = 1,00), razy bonusy budynków i ewentualny
+  +15% z ekspedycji/Echa. Wpływa na prędkość tragarzy i budowniczego,
+  kopanie, hutę i piekarnię.
+- Popularność (52 na starcie) liczy się z: piekarnia +12 / oranżeria +6,
+  zapas wody, pełne spichlerze +8, głód −12, chaty +2 (maks. +8),
+  wieże i koszary −2 każda („respekt”), polowanie ryjowca −10.
+  Zakres 5–98. Wpływa tylko przez morale.
+
+### Priorytety logistyki
+
+Gracz wybiera priorytet: równowaga / woda / żywność / danina. Bazowa
+kolejność zleceń tragarzy (niżej = wcześniej): danina 30, surowiec 35,
+żywność 40, kłosy 45, woda 50, budulec 60. Wybrany priorytet obniża swoją
+grupę o 22. Kryzysy same wskakują na górę: woda < 14: −45, woda < 26: −18;
+żywność < 8: −40, żywność < 16: −16; budulec < 6: −25. Dodatkowo działa
+anty-głodzenie łańcucha: przy ≥ 3 wolnych tragarzach jedno zlecenie daniny
+i jedno surowca wchodzą na początek kolejki niezależnie od priorytetów.
+
+## 4. Budynki
+
+Każdy budynek zajmuje **2×2 pola skały**, koszt (woda + budulec) płaci się
+z góry przy zamówieniu, a stawia go jeden budowniczy z kolejki FIFO.
+Droga kosztuje 0 i stawia się 0,8 s/pole. Rozbiórka gotowego budynku nie
+zwraca kosztów; anulowanie zamówienia w kolejce zwraca całość. Ostatniego
+składu nie da się rozebrać.
+
+### Rdzeń: 12 narzędzi (zawsze dostępne)
+
+| Budynek | Woda | Kamień | Czas | Działanie |
+|---|---:|---:|---:|---|
+| Droga | 0 | 0 | 0,8 s | tragarze chodzą po skale tylko drogami |
+| Wieża rosy | 12 | 2 | 8 s | beczka wody 8 co 10 s |
+| Cysterna | 8 | 2 | 7 s | +90 pojemności wody |
+| Kamieniołom | 6 | 1 | 8 s | blok budulca 4 co 16 s |
+| Huta żaropyłu | 16 | 3 | 10 s | 5 surowca → 5 daniny w 7,5 s |
+| Oranżeria kłosów | 10 | 2 | 8 s | skrzynia kłosów co 14 s (koszt 1 wody, tylko gdy wody > 8) |
+| Piekarnia | 10 | 2 | 8 s | 1 skrzynia kłosów → 2 skrzynie żywności w 9 s |
+| Chaty poddanych | 10 | 2 | 8 s | +2 tragarzy (piją i jedzą) |
+| Wieża rycerza | 12 | 3 | 9 s | strzała co 1,1 s, zasięg 4,6 pola, obrażenia 1 |
+| Skład kupiecki | 20 | 4 | 12 s | +60 pojemności wody, cel dostaw daniny; własna sieć dróg |
+| Koszary wojska | 14 | 4 | 11 s | szkolą do 3 żołnierzy na koszary |
+| Rozbiórka | 0 | 0 | — | usuwa drogę, budynek albo zamówienie |
+
+Łańcuchy produkcji (dane `CHAINS`): popielisko → huta → skład (danina);
+oranżeria → piekarnia → skład (żywność; bez piekarni kłosy idą prosto jako
+żywność 7, a gdy piekarnia ma już 3 skrzynie kłosów w potoku, nadmiar też
+idzie prosto do składu); kamieniołom → skład (budulec);
+wieża rosy → najbliższa cysterna albo skład (woda).
+
+### Dodatki późnych plansz (20 budynków)
+
+Odblokowane misją 5 (Granica seniora) **na stałe** — zostają w każdej
+kolejnej misji i w wolnej grze; plansze z flagą `lateTools` (Granica,
+Twierdza, Krater, Korona) mają je od razu. Działają tylko podłączone
+drogą; efekty sumują się z limitami (praca maks. +25%,
+tragarze +35%, budowniczy +35%, żołnierze +30%, szkolenie +60%,
+produkcja +30%, morale +18, zasięg wież +1,6, zanik hałasu +0,9,
+oszczędność picia/jedzenia po 35%, spowolnienie banitów 25%).
+
+| Budynek | Koszt woda/kamień | Efekt |
+|---|---|---|
+| Studnia głębinowa | 14/3 | +3 wody/min |
+| Akwedukt | 18/5 | +60 pojemności wody, +1,2 wody/min |
+| Sad kryształowy | 14/2 | +2,4 żywności/min |
+| Spichlerz | 15/4 | +70 pojemności żywności, jedzenie −10% |
+| Młyn żarowy | 17/3 | +1,8 żywności/min, produkcja +4% |
+| Wędzarnia | 13/3 | +30 pojemności żywności, +1,2/min, morale +2 |
+| Pasieka popielna | 12/2 | +1,5 żywności/min |
+| Warsztat ciesielski | 13/2 | budowniczy +8%, +0,9 budulca/min |
+| Cegielnia | 14/3 | +2,1 budulca/min |
+| Kuźnia | 16/4 | szkolenie +15%, praca +2% |
+| Warsztat tragarzy | 13/2 | tragarze +7% |
+| Szklarnia kryształów | 18/4 | produkcja +6% |
+| Destylarnia rosy | 17/3 | +2,4 wody/min |
+| Mennica Gildii | 20/5 | +1,2 budulca/min |
+| Targ kupiecki | 16/3 | +1,2 żywności/min |
+| Szkoła kasztelana | 16/4 | praca +5% |
+| Baszta łuczników | 18/5 | zasięg wież +0,5 |
+| Palisada graniczna | 14/4 | banici 6% wolniej |
+| Lazaret | 16/4 | wojsko leczy się samo (0,03 HP/s) |
+| Stajnia | 17/4 | wojsko +8%, tragarze +3% |
+
+### Dodatki morale i ciszy (przywrócone) oraz wycięte (6 budynków)
+
+Fontanna (+4 morale), karczma (+6 morale), kaplica rosy (+5 morale,
+hałas cichnie +0,18/s) i dzwonnica ciszy (hałas cichnie +0,30/s,
++3 morale) wróciły do katalogu dodatków — mechaniki morale i zaniku
+hałasu znów żyją. Wycięte zostają: łaźnia, teatr, ratusz,
+obserwatorium, pomnik i latarnia (`CUT_TOOLS`); definicje zostają,
+żeby stare zapisy z postawionymi budynkami działały.
+
+**Pasywne dodatki nie teleportują zasobów.** Studnia, sad, cegielnia,
+mennica itd. gromadzą produkcję w buforze budynku (maks. 2 paczki po 4),
+a do zapasów trafia ona dopiero na plecach tragarza, jak każda inna
+dostawa. Budynek bez drogi do składu nie produkuje i nie dostaje tragarzy.
+
+## 5. Drogi, łączność i budowanie
+
+- Sieć dróg składu: BFS od pól przyległych do każdego składu. Budynek jest
+  podłączony, gdy którekolwiek pole obok jego footprintu 2×2 należy do sieci.
+  **Każdy skład tworzy własną sieć** — drugi skład na wyspie działa od razu,
+  bez drogi do pierwszego. Zasoby (woda/żywność/budulec/danina) są jednak
+  **globalną pulą**, więc dostawa do dowolnego składu zasila całe lenno.
+- Budować i kłaść drogi można tylko na **odkrytej** skale (mgła wojny).
+  Duch budynku pokazuje, czy miejsce jest przy sieci; budynek bez drogi
+  można postawić, ale będzie stał bezczynnie (ikona ⛓).
+- **Automatyczna droga:** przy zamówieniu budynku gra sama zamawia
+  najkrótszą drogę do sieci składu (maks. 18 nowych pól), budowniczy
+  dociąga ją przed budynkiem. Dalej niż 18 pól trzeba dociągnąć ręcznie.
+- Jeden budowniczy, kolejka FIFO z **priorytetem gracza**: każde zamówienie
+  z listy kolejki można przenieść przyciskiem „⬆ priorytet” na początek
+  (za bieżącą budowę), zamiast czekać na całe FIFO. Decyzje kampanii mogą
+  też przyspieszyć budowę (terminator Tomasza). Budowniczy chodzi po skale (nie tylko drogami), prędkość
+  2,7 pola/s × tempo pracy. Gdy nie dojdzie do placu, zamówienie anuluje się
+  ze zwrotem kosztów (bezpieczniki po 30 s i 2 próbach).
+- Cofanie (Ctrl+Z / przycisk) działa tylko na zamówienia jeszcze
+  w kolejce, ze zwrotem kosztów; historia cofania trzyma 12 pozycji.
+
+
+## 6. Ludzie: tragarze i sterowanie nimi
+
+Tragarzami **nie steruje się ręcznie** — przydział zleceń jest automatyczny
+(co 0,35 s), jak w K&M. Gracz steruje nimi pośrednio: drogami, priorytetami
+logistyki, dzwonem alarmowym i liczbą chat.
+
+- Zlecenie powstaje dopiero, gdy **cała trasa istnieje**: odbiór i dostawa
+  potwierdzone przed rezerwacją towaru. Budynek odcięty od składu nie
+  dostaje tragarzy wcale. Rezerwacje (resB/resF/resS/resR, inRaw, inGrain)
+  zapobiegają podwójnemu odbiorowi tej samej paczki.
+- Zbiór surowca: tragarz idzie drogą do huty, wychodzi na popielisko do
+  złoża wybranego BFS-em po prawdziwej trasie (tylko odkryte pola ze
+  złożem ≥ 5; 5 jednostek rezerwuje się od razu), kopie 3,4 s i wraca.
+  Huta zamawia 2 zbieraczy, gdy w potoku < 10 surowca, 1 gdy < 16, potem 0.
+  Łącznie zbieraczy maks. połowa liczby tragarzy (min. 2).
+- Prędkość tragarza 2,35 pola/s × tempo pracy × 1,08 w granicach lenna
+  × bonusy budynków. Po skale tylko drogami, po popielisku dowolnie
+  (i głośno). Wolni tragarze wracają pod skład.
+- Pełne magazyny nie generują zleceń: woda wozi się tylko przy zapasie
+  < pojemność − 8, żywność przy < pojemność − 7, budulec przy < 80.
+- Bezpiecznik zaklinowania: tragarz stojący 7 s z trasą przelicza drogę
+  albo oddaje zlecenie; ładunek wraca do źródła, nic nie znika.
+- Alarm (dzwon): tragarze rzucają zlecenia i chowają się przy składzie,
+  wojsko wraca bronić; ponowny dzwon odwołuje alarm.
+- Pożarty tragarz: następcę przysyłają chaty po 16 s (jeśli istnieje choć
+  jedna chata). Chaty nie mają limitu tragarzy — każda daje +2, ale każdy
+  pije i je, więc populacja sama się ogranicza kosztami utrzymania.
+
+## 7. Zagrożenia
+
+### Hałas i ryjowiec
+
+- Hałas rośnie: kopanie **+1,7/s** na zbieracza, chodzenie tragarza po
+  popielisku +0,42/s, wojsko na popielisku +0,22–0,30/s. Mnożnik trybu:
+  spokojny 0,65, standard 1, wyzwanie 1,2 (Echo Talu: ×0,65 na stałe).
+- Hałas cichnie: 0,55/s, gdy ktoś stoi na popielisku, 1,75/s, gdy popielisko
+  jest puste (+ bonusy budynków, w praktyce niedostępne — patrz wycięte).
+- Progi: 55% ostrzeżenie; **70% ryjowiec się budzi** (drżenie, min. 6 s
+  telegrafu — nigdy nie poluje z zaskoczenia); **85% zbieracze wstrzymują
+  zbiór** (nowe zlecenia surowca gasną do spadku ≤ 55%); **100% polowanie**
+  (osiągnięte 100% jest zapamiętane, ale zejście poniżej 85% przed końcem
+  drżenia ratuje gracza). Zejście poniżej 45% usypia ryjowca z powrotem.
+- Ryjowiec budzi się **pod popieliskiem przy zbieraczach** (pierścień
+  6–8 pól od najbliższego tragarza na popielisku), nie na wschodniej
+  krawędzi planszy 48×34 — powiększenie planszy nie osłabia już zagrożenia.
+- Polowanie: cel to najbliższy tragarz na popielisku; prędkość falami
+  1,22–1,60 pola/s (tragarz ucieka 2,6, więc na otwartym zwykle ucieknie;
+  ginie, gdy ryjowiec podejdzie na < 0,65 pola). Po pożarciu hałas spada
+  do 35 i bestia odchodzi ku najbliższej krawędzi. Bez celu albo po 34 s
+  polowanie się kończy. Tragarze na popielisku sami uciekają na najbliższą drogę.
+
+### Banici
+
+- Najazdy zapowiadane 12 s wcześniej. Pierwszy najazd: czas planszy
+  (`raidT` 105–190 s, tryb wyzwanie ×0,65, decyzje kampanii mogą go
+  przesunąć), potem **co 110 s** (+ przerwa z decyzji). Liczba banitów:
+  1 + danina/45, maks. 3. HP 3, prędkość 1,7 (ucieczka 2,05).
+- Banici spawnują się w pierścieniu popieliska 9–12 pól od **losowego
+  składu** (z prawdziwą trasą BFS), nie na wschodniej krawędzi planszy.
+  Każdy idzie do swojego składu — wschodni skład też wymaga obrony —
+  i kradnie:
+  5 żaropyłu, albo do 10 wody, albo do 8 żywności — w tej kolejności —
+  i ucieka na wschód. Zabity oddaje łup. Przy HP 1 zawraca sam.
+- Wieże strzelają do banitów w zasięgu (nie do uciekających bez łupu).
+  Strzały mają balistykę: wyprzedzenie celu, grawitacja, mogą chybić.
+- Granice lenna (promień: skład 4,4, wieża 3,6, koszary 3,4, chaty 2,4):
+  banita w granicach porusza się wolniej (×0,82, ucieczka ×0,90)
+  i co 7 s traci 1 HP („wyniszczenie”). Ranny banita otoczony przez
+  ≥ 3 żołnierzy łamie morale i ucieka.
+
+## 8. Wojsko i kasztelan
+
+| Jednostka | Koszt żywności | HP | Obrażenia | Zasięg | Szybkość | Uwagi |
+|---|---:|---:|---:|---:|---:|---|
+| Rycerz | 4 | 9 | 1 | 0,95 | 2,25 | wytrzymały |
+| Włócznik | 3 | 6 | 1 | 1,30 | 2,60 | szybki |
+| Łucznik | 3 | 4 | 1 | 3,60 | 2,45 | strzała co 1,5 s, kruchy |
+| Kasztelan (bohater) | — | 15 (+3/poziom) | 2 (+1 od 3. poziomu) | 1,05 | 2,55 | aura: żołnierze w promieniu 3,6 idą +10% szybciej i mają 25% szans bloku |
+
+- Koszary podłączone drogą szkolą automatycznie wybrany typ rekruta:
+  pierwszy po 3 s, następni co 16 s, limit 3 na koszary (globalnie).
+  Brak żywności wstrzymuje szkolenie. Żołnierze bez koszar („sieroty”)
+  są adoptowani przez nowe koszary.
+- Rozkazy: **Idź** (marsz, nie ściga), **Atakuj** (marsz z walką po drodze,
+  zasięg wykrywania 7), atak na wskazanego banitę, **Trzymaj** (pozycja),
+  patrol między dwoma punktami, odwrót do składu, kolejka rozkazów
+  (Alt+klik), grupy Ctrl/Alt+7/8/9, szyk: linia / klin / krąg,
+  postawy: agresywna / obronna / trzyma pozycję. Rozkaz garnizonu:
+  warta / patrol / polowanie / zbiórka.
+- Walka: żołnierz ściga wroga w zasięgu wykrywania zależnym od rozkazu
+  (warta 5,5). Banita oddaje 1 obrażenie co 1,25 s tylko w zwarciu;
+  osłona terenu (skała przy budynku) daje 40% szans bloku, aura bohatera
+  +25%. Głód (żywność = 0) spowalnia wojsko do 72%.
+- Leczenie: przy składzie/koszarach +1 HP co 2,5 s (gdy jest żywność),
+  lazaret leczy wszędzie powoli. Rangi: 2 zabójstwa = weteran (+2 HP),
+  4 = czempion (+1 obrażeń).
+- Kasztelan zdobywa XP: +1 za dostawę daniny, +2 za zabitego banitę;
+  progi poziomów 3/7/12/18/26. Po śmierci wraca przy składzie po 30 s
+  z zachowanym poziomem. Kasztelan jest też głównym zwiadowcą (wzrok 6).
+
+## 9. Rywal: SI adaptacyjna i hot-seat
+
+- Rywal-lennik (baron Kazimir) ściga się o tę samą daninę. Jego danina
+  rośnie w tempie `cel/1200` na sekundę × trudność × rozbieg
+  (22% na starcie, pełne tempo po ~10,7 min), czyli baza to ok. 16–20 min
+  do celu. Uczta daje ×1,3 na 45 s.
+- Akcje rywala kosztują wpływy (start 34, regeneracja 1,1/s, maks. 100):
+  najazd banitów 40, budzenie ryjowca (+38 hałasu) 30, karawana daniny
+  (+4 po 20 s jazdy; koszt 25 i rośnie o 15 co użycie, cooldown 45 s),
+  uczta 20.
+- SI co 3 s klasyfikuje styl gracza (rush / obronny / gospodarczy /
+  ekspansywny / zrównoważony), szacuje skill z tempa daniny i skaluje
+  trudność w granicach 0,55–1,12 (rubber-band: prowadzący gracz dostaje
+  presję, przegrywający oddech i brak ataków). Kontrstrategie: atak na
+  wodę, wyścig daniny przeciw wieżom, budzenie ryjowca przeciw rushowi,
+  presja banitów przy prowadzeniu gracza. Pierwsze 55 s SI nie atakuje.
+- Pamięć stylu i tempa gracza przechodzi między grami **w obrębie sesji**
+  (nie zapisuje się na dysku).
+- Hot-seat: gracz 2 wykonuje te same akcje przyciskami albo klawiszami
+  `,` (najazd), `.` (ryjowiec), `/` (karawana); jego danina sama rośnie
+  w 45% tempa SI, resztę robią akcje. Sieciowego multiplayera nie ma;
+  komendy gracza idą przez `dispatchCommand` z `playerId`, co jest
+  przygotowaną granicą pod przyszły multiplayer.
+
+
+## 10. Plansze, teren i mgła wojny
+
+- Teren generuje się deterministycznie z seeda planszy: elipsa płaskowyżu
+  z szumem brzegu, wschodnia ostoja z grzędą, dodatkowe masywy, groble
+  między wyspami, doliny popieliska, wąwóz z przełęczą na wschodniej
+  drodze (y=9). Złoża zwykłe: 16–38 na pole; bogate złoże: 30–54 na pole.
+- Gwarancje grywalności: startowa osada i droga zawsze na skale; jeśli
+  z końca drogi osiągalne złoża mają < 400 żaropyłu, generator wycina
+  kanał popieliska na wschód.
+- **Pogranicze za mgłą**: masywy na wschodzie i południu połączone
+  groblami (2 rzędy skały), bogate złoża 28–66 na pole — dalej = gęściej.
+  Trzy układy wg seeda planszy (klasyczny wschód+południe, ściana
+  wschodnia, archipelag południa) z przesuwanymi groblami i rozmiarami
+  masywów, więc każda misja ma inny szkielet pogranicza. Generator
+  gwarantuje łączność: masyw odcięty od osady dostaje dogroblę w kształcie
+  L (budowniczy chodzi tylko po skale).
+- Mgła wojny: nieodkryte = czarne, odkryte = przyciemniona pamięć,
+  w zasięgu wzroku = jasne. Wzrok: budynki 5 (skład 6, wieża 8,5),
+  budowniczy 4, tragarz 3,4, żołnierz 5, kasztelan 6, drogi 1,6.
+  Start: odkryty korytarz wzdłuż startowych dróg oraz grunt wokół
+  startowych budynków (skład, chaty, wieża rosy) w promieniu wzroku
+  +3,2 pola — osada stoi na znanej ziemi, reszta planszy nadal za
+  mgłą. Banici i ryjowiec wychodzą z mgły. Koniec gry odsłania całą
+  planszę. Na telefonie warstwa mgły ma połowę rozdzielczości,
+  odświeża się co ~320 ms i wypieka tylko zmieniony obszar.
+- Budować, kłaść drogi i zbierać żaropył można tylko na odkrytej ziemi,
+  więc zwiad kasztelanem/wojskiem jest częścią ekonomii, nie ozdobą.
+
+### Plansze (wolna gra; kampania nadpisuje cel i tryb)
+
+| Plansza | Trudność | Danina | Woda/żywność/kamień | Pierwszy najazd | Dodatki |
+|---|---|---:|---|---:|---|
+| Płaskowyż Tharune (`lenno`) | Średnia | 100 | 84/36/34 | 150 s | — |
+| Dolina rosy (`dolina`) | Łatwa | 70 | 96/44/40 | 190 s | — |
+| Popielne równiny (`solne`) | Średnia | 80 | 76/30/30 | 105 s | — |
+| Wyspy popielisk (`wyspy`) | Średnia | 90 | 84/36/36 | 150 s | — |
+| Granica seniora (`granica`) | Trudna | 140 | 68/42/44 | 175 s | tak |
+| Kanion Seweryna (`kanion`) | Trudna | 110 | 80/34/38 | 120 s | — |
+| Twierdza Kazimira (`forteca`) | Bardzo trudna | 130 | 76/40/48 | 135 s | tak |
+| Krater ryjowca (`krater`) | Bardzo trudna | 120 | 92/44/42 | 160 s | tak |
+| Korona Aurona (`korona`) | Bardzo trudna | 150 | 72/44/52 | 130 s | tak |
+| Archipelag sygnału (`sygnal`) | Średnia | 100 | 96/48/40 | 175 s | — |
+
+Każda plansza ma inny układ skały i popielisk, klimat (tint ziemi + flora)
+i adres Bramy z czterech znaków. Plansze odblokowuje kampania: ukończenie
+misji odblokowuje następną misję i jej planszę w wolnej grze.
+
+### Tryby
+
+| Tryb | Banici | Hałas | Danina |
+|---|---|---|---|
+| Spokojny rozwój | brak | ×0,65 | ×1 |
+| Standard | tak | ×1 | ×1 |
+| Wyzwanie | wcześniej (×0,65 czasu) | ×1,2 | ×1,2 (tylko wolna gra) |
+
+## 11. Kampania nieliniowa: drzewo decyzji (10 misji, 4 akty)
+
+Kampania **nie jest linią**. Misje tworzą graf wymagań (`req` w danych),
+akty II i III mają gałęzie równoległe, a kolejność wyboru gracza zmienia
+kolejne decyzje:
+
+```
+Akt I:   m1 Nadanie → m2 Dolina → m3 Równiny
+Akt II:  m4 Wyspy ┐
+                  ├→ m6 Kanion
+         m5 Granica ┘   (kolejność m4/m5 wybiera gracz)
+Akt III: m7 Twierdza ┐
+                     ├→ m9 Ostatnia danina (150, tryb wyzwanie)
+         m8 Krater   ┘   (kolejność m7/m8 wybiera gracz)
+Finał:   m10 Samotny sygnał — epilog wg najsilniejszej frakcji
+```
+
+**Decyzje kasztelana** (moduł `04b-decisions.js`, dane `DECISIONS`
+i `MISSION_EVENTS`):
+
+- Po każdej misji m1–m9: decyzja z 3 gałęziami (finał m9: 4). Część
+  gałęzi wymaga stylu ukończenia misji (cisza <70%, brak kradzieży,
+  ≥4 powalonych banitów) albo reputacji frakcji.
+- W trakcie każdej misji: jedno wydarzenie decyzyjne (wędrowiec, susza,
+  posłaniec Seweryna, sztorm, inspekcja, jeniec, list Kazimira, echo
+  krateru, oferta Gildii, sygnał statku) z natychmiastowym skutkiem
+  na planszy; nie wraca przy powtórce misji.
+- **Reputacja 4 frakcji**: Senior Auron, Gildia kupców, Lud Tharune,
+  Talu spod popiołu. Wybory ją zmieniają, a najsilniejsza frakcja
+  wybiera epilog misji 10 (4 warianty).
+- **Trwałe modyfikatory kolejnych misji** (`campMods()`): danina ±,
+  woda/żywność/budulec na start, dodatkowi tragarze, morale, mnożnik
+  hałasu, opóźnienie i przerwa najazdów, tempo rywala, szybkość budowy,
+  poziom kasztelana, głębszy sen ryjowca. Panel kampanii pokazuje drzewo,
+  reputację i aktywne skutki; szczegóły misji pokazują daninę efektywną
+  (bazowa + decyzje) osobno od daniny planszy w wolnej grze.
+- Wybór jest trwały w kampanii; inną gałąź poznaje się przez
+  „Nową kampanię” (reset postępu, gwiazdek i decyzji, z potwierdzeniem).
+- **Oczekująca decyzja przeżywa przeładowanie strony**
+  (`CAMP.pendingDecision` w tym samym zapisie kampanii): reload na
+  modalu wydarzenia w trakcie misji wraca do tego samego wyboru po
+  „Kontynuuj” (także dla starych autosave z `eventShown=true`), a
+  reload na ekranie końca misji przed decyzją po misji pokazuje ten
+  sam wybór nad ekranem startowym. Świadomy start nowej gry/misji
+  kasuje oczekiwanie. Na telefonie drzewo decyzji otwiera się jako
+  osobny pełny arkusz z przycisku przy liście misji.
+
+Gwiazdki: 1 za ukończenie + po 1 za każdy cel dodatkowy (maks. 3,
+zapisywany najlepszy wynik). Postęp, gwiazdki, decyzje i reputacja
+zapisują się na urządzeniu (`localStorage`, klucz `zaropyl-campaign-v1`;
+stare zapisy bez drzewa migrują z pustymi decyzjami). Cele dodatkowe
+typu ograniczenie (czas, cisza, brak strat) ocenia się na końcu misji;
+cisza patrzy na maksymalny hałas z całej misji. Tryb „wyzwanie” w misji 9
+przyspiesza banitów i hałas; mnożnik daniny ×1,2 działa tylko w wolnej
+grze, a cel misji 9 (150) równa się daninie planszy Korona Aurona.
+
+| # | Misja (plansza, tryb, rywal) | Danina | Cele główne | Cele dodatkowe (gwiazdki) |
+|---|---|---:|---|---|
+| 1 | Nadanie lenna (lenno, spokojny) | 40 | huta, oranżeria | ≤10 min; 2 chaty |
+| 2 | Dolina rosy (dolina, spokojny) | 60 | cysterna, 2 chaty | hałas <70%; 40 żywności |
+| 3 | Popielne równiny (solne, standard) | 80 | piekarnia, kamieniołom | ≤13 min; nic nie ukradziono |
+| 4 | Wyspy popielisk (wyspy, standard) | 90 | 2 składy, wieża | ≥55 pól drogi; ≥8 tragarzy |
+| 5 | Granica seniora (granica, standard) | 120 | 3 chaty, koszary | ≤20 min; hałas <85% |
+| 6 | Kanion Seweryna (kanion, standard) | 110 | 2 wieże, 3 żołnierzy | powal 4 banitów; nic nie ukradziono |
+| 7 | Twierdza Kazimira (forteca, standard, SI) | 120 | 6 żołnierzy, 3 wieże | nikt nie pożarty; powal 6 banitów |
+| 8 | Krater ryjowca (krater, standard) | 120 | 2 cysterny, 3 chaty | hałas <70%; nikt nie pożarty |
+| 9 | Ostatnia danina (korona, wyzwanie, SI) | 150 | 2 składy, 6 żołnierzy | ≤25 min; nic nie ukradziono |
+| 10 | Samotny sygnał (sygnal, standard) | 100 | 3 wieże rosy, 2 składy, 40 żywności | hałas <70%; nikt nie pożarty |
+
+Misja 10 to epilog po daninie: ratunek statku osadników i rozmowa
+z Talu, obcym sojusznikiem spod popiołu. Cele główne są eksperymentami
+komunikacyjnymi i dają konkretną pomoc: 3 wieże rosy → Talu pokazuje
+i wzmacnia najbogatsze złoże (+50% i +10 na polach 3×3, odkrywa obszar);
+drugi skład → pieśń ciszy (hałas rośnie 35% wolniej, −25 od razu);
+40 żywności → obietnica pomocy. Dodatkowo minigra **Echo Talu**: powtórz
+3 tony w kolejności; sukces co 90 s daje kolejno hałas −20, morale +8,
+tempo pracy +15% na 2 min; porażka nic nie kosztuje.
+
+### Historia i postacie
+
+Kronika ma 8 rozdziałów odblokowywanych czynami (nadanie lenna, pierwsza
+huta, pierwszy żaropył, koszary, pierwszy najazd, przebudzenie ryjowca,
+połowa daniny, danina seniora). Rozdział zgłasza się chipem i czeka —
+nie przerywa gry; otwarcie pauzuje czas na czas czytania. Postacie:
+Auron Vey (senior), Ser Radomir (gracz), Odon Żelazny (marszałek),
+Lira Voss (Gildia), Tomasz z Ciosu (budowniczy), Matka Elowen (kapłanka
+rosy, kronikarka), Czarny Seweryn (banici), Baron Kazimir (rywal),
+Talu (obcy sojusznik). Lektor filmowy komentuje intro, ataki, ryjowca,
+brak wody, wygraną i porażkę; da się go wyłączyć.
+
+### Brama Popielisk (ekspedycje)
+
+Pierścień na końcu wschodniej drogi. Ekspedycja do odblokowanej planszy
+kosztuje 15 wody + 20 żywności, potem brama stygnie 60 s; 10% szans na
+opóźnienie +40 s. Drużyny: **Zwiad** (60 s: odkrywa najbogatsze złoże,
+hałas −18), **Handel** (90 s: +16–28 budulca albo +18–30 żywności),
+**Naukowcy** (110 s: cyklicznie hałas −12% na stałe / praca +15% na 3 min /
+morale +10). **Brama nigdy nie przywozi żaropyłu do daniny** — daninę
+noszą tragarze, to rdzeń gry.
+
+### Samouczek
+
+8 kroków wykrywających prawdziwy stan gry: cel → huta przy drodze → droga
+i łączność → tragarze i hałas → hutnictwo → woda i żywność → obrona →
+samodzielność. Kroki można pominąć; chip 🎯 zawsze pokazuje następny cel.
+
+## 12. Sterowanie i zapis
+
+- Dotyk/mysz: stuknięcie wybiera, duch budynku + „Postaw / Inne / Zakończ”,
+  przeciąganie maluje drogę, kamera: przeciąganie, pinch-zoom, obrót
+  przyciskami (plansza obraca się o 90°), minimapa.
+- Klawiatura: `1–9 0 Z X` narzędzia, strzałki + Enter budowanie z klawiatury,
+  `Q/E` obrót, `WASD`/strzałki kamera, `F` całe wojsko, `M` Idź, `N` Atakuj,
+  `H` Trzymaj, `B` dzwon, `I` wolny tragarz, `V` skok do ataku, `G` znacznik,
+  `R` inne miejsce/ostatnie narzędzie, `Tab` szybkie narzędzia,
+  `[` `]` tempo, spacja pauza, Ctrl+Z cofanie, `Home` cała plansza, `+/−` zoom.
+- Autosave co 10 s (telefon 15 s) i przy zamknięciu strony, na urządzeniu
+  (`zaropyl-autosave-v4`): cały stan lenna, złoża i mgła; referencje
+  zamieniane na indeksy. Nowa gra i koniec gry kasują zapis. Kampania
+  zapisuje się osobno. Nie ma zapisu w chmurze ani kont.
+- Determinizm: RNG symulacji (mulberry32) startuje z seeda planszy;
+  ta sama plansza zawsze generuje ten sam teren. Część efektów wizualnych
+  używa `Math.random` i nie wpływa na wynik.
+
+
+## 13. Audyt sensu logiki (31.12.2026)
+
+### Werdykt
+
+**Rdzeń ma sens i trzyma się kupy.** Jedna zasada („skała = budowa,
+popielisko = żaropył i hałas, droga = życie”) napędza ekonomię, obronę
+i zwiad jednocześnie, a kampania uczy systemów po jednym na misję:
+obieg → woda/ludzie → piekarnia i kamieniołom → drugi skład → dodatki
+i koszary → obrona kanionu → rywal → cisza → finał → epilog z Talu.
+Ekspedycje i Echo celowo nie dają żaropyłu, więc nie omijają rdzenia gry.
+Problemy są w liczbach i kilku niespójnościach, nie w pomyśle.
+
+### Bilans w liczbach (dlaczego gra działa tak, jak działa)
+
+- **Wąskim gardłem daniny jest hałas i transport, nie huta.** Huta
+  przerabia 40/min, ale jeden zbieracz dowozi ok. 5 surowca na cykl
+  25–40 s (marsz + kopanie), a hałas pozwala w długim okresie na
+  ok. 15–20 żaropyłu/min. Danina 100 to więc ok. 6–8 min samego zbioru
+  po rozruchu — czasy gwiazdek (10–25 min) są osiągalne z zapasem.
+- **Dwóch kopaczy naraz** podnosi hałas netto o ok. +2,85/s, czyli od zera
+  do wstrzymania zbioru (85%) w ok. 30 s kopania. Gra wymusza pracę
+  pulsami: zbiór → cisza → zbiór. To jest zamierzony rytm, ale druga
+  i trzecia huta dają mniej, niż gracz oczekuje, bo limit zbieraczy
+  (połowa tragarzy) i hałas rosną wolniej niż liczba hut.
+- **Woda i żywność mają dużą nadwyżkę produkcji.** Startowe zużycie to
+  ok. 19 wody/min i 14 żywności/min, a jedna wieża rosy daje do 48/min,
+  oranżeria 30/min (60 przez piekarnie). Presja wody bierze się prawie
+  wyłącznie z kosztów budowy, a żywność nigdy nie kończy gry. Skutek:
+  cysterna, piekarnia i spichlerz są bardziej „dla zasady i popularności”
+  niż z konieczności, a porażka z pragnienia grozi głównie przy spamie
+  budową bez wież rosy.
+- **Obrona szybko staje się łatwa.** Banita ma 3 HP, wieża zadaje
+  1 obrażenie co 1,1 s w zasięgu 4,6, do tego kasztelan, wojsko
+  i wyniszczenie w granicach lenna. Najazd to maks. 3 banitów co 110 s
+  i kradzież 5 żaropyłu — po postawieniu wieży przy składzie banici są
+  bardziej podatkiem niż zagrożeniem. Prawdziwym zagrożeniem zostaje
+  ryjowiec i czas.
+- **Rywal jest celowo wolny** (baza ok. 16–20 min do celu, trudność
+  maks. 1,12). Dobry gracz wygra wyścig prawie zawsze; SI działa jako
+  zegar presji i przeszkadzajka, nie jako równy przeciwnik. To pasuje do
+  kampanii, ale w wolnej grze „wyzwanie + SI” nie jest jeszcze wyzwaniem.
+
+### Niespójności z audytu — naprawione 31.12.2026
+
+Wszystkie 9 punktów naprawiono razem z wdrożeniem drzewa decyzji:
+1. spawn zagrożeń przy akcji (ryjowiec 6–8 pól od zbieraczy, banici
+   9–12 pól od składu, polowanie 34 s); 2. misja 9: danina 150 = plansza,
+   mnożnik wyzwania tylko w wolnej grze, panel pokazuje obie liczby;
+3. dodatki odblokowane misją 5 na stałe; 4. cele główne żywe jak danina;
+5. pasywne dodatki gromadzą paczki, noszą je tragarze; 6. banici idą do
+losowego składu (wschodni wymaga obrony); 7. fontanna, karczma, kaplica
+i dzwonnica wróciły do katalogu; 8. trzy układy pogranicza + gwarancja
+łączności grobli; 9. priorytet kolejki budowy (⬆) i decyzje przyspieszające
+budowę. Poniższa lista zostaje jako zapis diagnozy.
+
+### Niespójności do naprawy (kolejność = ważność) — diagnoza historyczna
+
+1. **Ryjowiec i banici spawnują się na wschodniej krawędzi planszy 48×34**
+   (x = 47), choć osada i złoża leżą w zachodniej połowie. Banita idzie
+   do składu ok. 23 s po „najazdzie”, a ryjowiec w fazie drżenia porusza
+   się 0,55 pola/s i w polowaniu ma 26 s na dojście ze wschodu do zbieraczy
+   — często nie zdąży zagrozić, zanim hałas opadnie. Powiększenie planszy
+   osłabiło oba zagrożenia. Naprawa: spawn bliżej aktywnych złóż/osady
+   albo dłuższe polowanie.
+2. **Misja 9 gra w trybie „wyzwanie”, ale mnożnik daniny ×1,2 nie działa**,
+   bo cel misji (145) nadpisuje cel planszy. Opis planszy Korona Aurona
+   mówi „danina 150”, misja wymaga 145, a brief mówi o daninie „większej
+   niż kiedykolwiek”. Podobnie opisy plansz w wolnej grze (100/140/130)
+   różnią się od celów misji 1/5/7 (40/120/120) — gracz widzi dwie liczby.
+3. **Dodatki budowlane znikają po misji 5.** Brief mówi, że Granica
+   seniora „odblokowuje” dodatkowe budynki, ale w misjach 6 i 10
+   (kanion, sygnał — plansze bez `lateTools`) katalog znów kurczy się
+   do 12 narzędzi. Albo odblokowanie ma być trwałe od misji 5, albo
+   tekst ma mówić „na tej planszy dostępne są dodatki”.
+4. **Cele misji zaliczają się na stałe, poza daniną.** Można zbudować
+   55 pól drogi, 2 składy albo zgromadzić 40 żywności, zaliczyć cel
+   i potem wszystko rozebrać/zjeść — misja i tak się domknie, gdy dowiezie
+   się daninę. Danina jako jedyna musi być obecna na końcu. To jest
+   wygodne dla gracza, ale niespójne; warto zdecydować świadomie.
+5. **Pasywne efekty dodatków omijają rdzeń gry.** Studnia, sad, cegielnia,
+   mennica itd. dokładają wodę/żywność/budulec prosto do globalnej puli,
+   bez tragarzy i bez drogi transportu (droga jest wymagana tylko jako
+   „podłączenie”). Zasada „nic się nie teleportuje” obowiązuje rdzeń,
+   a dodatki ją łamią. Przy 20 dodatkach to już drugi, równoległy system
+   ekonomii.
+6. **Globalne pule i dowolny skład.** Dostawa do drugiego składu zasila
+   całe lenno, a banici idą zawsze do pierwszego składu, więc wschodni
+   skład jest bezpieczny i nie wymaga obrony. Misja 4 uczy drugiego
+   składu jako skrótu tras, ale logistycznie to teleport między wyspami.
+7. **10 wyciętych budynków zostawia martwe mechaniki.** Morale z budynków,
+   szybszy zanik hałasu i zasięg obserwatorium prawie nie istnieją
+   w grze, choć system morale/popularności jest rozbudowany. Albo wrócić
+   z częścią (kaplica/dzwonnica dla hałasu), albo uprościć morale.
+8. **Pogranicze jest takie samo na każdej planszy.** Masywy i złoża lekko
+   przesuwa seed, ale groble mają stałe współrzędne, więc wschód i południe
+   każdej misji mają ten sam szkielet. „Każda misja inna plansza” działa
+   w zachodniej połowie, słabiej za mgłą.
+9. **Jeden budowniczy i kolejka FIFO** to ukryty limit rozwoju: auto-droga
+   18 pól + budynek potrafi zająć kolejkę na ok. 25 s, a gracz nie może
+   zmienić priorytetu zamówień. Przy większym lennie budowa, nie ekonomia,
+   staje się głównym czekaniem.
+
+### Co działa dobrze i czego nie ruszać
+
+- Telegraf ryjowca (min. 6 s drżenia, progi 55/70/85/100 z ostrzeżeniami)
+  — zagrożenie jest czytelne i sprawiedliwe.
+- Zlecenia tragarzy tylko przy istniejącej całej trasie + rezerwacje
+  + anty-głodzenie łańcucha daniny — logistyka nie zacina się po cichu.
+- Brama i Echo bez żaropyłu; kampania ucząca po jednym systemie;
+  gwiazdki za ciszę i brak strat nagradzają styl, nie tylko szybkość.
+- Malowane sprite'y budynków i ludzików oraz głos lektora — zatwierdzone,
+  nie zastępować wektorowymi bryłami ani innym głosem.
+
+### Rekomendacja na następny krok
+
+Najpierw punkt 1 (spawn zagrożeń po powiększeniu planszy) i punkt 2–3
+(spójność tekstów kampanii z kodem), bo to błędy względem intencji.
+Dopiero potem balans: podnieść zużycie wody/żywności albo obniżyć
+produkcję wieży rosy i oranżerii, jeśli lenno ma naprawdę walczyć
+o przetrwanie, a nie tylko o tempo daniny.
+
+## 14. Gdzie co mieszka w kodzie
+
+| Temat | Moduł |
+|---|---|
+| Plansze, tryby, kampania, postacie, kronika, typy wojska | `assets/js/04-data-scenarios.js` |
+| Drzewo decyzji: gałęzie, reputacja, modyfikatory, wydarzenia | `assets/js/04b-decisions.js` |
+| Generowanie terenu i złóż | `assets/js/05-world-terrain.js` |
+| Budynki: koszty, dodatki, wycięte, łańcuchy | `assets/js/06-data-buildings.js` |
+| Stan gry, łączność dróg, auto-droga, ścieżki | `assets/js/07-state-paths.js` |
+| Tragarze, zlecenia, budowniczy | `assets/js/09-units.js` |
+| Komendy, budowanie, ekonomia, potrzeby, morale | `assets/js/10-commands-economy.js` |
+| Ryjowiec, banici, wojsko, bohater, rywal SI | `assets/js/11-ai-combat.js` |
+| Cele misji, Brama, Echo Talu, koniec gry, samouczek | `assets/js/12-story-simulation.js` |
+| Kamera i sterowanie | `assets/js/13-input-camera.js` |
+| HUD, pasek budowy, priorytety | `assets/js/14-ui-build-hud.js` |
+| Menu, autosave, lektor | `assets/js/15-ui-menu-save-narrator.js` |
+| Mgła wojny | `assets/js/20b-fog-exploration.js` |
+| Pętla gry | `assets/js/21-main-loop.js` |
