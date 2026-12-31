@@ -48,13 +48,18 @@ function zoomMax(){ return STAGE_W<700?5.2:4.4; }
 function zoomMin(){ return (typeof S!=='undefined'&&S&&S.endless)?0.12:0.20; } /* cała mapa 48×34 na telefonie ma fit ≈0,21 — min. zoom nie może go ucinać */
 function mapBBoxAt(angle){
   var saved=cam.angle; cam.angle=angle;
-  var pts=[iso(-1.5,-1.5),iso(GW+0.5,-1.5),iso(-1.5,GH+0.5),iso(GW+0.5,GH+0.5)];
+  /* ciasny bbox samej planszy (kafle -0,5..GW-0,5), nie pustej
+     otoczki: przy „całej mapie” każdy procent zoomu ma znaczenie,
+     zwłaszcza na pionowym telefonie. Góra dostaje zapas na dachy. */
+  var pts=[iso(-0.5,-0.5),iso(GW-0.5,-0.5),iso(-0.5,GH-0.5),iso(GW-0.5,GH-0.5)];
   cam.angle=saved;
   var bb={minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9};
   pts.forEach(function(pt){
     if(pt[0]<bb.minX)bb.minX=pt[0]; if(pt[0]>bb.maxX)bb.maxX=pt[0];
     if(pt[1]<bb.minY)bb.minY=pt[1]; if(pt[1]>bb.maxY)bb.maxY=pt[1];
   });
+  bb.minX-=TW*0.55; bb.maxX+=TW*0.55;
+  bb.minY-=TW*1.15; bb.maxY+=TW*0.45;
   return bb;
 }
 function clampCam(){
@@ -74,15 +79,27 @@ function zoomAt(mx,my,factor){
   clampCam();
 }
 function camFit(){
-  /* cała plansza w kadrze (⌂ / Home / kompas): fit liczony z rzutu
-     narożników mapy przy docelowym kącie, środek rzutu na środku
-     ekranu — mapa jest bohaterem, nie znaczkiem w rogu nad mgłą */
-  cam.tAngle=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2; /* północ */
-  var bb=mapBBoxAt(cam.tAngle);
-  var bw=Math.max(1,bb.maxX-bb.minX), bh=Math.max(1,bb.maxY-bb.minY);
-  cam.tz=clamp(Math.min(STAGE_W*0.98/bw,STAGE_H*0.96/bh),zoomMin(),1);
-  cam.ttx=STAGE_W/2-(bb.minX+bb.maxX)/2*cam.tz;
-  cam.tty=STAGE_H/2-(bb.minY+bb.maxY)/2*cam.tz;
+  /* Cała plansza w kadrze (⌂ / Home / kompas). Na pionowym
+     telefonie romb 48×34 ustawiony „na północ” wypełnia szerokość,
+     ale zajmuje tylko wąski pas wysokości i wygląda jak znaczek
+     w czarnej mgle. Dlatego wybieramy spośród północy i ±45°
+     ten kąt, który daje największy zoom przy zachowaniu CAŁEJ
+     planszy w kadrze; kompas pokazuje obrót igłą. Na szerokim
+     ekranie wygrywa północ, jak dotąd. */
+  var north=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
+  var best=null;
+  [north,north+Math.PI/4,north-Math.PI/4].forEach(function(angle){
+    var bb=mapBBoxAt(angle);
+    var bw=Math.max(1,bb.maxX-bb.minX), bh=Math.max(1,bb.maxY-bb.minY);
+    var z=Math.min(STAGE_W*0.985/bw,STAGE_H*0.97/bh);
+    /* północ ma małą premię: obracamy tylko, gdy zysk jest realny */
+    var score=z*(angle===north?1.04:1);
+    if(!best||score>best.score) best={angle:angle,bb:bb,zoom:z,score:score};
+  });
+  cam.tAngle=best.angle;
+  cam.tz=clamp(best.zoom,zoomMin(),2.2);
+  cam.ttx=STAGE_W/2-(best.bb.minX+best.bb.maxX)/2*cam.tz;
+  cam.tty=STAGE_H/2-(best.bb.minY+best.bb.maxY)/2*cam.tz;
   cam.velX=0; cam.velY=0; cam.rotVel=0;
   clampCam();
 }
@@ -518,22 +535,40 @@ function ghostCandidates(tool,near){
         if(inMap(t[0],t[1])&&distF[t[1]][t[0]]<autoLen) autoLen=distF[t[1]][t[0]];
       });
     }
-    var nearB=6;
-    S.buildings.forEach(function(b){
+    /* Malowany sprite jest szerszy niż plac 2×2, więc duch tuż przy
+       istniejącym budynku wygląda, jakby na niego nachodził, choć
+       kafle są wolne. Kandydaci dostają karę za brak odstępu od
+       budynków i placów budowy; zwartość kolonii nadal pomaga, ale
+       dopiero po zachowaniu czytelnej przerwy między bryłami. */
+    var nearB=6, clearancePenalty=0, minGap=99;
+    var blockers=S.buildings.concat(S.queue.filter(function(q){
+      return q.kind==='building';
+    }));
+    blockers.forEach(function(b){
       var d=dist(x+0.5,y+0.5,b.x+0.5,b.y+0.5);
       if(d<nearB) nearB=d;
+      var gapX=Math.max(0,Math.max(b.x-(x+2),x-(b.x+2)));
+      var gapY=Math.max(0,Math.max(b.y-(y+2),y-(b.y+2)));
+      var gap=Math.sqrt(gapX*gapX+gapY*gapY);
+      if(gap<minGap) minGap=gap;
+      if(gap<1) clearancePenalty+=(1-gap)*9;
+      if(d<5.0) clearancePenalty+=(5.0-d)*5.5;
     });
-    var score=dist(x+0.5,y+0.5,c[0],c[1])*0.55
+    var score=dist(x+0.5,y+0.5,c[0],c[1])*0.34
       +(autoLen>14?18:autoLen*1.35)
-      +nearB*0.35
+      +Math.abs(Math.min(nearB,7)-5)*0.35+clearancePenalty
       -(info.connected!==false?2.5:0);
-    scored.push({x:x,y:y,score:score,autoLen:autoLen});
+    scored.push({x:x,y:y,score:score,autoLen:autoLen,minGap:minGap});
   }
   scored.sort(function(a,b){return a.score-b.score;});
+  /* jeśli istnieje miejsce z pełnym polem luzu od brył, duch i
+     pierścienie nie proponują miejsc przyklejonych do budynków */
+  var roomy=scored.filter(function(cand){return cand.minGap>=0.95;});
+  if(roomy.length) scored=roomy;
   var out=[];
   scored.forEach(function(cand){
     if(out.length>=7) return;
-    var far=out.every(function(o){return dist(o[0],o[1],cand.x,cand.y)>=2.6;});
+    var far=out.every(function(o){return dist(o[0],o[1],cand.x,cand.y)>=3.1;});
     if(far) out.push([cand.x,cand.y]);
   });
   return out;
@@ -541,8 +576,22 @@ function ghostCandidates(tool,near){
 function findGhostStart(tool,near){
   var cands=ghostCandidates(tool,near);
   if(cands.length) return cands[0];
-  var c=near||pickTile(STAGE_W/2,STAGE_H/2);
-  return [clamp(c[0],0,GW-2),clamp(c[1],0,GH-2)];
+  /* Brak kandydata zwykle znaczy „nie stać cię” albo brak odkrytej
+     skały przy drodze. Duch nadal nie może startować na budynku:
+     wybieramy najbliższy wolny plac 2×2, a pasek stawiania powie,
+     czemu nie da się go jeszcze postawić. */
+  var c=near||pickTile(STAGE_W/2,STAGE_H/2), best=null, bestScore=1e9;
+  for(var y=0;y<GH-1;y++)for(var x=0;x<GW-1;x++){
+    var blocked=0, road=0, sand=0;
+    for(var dy=0;dy<2;dy++)for(var dx=0;dx<2;dx++){
+      if(buildingAt(x+dx,y+dy)||queuedAt(x+dx,y+dy)) blocked++;
+      if(isRoad(x+dx,y+dy)) road++;
+      if(isSand(x+dx,y+dy)) sand++;
+    }
+    var score=blocked*100+road*35+sand*25+dist(x+0.5,y+0.5,c[0],c[1]);
+    if(score<bestScore){ bestScore=score; best=[x,y]; }
+  }
+  return best||[clamp(c[0],0,GW-2),clamp(c[1],0,GH-2)];
 }
 /* ⟳ Inne: następne dobre miejsce z listy kandydatów */
 function cycleGhostSpot(){
@@ -560,7 +609,7 @@ function cycleGhostSpot(){
 }
 /* stuknięcie tuż obok dobrego pola: duch sam przeskakuje na najbliższe
    wolne dobre miejsce zamiast tylko odmawiać */
-function snapGhostNear(x,y){
+function snapGhostNear(x,y,reason){
   if(!S.tool||S.tool==='road'||S.tool==='demolish') return false;
   var best=null,bd=2.7;
   for(var yy=Math.max(0,y-3);yy<=Math.min(GH-2,y+3);yy++)
@@ -573,6 +622,7 @@ function snapGhostNear(x,y){
   placeLock=best; S.hover=[best[0],best[1]];
   pulse(best[0]+0.5,best[1]+0.5,'#82e28d');
   refreshPlaceBar();
+  if(reason) hintFlash('Tu nie postawisz — '+reason+'. Duch przesunięty na najbliższe wolne dobre miejsce.');
   return true;
 }
 var boxMode=false, mousePos=null, lastGroupKey='', lastGroupT=0;
@@ -825,9 +875,10 @@ cv.addEventListener('pointerup',function(e){
     if(placeLock){
       var gi=placementInfo(S.tool,placeLock[0],placeLock[1]);
       if(gi.ok){ confirmPlace(); return; }
-      if(snapGhostNear(placeLock[0],placeLock[1])){ haptic(12); return; }
+      if(snapGhostNear(placeLock[0],placeLock[1],gi.reason)){ haptic(12); return; }
       pulse(placeLock[0]+0.5,placeLock[1]+0.5,'#ff6250');
       haptic(30); shakePlaceBar();
+      hintFlash('Tu nie postawisz — '+gi.reason+'.');
     }
     refreshPlaceBar();
     return;
@@ -848,9 +899,10 @@ cv.addEventListener('pointerup',function(e){
        nie. Cofnij (↩) ratuje pomyłkę, a tryb stawiania kończy się
        po postawieniu — drugie stuknięcie nie stawia kopii. */
     if(info.ok){ confirmPlace(); return; }
-    if(snapGhostNear(t[0],t[1])){ haptic(12); return; }
+    if(snapGhostNear(t[0],t[1],info.reason)){ haptic(12); return; }
     pulse(t[0]+0.5,t[1]+0.5,'#ff6250');
     haptic(30); shakePlaceBar(); sfx('error',t[0],t[1],0.7);
+    hintFlash('Tu nie postawisz — '+info.reason+'.');
     refreshPlaceBar();
     return;
   }
@@ -1072,6 +1124,19 @@ document.getElementById('banner').addEventListener('click',jumpToAttack);
 document.getElementById('goalChip').addEventListener('click',function(){
   if(!currentGoal) return;
   if(currentGoal.at) centerCam(currentGoal.at[0],currentGoal.at[1]);
+  if(currentGoal.action==='scout'){
+    /* diagnostyka braku złoża prowadzi od razu do zwiadu: kasztelan
+       zaznaczony, rozkaz ➜ Idź uzbrojony, gracz wskazuje kierunek */
+    var hero=(typeof heroUnit==='function')?heroUnit():null;
+    if(hero){
+      setTool(null);
+      selectSoldiers([hero],false);
+      S.pendingOrder='move';
+      refreshArmyButtons(); refreshHint();
+      hintFlash('🔭 Zwiad: stuknij miejsce na wschodniej drodze albo w mgle, dokąd ma pójść kasztelan.');
+      return;
+    }
+  }
   if(currentGoal.tool) setTool(currentGoal.tool);
   else if(!currentGoal.at){
     if(window.__showSideTab) window.__showSideTab('cel');

@@ -11,16 +11,25 @@ function togglePause(){
   btnPause.classList.toggle('on',S.paused);
 }
 function startGame(withTutorial,forceNew){
-  document.getElementById('ovStart').hidden=true;
-  document.getElementById('ovEnd').hidden=true;
-  document.getElementById('ovIntro').hidden=true;
-  stopIntroAudio();
   var changed=S.scenario!==chosenScenario||S.mode!==chosenMode||S.opponent!==chosenOpponent||
     (S.mission||null)!==(chosenMission||null)||
     /* ♾ przełączenie endless/seeda w menu też zaczyna nową grę */
     (!!S.endless)!==(typeof chosenEndless!=='undefined'&&!!chosenEndless&&!chosenMission)||
     (S.endless&&typeof chosenSeed!=='undefined'&&chosenSeed&&chosenSeed!==S.endless.seed);
   var _freshStart=forceNew||S.over||!S.started||changed;
+  /* niepodjęta decyzja kasztelana po misji blokuje świeży start:
+     wraca jako modal (wybór albo świadome pominięcie z potwierdzeniem),
+     zamiast ginąć w clearPendingDecision poniżej. Przyciski ekranu
+     końca misji uzbrajają pominięcie wcześniej i czyszczą oczekiwanie
+     dopiero po drugim, świadomym stuknięciu. */
+  if(_freshStart&&typeof pendingPostDecision==='function'&&pendingPostDecision()){
+    if(typeof showPendingPostDecision==='function') showPendingPostDecision();
+    return;
+  }
+  document.getElementById('ovStart').hidden=true;
+  document.getElementById('ovEnd').hidden=true;
+  document.getElementById('ovIntro').hidden=true;
+  stopIntroAudio();
   if(_freshStart){
     /* świadomy start nowej gry/misji kończy oczekiwanie na decyzję
        z poprzedniego ekranu (przeładowanie strony go nie kasuje) */
@@ -35,6 +44,13 @@ function startGame(withTutorial,forceNew){
     document.querySelectorAll('.spd').forEach(function(x){
       x.classList.toggle('on',+x.dataset.spd===1); });
     try{ window.scrollTo(0,0); }catch(e){}
+    /* tooltip i hover z poprzedniej misji nie przechodzą na nową planszę */
+    if(typeof hideTooltip==='function') hideTooltip();
+    if(typeof tipState!=='undefined'){
+      tipState.tile=null; tipState.key=null; tipState.shown=false;
+      tipState.alt=false; tipState.longPress=false;
+    }
+    S.hover=null;
     setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */
   }
   S.started=true;
@@ -53,13 +69,17 @@ function startGame(withTutorial,forceNew){
   if(withTutorial) startTutorial(); else if(!S.tool) stopTutorial();
   refreshHint(); updateHUD();
 }
-function startMission(i){
+function startMission(i,showBrief){
   if(!missionUnlocked(i)) return;
   var m=CAMPAIGN[i];
   chosenMissionIdx=i; chosenMission=m.id;
   chosenScenario=m.map; chosenMode=m.mode; chosenOpponent=m.opp;
   buildSelectors();
   startGame(false,true);
+  /* przejście z ekranu zwycięstwa pokazuje odprawę nowej misji;
+     start z menu kampanii nie dubluje jej, bo cele widać w menu */
+  if(showBrief&&S.started&&!S.over&&typeof showMissionBriefing==='function')
+    showMissionBriefing(m);
 }
 function drawMapPreview(canvas,sc){
   /* podgląd planszy z prawdziwego generatora terenu: skała, popielisko,
@@ -119,7 +139,9 @@ function buildSelectors(){
     b.className='missionBtn'+(i===chosenMissionIdx?' on':'')+(done?' done':'')+(unlocked?'':' locked');
     b.innerHTML='<span class="mNum">'+(unlocked?(done?'✓':(i+1)):'🔒')+'</span>'+
       '<span><span class="mTitle">Misja '+(i+1)+': '+m.title+'</span>'+
-      '<span class="mSub">'+m.act+' · '+SCENARIOS[m.map].name+' · danina misji '+
+      '<span class="mSub">'+m.act+
+      (m.title===SCENARIOS[m.map].name?'':' · '+SCENARIOS[m.map].name)+
+      ' · danina misji '+
       (m.goal+((typeof campMods==='function')?campMods().goal:0))+' · '+MODES[m.mode].name+
       (m.opp==='ai'?' · rywal Kazimir':'')+
       (unlocked?'':' · 🔒 '+missionLockReason(i))+'</span></span>'+
@@ -902,6 +924,9 @@ document.getElementById('btnTutorial').addEventListener('click',function(){
   chosenMission=null; startGame(true);
 });
 document.getElementById('btnAgain').addEventListener('click',function(){
+  /* powtórka też nie kasuje niepodjętej decyzji po cichu */
+  if(typeof guardPendingPostDecision==='function'&&
+     guardPendingPostDecision(this)) return;
   document.getElementById('ovEnd').hidden=true;
   if(S.mission){
     var mi=CAMPAIGN.indexOf(missionById(S.mission));
@@ -914,14 +939,14 @@ document.getElementById('btnAgain').addEventListener('click',function(){
   setTool(null); cam.angle=0; cam.tAngle=0; resize(); camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */
   S.paused=false; btnPause.textContent='❚❚'; btnPause.classList.remove('on');
 });
-document.getElementById('btnNextMission').addEventListener('click',function(){
-  var avail=availableMissions();
-  if(avail.length) startMission(avail[0]);
-});
 document.getElementById('btnEndMenu').addEventListener('click',function(){
   document.getElementById('ovEnd').hidden=true;
   startTab='campaign'; buildSelectors(); refreshContinueBtn();
   document.getElementById('ovStart').hidden=false;
+  /* decyzja nie znika w menu: wraca jako modal nad menu kampanii
+     (wybór albo świadome pominięcie), start nowej gry jej nie kasuje */
+  if(typeof pendingPostDecision==='function'&&pendingPostDecision()&&
+     typeof showPendingPostDecision==='function') showPendingPostDecision();
 });
 document.getElementById('tutNext').addEventListener('click',tutAdvance);
 document.getElementById('tutSkip').addEventListener('click',function(){

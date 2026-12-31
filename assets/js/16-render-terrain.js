@@ -413,8 +413,8 @@ function terrainHaloSprite(){
   _terrainHaloSprite=c; return c;
 }
 function buildingApronCanvas(b,TS,ox,oy){
-  var size=Math.ceil(2.9*TS);
-  var key=TS+'|'+(texReady('road')?1:0)+'|'+b.x+','+b.y;
+  var size=Math.ceil(2.55*TS);
+  var key='apron2|'+TS+'|'+(texReady('road')?1:0)+'|'+b.x+','+b.y;
   if(_apronCache){
     var hit=_apronCache.get(b);
     if(hit&&hit.key===key) return hit.canvas;
@@ -423,9 +423,9 @@ function buildingApronCanvas(b,TS,ox,oy){
   fillTexture(apg,'road','#8a6a48',1.65,size,size,ox,oy);
   apg.globalCompositeOperation='destination-in';
   apg.fillStyle='#fff'; apg.beginPath();
-  var inset=(1.45-1.32)*TS;
-  if(apg.roundRect) apg.roundRect(inset,inset,2.64*TS,2.64*TS,0.34*TS);
-  else apg.rect(inset,inset,2.64*TS,2.64*TS);
+  var inset=(1.275-1.15)*TS;
+  if(apg.roundRect) apg.roundRect(inset,inset,2.30*TS,2.30*TS,0.30*TS);
+  else apg.rect(inset,inset,2.30*TS,2.30*TS);
   apg.fill();
   if(_apronCache) _apronCache.set(b,{key:key,canvas:apron});
   return apron;
@@ -433,9 +433,9 @@ function buildingApronCanvas(b,TS,ox,oy){
 function drawBuildingApron(g,b,TS){
   var cx=b.x+0.5, cy=b.y+0.5;
   var px=(cx+1)*TS, py=(cy+1)*TS;
-  g.drawImage(terrainHaloSprite(),px-TS*1.5,py-TS*1.5,TS*3,TS*3);
-  var ox=(cx-1.45+1)*TS, oy=(cy-1.45+1)*TS;
-  g.globalAlpha=0.42;
+  g.drawImage(terrainHaloSprite(),px-TS*1.3,py-TS*1.3,TS*2.6,TS*2.6);
+  var ox=(cx-1.275+1)*TS, oy=(cy-1.275+1)*TS;
+  g.globalAlpha=0.24;
   g.drawImage(buildingApronCanvas(b,TS,ox,oy),ox,oy);
   g.globalAlpha=1;
 }
@@ -470,10 +470,10 @@ function drawRoadsLayer(g,TS,W,H,clip){
     if(isRoad(t[0],t[1]+1)) maskRect(t[0],t[1]+0.5,0.90,1.0,0.10);
   });
   /* aureola ubitej ziemi pod brukiem */
-  g.drawImage(tintedMask(blurredCopy(roadMask,13),'rgba(112,80,48,0.52)'),ox0,oy0);
+  g.drawImage(tintedMask(blurredCopy(roadMask,13),'rgba(72,48,28,0.68)'),ox0,oy0);
   var roadLayer=bakeCanvas(mw,mh), rdg=roadLayer.getContext('2d');
   fillTexture(rdg,'road','#8a6a48',1.65,mw,mh,53+ox0,31+oy0);
-  rdg.fillStyle='rgba(96,64,36,0.06)'; rdg.fillRect(0,0,mw,mh);
+  rdg.fillStyle='rgba(74,48,28,0.18)'; rdg.fillRect(0,0,mw,mh);
   bakeBlotches(rdg,mw,mh,30,['rgba(70,48,28,','rgba(240,214,170,'],41.7,ox0,oy0,W,H);
   rdg.globalCompositeOperation='destination-in';
   rdg.drawImage(blurredCopy(roadMask,3),0,0);
@@ -486,7 +486,7 @@ function drawRoadsLayer(g,TS,W,H,clip){
     [[1,0],[0,1]].forEach(function(d){
       if(!isRoad(t[0]+d[0],t[1]+d[1])) return;
       [-0.17,0.17].forEach(function(off){
-        g.strokeStyle='rgba(62,40,22,0.30)'; g.lineWidth=TS*0.075;
+        g.strokeStyle='rgba(52,34,18,0.44)'; g.lineWidth=TS*0.09;
         g.beginPath();
         g.moveTo(X(t[0]-d[1]*off),Y(t[1]-d[0]*off));
         g.lineTo(X(t[0]+d[0]-d[1]*off),Y(t[1]+d[1]-d[0]*off));
@@ -497,7 +497,7 @@ function drawRoadsLayer(g,TS,W,H,clip){
         g.lineTo(X(t[0]+d[0]-d[1]*(off-0.045)),Y(t[1]+d[1]-d[0]*(off-0.045)));
         g.stroke();
       });
-      g.strokeStyle='rgba(246,226,188,0.15)'; g.lineWidth=TS*0.16;
+      g.strokeStyle='rgba(246,226,188,0.08)'; g.lineWidth=TS*0.16;
       g.beginPath(); g.moveTo(X(t[0]),Y(t[1])); g.lineTo(X(t[0]+d[0]),Y(t[1]+d[1])); g.stroke();
     });
     /* kamienne krawężniki tam, gdzie droga się kończy z boku */

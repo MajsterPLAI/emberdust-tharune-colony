@@ -466,14 +466,17 @@ function drawGhost(){
     ctx.globalAlpha=1;
     ctx.restore();
   }
-  /* znak ✓/!/✗ nad duchem: stan nie tylko kolorem */
+  /* znak ✓/!/✗ nad duchem: stan nie tylko kolorem. Auto-droga
+     znaczy „połączone po postawieniu”, więc nie wolno pokazywać !
+     przy pasku mówiącym, że droga dociągnie się sama. */
+  var ghostWarn=info.ok&&info.connected===false&&!ghostPlan;
   var gp=iso(x+1.55,y-0.25);
   var gr=Math.min(13,Math.max(8,TW*0.24))*uiZ();
-  ctx.fillStyle=!info.ok?'#c73e2a':(info.connected===false?'#d98a1c':'#3f9e4d');
+  ctx.fillStyle=!info.ok?'#c73e2a':(ghostWarn?'#d98a1c':'#3f9e4d');
   ctx.beginPath(); ctx.arc(gp[0],gp[1]-TW*0.72-bobY,gr,0,7); ctx.fill();
   ctx.strokeStyle='#fff3df'; ctx.lineWidth=2.2*uiZ()+0.6; ctx.stroke();
   ctx.fillStyle='#fff'; ctx.font='bold '+(gr*1.4)+'px "Alegreya Sans",sans-serif'; ctx.textAlign='center';
-  ctx.fillText(!info.ok?'✗':(info.connected===false?'!':'✓'),gp[0],gp[1]-TW*0.72-bobY+gr*0.5);
+  ctx.fillText(!info.ok?'✗':(ghostWarn?'!':'✓'),gp[0],gp[1]-TW*0.72-bobY+gr*0.5);
 }
 
 /* Bryły 3D w przestrzeni siatki: ściany, dachy i faktury rysowane

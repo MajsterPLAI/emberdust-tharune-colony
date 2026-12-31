@@ -32,9 +32,14 @@ function refreshStoryChip(){
   }
   syncChips();
 }
-var storyWasPaused=false;
+var storyWasPaused=false, storyBriefing=false;
 function openStoryEvent(){
   if(!S.storyQueue.length) return;
+  storyBriefing=false;
+  var laterBtn=document.getElementById('btnStoryEventLater');
+  var doneBtn=document.getElementById('btnStoryEventNext');
+  if(laterBtn){ laterBtn.hidden=false; laterBtn.textContent='Później'; }
+  if(doneBtn) doneBtn.textContent='Dalej — do dzieła';
   var ch=S.storyQueue[0];
   var who=CHARACTERS[ch.who];
   document.getElementById('storyEventKicker').textContent=ch.chapter+' · Kronika lenna';
@@ -52,9 +57,40 @@ function openStoryEvent(){
   refreshStoryChip();
 }
 function showNextStoryEvent(){ refreshStoryChip(); }
+/* Odprawa po przejściu z ekranu zwycięstwa: ten sam arkusz co
+   kronika, ale zamknięcie nie usuwa rozdziału z kolejki. Gra stoi
+   w pauzie, dopóki kasztelan nie powie „Dalej — do dzieła”. */
+function showMissionBriefing(mission){
+  if(!mission) return;
+  storyBriefing=true;
+  var who=CHARACTERS[mission.who]||CHARACTERS.elowen;
+  var idx=CAMPAIGN.indexOf(mission);
+  document.getElementById('storyEventKicker').textContent=
+    'Odprawa · Misja '+(idx+1)+' z '+CAMPAIGN.length+' · '+mission.act;
+  document.getElementById('storyEventTitle').textContent=mission.title;
+  document.getElementById('storyEventWho').textContent=who.name+' — '+who.role;
+  document.getElementById('storyEventText').textContent=mission.brief+
+    '\n\nCele główne:\n'+mission.obj.map(function(o){
+      return '• '+objParts(o).txt; }).join('\n')+
+    (mission.opt.length?'\n\nCele dodatkowe:\n'+mission.opt.map(function(o){
+      return '★ '+objParts(o).txt; }).join('\n'):'');
+  document.getElementById('storyEventQuote').textContent=who.quote;
+  document.getElementById('storyPortrait').innerHTML=portraitSVG(mission.who);
+  var laterBtn=document.getElementById('btnStoryEventLater');
+  var doneBtn=document.getElementById('btnStoryEventNext');
+  if(laterBtn) laterBtn.hidden=true;
+  if(doneBtn) doneBtn.textContent='Dalej — do dzieła';
+  document.getElementById('ovStoryEvent').hidden=false;
+  storyWasPaused=false;
+  S.paused=true;
+  var bp=document.getElementById('btnPause');
+  bp.textContent='▶'; bp.classList.add('on');
+  refreshStoryChip();
+}
 function closeStoryEvent(done){
   document.getElementById('ovStoryEvent').hidden=true;
-  if(done!==false) S.storyQueue.shift(); /* „Później" zostawia rozdział w chipie */
+  if(storyBriefing) storyBriefing=false;
+  else if(done!==false) S.storyQueue.shift(); /* „Później" zostawia rozdział w chipie */
   if(S.started&&!S.over&&!storyWasPaused){
     S.paused=false;
     var bp=document.getElementById('btnPause');
@@ -517,6 +553,11 @@ function endGame(won,reason){
     }
   }
   S.over=true; S.won=won; S.paused=true;
+  /* narzędzie i tooltip nie zostają pod ekranem końca; HUD odświeżamy
+     przed overlayem, żeby licznik daniny zgadzał się z podsumowaniem */
+  if(typeof setTool==='function') setTool(null);
+  if(typeof hideTooltip==='function') hideTooltip();
+  S.pendingOrder=null;
   if(typeof revealAllFog==='function') revealAllFog(); /* koniec misji odsłania całą planszę */
   if(typeof clearAutosave==='function') clearAutosave();
   if(won) S.storySeen['final']=true;
@@ -544,7 +585,17 @@ function endGame(won,reason){
     ' · zbudowano: '+S.stats.built+' · najazdów: '+S.stats.raids+' · banitów powalonych: '+S.stats.raidersStopped+' · tragarzy pożartych: '+S.stats.eaten;
   /* kampania: gwiazdki, odblokowanie następnej misji i planszy */
   var endMissionEl=document.getElementById('endMission');
-  var nextBtn=document.getElementById('btnNextMission');
+  /* panel decyzji mieszka teraz na górze ekranu końca (index.html);
+     czyścimy go przed każdym końcem gry, a wygrana misja renderuje
+     go od nowa — przegrana/wolna gra nie pokazują starego wyboru */
+  var endDecisionEl=document.getElementById('endDecision');
+  if(endDecisionEl) endDecisionEl.innerHTML='';
+  var endNextEl=document.getElementById('endNextBtns');
+  if(endNextEl) endNextEl.innerHTML=''; /* przycisk poprzedniej misji nie zostaje pod decyzją */
+  ['btnAgain','btnEndMenu'].forEach(function(id){
+    var b=document.getElementById(id);
+    if(b){ delete b.dataset.skipDecisionArmed; b.classList.remove('armed'); }
+  });
   var mission=S.mission?missionById(S.mission):null;
   if(mission){
     var mi=CAMPAIGN.indexOf(mission);
@@ -568,7 +619,7 @@ function endGame(won,reason){
         unlockedTxt=(newly.length
           ? 'Odblokowano: '+newly.map(function(i){
               return 'misję '+(i+1)+' „'+CAMPAIGN[i].title+'”'+
-                (CAMPAIGN[i].map!==mission.map?' i planszę „'+SCENARIOS[CAMPAIGN[i].map].name+'”':'');
+                (CAMPAIGN[i].map!==mission.map&&CAMPAIGN[i].title!==SCENARIOS[CAMPAIGN[i].map].name?' i planszę „'+SCENARIOS[CAMPAIGN[i].map].name+'”':'');
             }).join(' oraz ')+'. '
           : '')+(avail.length>1
             ? 'Drzewo się rozgałęzia: wybierz, którą gałęzią idziesz dalej — kolejność zmienia kolejne decyzje.'
@@ -576,7 +627,6 @@ function endGame(won,reason){
       } else {
         unlockedTxt='Kampania ukończona w całości — wszystkie plansze są twoje w wolnej grze. Tharune należy do ciebie, kasztelanie.';
       }
-      nextBtn.hidden=true;
       /* najpierw decyzja kasztelana, potem wybór następnej gałęzi */
       var renderNext=function(){
         var box=document.getElementById('endNextBtns');
@@ -586,13 +636,19 @@ function endGame(won,reason){
           var b=document.createElement('button');
           b.type='button'; b.className='bigbtn';
           b.textContent='▶  Misja '+(i+1)+': '+CAMPAIGN[i].title+' ('+CAMPAIGN[i].act+')';
-          b.addEventListener('click',function(){ startMission(i); });
+          b.addEventListener('click',function(){
+            /* niepodjęta decyzja kasztelana nie ginie po cichu:
+               pierwsze stuknięcie uzbraja ostrzeżenie o pominięciu */
+            if(typeof guardPendingPostDecision==='function'&&
+               guardPendingPostDecision(b)) return;
+            startMission(i,true);
+          });
           box.appendChild(b);
         });
       };
       window._renderNextMissions=renderNext;
       endMissionEl.innerHTML='<div class="emStars">'+starsText(stars)+'</div>'+
-        '<div class="emTitle">'+mission.title+' · '+SCENARIOS[mission.map].name+'</div>'+
+        '<div class="emTitle">'+mission.title+(mission.title===SCENARIOS[mission.map].name?'':' · '+SCENARIOS[mission.map].name)+'</div>'+
         '<ul class="objList">'+mission.obj.map(function(o,i){
           var p=objParts(o);
           return '<li class="done">✓ '+p.txt+' <span class="fine">('+objProgressTxt(p)+')</span></li>';
@@ -600,15 +656,13 @@ function endGame(won,reason){
           var p=objParts(o), ok=objDoneNow(p);
           return '<li class="opt '+(ok?'done':'failed')+'">'+(ok?'★':'☆')+' '+p.txt+
             ' <span class="fine">('+objProgressTxt(p)+')</span></li>';
-        }).join('')+'</ul><p style="margin:8px 0 0">'+unlockedTxt+'</p>'+
-        '<div id="endDecision"></div>';
+        }).join('')+'</ul><p style="margin:8px 0 0">'+unlockedTxt+'</p>';
       endMissionEl.hidden=false;
       if(typeof renderPostMissionDecision==='function')
         renderPostMissionDecision(mission,document.getElementById('endDecision'),
           function(){ if(window._renderNextMissions) window._renderNextMissions();
                       if(typeof buildSelectors==='function') buildSelectors(); });
     } else {
-      nextBtn.hidden=true;
       var _nb=document.getElementById('endNextBtns'); if(_nb) _nb.innerHTML='';
       document.getElementById('endText').textContent=
         'Misja „'+mission.title+'” nie powiodła się. '+document.getElementById('endText').textContent;
@@ -622,7 +676,7 @@ function endGame(won,reason){
     }
     if(typeof buildSelectors==='function') buildSelectors();
   } else {
-    endMissionEl.hidden=true; nextBtn.hidden=true;
+    endMissionEl.hidden=true;
     var _nb2=document.getElementById('endNextBtns'); if(_nb2) _nb2.innerHTML='';
     document.getElementById('btnAgain').textContent='↻  Zagraj jeszcze raz';
   }
@@ -630,7 +684,14 @@ function endGame(won,reason){
   if(typeof resetNarrator==='function') resetNarrator(true);
   narrate(won?'win':'lose');
   drawEndChart();
-  document.getElementById('ovEnd').hidden=false;
+  if(typeof updateHUD==='function') updateHUD();
+  var ovEnd=document.getElementById('ovEnd');
+  ovEnd.hidden=false;
+  /* arkusz końca zawsze od góry: decyzja kasztelana (na górze)
+     widoczna bez przewijania w ciemno, także na telefonie */
+  var endSheet=ovEnd.querySelector('.sheet');
+  if(endSheet) endSheet.scrollTop=0;
+  ovEnd.scrollTop=0;
 }
 
 /* ---------- samouczek ----------

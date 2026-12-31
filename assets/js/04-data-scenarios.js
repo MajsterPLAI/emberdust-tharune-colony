@@ -108,11 +108,12 @@ var CAMPAIGN=[
        ['build','greenhouse',1,'Zbuduj oranżerię: żywność dla poddanych']],
   opt:[['time',600,'Ukończ misję w 10 minut'],
        ['build','house',2,'Rozbuduj osadę: 2 chaty poddanych']]},
- {id:'m2',req:['m1'],act:'Akt I',map:'dolina',mode:'spokojny',opp:'none',goal:60,who:'elowen',title:'Dolina rosy',
-  brief:'Matka Elowen prowadzi cię do doliny, gdzie rosa zbiera się sama: „Tu lenno rośnie jak ogród, kasztelanie. Ale ogród też trzeba podlewać — i nie budzić tego, co śpi pod popiołem.”',
+ {id:'m2',req:['m1'],act:'Akt I',map:'dolina',mode:'spokojny',opp:'none',goal:50,who:'elowen',title:'Dolina rosy',
+  brief:'Matka Elowen prowadzi cię do doliny, gdzie rosa zbiera się sama: „Tu lenno rośnie jak ogród, kasztelanie. Ale ogród też trzeba podlewać — i nie budzić tego, co śpi pod popiołem.” Złoże żaropyłu leży przy końcu wschodniej drogi; oranżerię postaw, zanim nowe chaty zwiększą zużycie żywności.',
   epi:'Dolina kwitnie, cysterny pełne, a ryjowiec nawet nie drgnął. Elowen dopisuje rozdział o kasztelanie-ogrodniku.',
-  obj:[['spice',60,'Zgromadź daninę: 60 żaropyłu'],
+  obj:[['spice',50,'Zgromadź daninę: 50 żaropyłu'],
        ['build','cistern',1,'Zbuduj cysternę: zapas wody na budowę'],
+       ['build','greenhouse',1,'Zbuduj oranżerię: żywność przed nowymi chatami'],
        ['build','house',2,'Osiedl ludzi: 2 chaty poddanych']],
   opt:[['quiet',70,'Cisza: hałas nigdy nie przekroczy 70%'],
        ['food',40,'Pełne spichlerze: 40 żywności w zapasie']]},
@@ -236,9 +237,11 @@ function missionById(id){
   return null;
 }
 function starsText(n){
-  var s='';
-  for(var i=0;i<3;i++) s+=i<n?'★':'<span class="off">★</span>';
-  return s;
+  /* pusta gwiazdka to ☆, nie przygaszona ★: czytnik ekranu i test
+     tekstowy widzą wtedy prawdziwe 2/3, a nie „★★★” */
+  var s='<span role="img" aria-label="'+n+' z 3 gwiazdek">';
+  for(var i=0;i<3;i++) s+=i<n?'★':'<span class="off" aria-hidden="true">☆</span>';
+  return s+'</span>';
 }
 /* cele misji: wartość bieżąca, zaliczenie i opis postępu.
    Cele zwykłe zaliczają się na stałe (S.missionDone), ograniczenia

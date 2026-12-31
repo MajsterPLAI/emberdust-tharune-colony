@@ -806,8 +806,8 @@ Object.assign(EN_DICT,{
 'Twoi ludzie nauczyli się pracować bez budzenia bestii. Hałas rośnie wolniej już na zawsze.':'Your people have learned to work without waking the beast. Noise grows more slowly forever.',
 'ukończ misję z hałasem poniżej 70%':'finish the mission with noise below 70%',
 'Woda z doliny płynie do zapasów lenna. Kolejne misje zaczynasz z pełniejszymi zbiornikami.':'Water from the valley flows into the fief’s reserves. You start later missions with fuller tanks.',
-'Ogród dla poddanych':'A garden for the subjects',
-'Rozdaj żywność i otwórz dolinę osadnikom. Morale rośnie, spichlerze też.':'Give out food and open the valley to settlers. Morale rises, and so do the granaries.',
+'Ogród dla poddanych':'A garden for the subjects','Rozdaj żywność i otwórz dolinę osadnikom. Morale rośnie, spichlerze też.':'Give out food and open the valley to settlers. Morale rises, and the granaries fill too.','−14 żywności. Raport będzie entuzjastyczny.':'−14 food. The report will be glowing.',
+'Rozdaj żywność i otwórz dolinę osadnikom. Morale rośnie, spichlerze też.':'Give out food and open the valley to settlers. Morale rises, and the granaries fill too.','−14 żywności. Raport będzie entuzjastyczny.':'−14 food. The report will be glowing.',
 'Równiny, banici i kontrakt':'Plains, bandits and a contract',
 '„Równiny oddały daninę” — mówi Lira. „Teraz zdecyduj: kontrakt Gildii, okup dla Seweryna, czy mur, który powie banitom: nie.”':'“The plains yielded their tribute,” says Lira. “Now decide: a Guild contract, ransom for Seweryn, or a wall that tells the bandits: no.”',
 'Składy nietknięte, więc Gildia płaci z góry budulcem. W zamian daniny rosną.':'The stores are untouched, so the Guild pays stone up front. In return, tributes grow.',
@@ -1233,7 +1233,45 @@ Object.assign(EN_DICT,{
 Object.assign(EN_DICT,{
 '🎯 Zbuduj hutę żaropyłu przy drodze (bez niej nie ma daniny)':'🎯 Build an emberdust smelter by the road (without it there is no tribute)',
 'Zbuduj hutę żaropyłu przy drodze (bez niej nie ma daniny)':'Build an emberdust smelter by the road (without it there is no tribute)',
-'bez niej nie ma daniny':'without it there is no tribute'
+'bez niej nie ma daniny':'without it there is no tribute',
+'Zbuduj oranżerię: żywność przed nowymi chatami':'Build a greenhouse: food before new cottages',
+'Matka Elowen prowadzi cię do doliny, gdzie rosa zbiera się sama: „Tu lenno rośnie jak ogród, kasztelanie. Ale ogród też trzeba podlewać — i nie budzić tego, co śpi pod popiołem.” Złoże żaropyłu leży przy końcu wschodniej drogi; oranżerię postaw, zanim nowe chaty zwiększą zużycie żywności.':'Mother Elowen leads you to a valley where dew gathers by itself: “Here the colony grows like a garden, castellan. But a garden must be watered too — and do not wake what sleeps under the ash.” The emberdust field lies at the end of the east road; build the greenhouse before new cottages increase food use.',
+'Cele główne:':'Main goals:','Cele dodatkowe:':'Bonus goals:',
+'Kompas: przeciągnij w bok, by obrócić planszę; stuknij, by pokazać całą mapę w najlepszym kadrze':'Compass: drag sideways to rotate the board; tap to show the whole map in the best frame',
+'Pokaż całą mapę w najlepszym kadrze':'Show the whole map in the best frame',
+'✓ Droga połączy się ze składem':'✓ The road will connect to the store',
+'✓ Droga dojdzie do sieci składu':'✓ The road will reach the store network',
+'Stuknij pole, dokąd ma dojść droga':'Tap the tile the road should reach',
+'⚠ Za daleko od dróg — budynek stanie bezczynnie':'⚠ Too far from roads — the building will stand idle',
+'⟳ Znajdź dobre miejsce':'⟳ Find a good spot',
+'✓ Postaw z drogą':'✓ Build with road',
+'🔨 Huta jest w kolejce budowy — danina ruszy, gdy budowniczy ją postawi i droga połączy ją ze składem':'🔨 The smelter is queued for construction — tribute will flow once the builder raises it and a road connects it to the store',
+'⛓ Huta bez drogi do składu — dociągnij drogę do huty, inaczej tragarze nie ruszą po surowiec':'⛓ The smelter has no road to the store — extend a road to it, or porters will not set out for raw emberdust',
+'🔔 Danina stoi: dzwon alarmowy schował tragarzy — odwołaj alarm, gdy przy składzie będzie bezpiecznie':'🔔 Tribute is stalled: the alarm bell hid the porters — cancel the alarm when the store is safe',
+'◉ Zbiór żaropyłu wstrzymany przez hałas i ryjowca — poczekaj na ciszę, kolejna huta nie przyspieszy daniny':'◉ Emberdust gathering is paused by noise and the burrower — wait for quiet; another smelter will not speed up the tribute',
+'🔭 Huta działa, ale tragarze nie mają odkrytego złoża w zasięgu dróg — stuknij chip, wyślij kasztelana wschodnią drogą na zwiad albo dociągnij drogę do popieliska':'🔭 The smelter works, but porters have no discovered field within reach of the roads — tap this chip, send the castellan scouting along the east road, or extend a road to the ashlands',
+'🧺 Danina czeka na wolnego tragarza — wszyscy są zajęci; postaw chaty albo ustaw priorytet daniny w Logistyce':'🧺 The tribute is waiting for a free porter — everyone is busy; build cottages or set tribute priority in Logistics',
+'🔭 Zwiad: stuknij miejsce na wschodniej drodze albo w mgle, dokąd ma pójść kasztelan.':'🔭 Scout: tap a spot on the east road or in the fog for the castellan to walk to.',
+'w budowie ⏳':'under construction ⏳',
+'Tryb gry: kampania, endless albo wolna gra':'Game mode: campaign, endless or free play',
+'panel Więcej → Brama':'More → Gate panel',
+'Lud Tharune':'People of Tharune','Uczta dla ludzi':'A feast for the people',
+'◉ Misje 1–3 uczą podstaw lenna. Pierwszy inny świat otworzy brama w misji 4, a łączenie światów w jedno lenno nastąpi w misji 9.':'◉ Missions 1–3 teach the basics of the colony. The gate opens the first other world in mission 4, and the worlds merge into one colony in mission 9.',
+'🎓 Samouczek — naucz się obiegu krok po kroku':'🎓 Tutorial — learn the cycle step by step',
+'🌳 Nowa kampania — drzewo decyzji od nowa':'🌳 New campaign — decision tree from scratch',
+'🌳 Drzewo decyzji kampanii':'🌳 Campaign decision tree','Misje kampanii':'Campaign missions','🌳 Drzewo decyzji ▸':'🌳 Decision tree ▸',
+'Modlitwa rosy':'Prayer of dew','Zapas dla ludzi':'Reserve for the people',
+'−6 żywności, ale nowy tragarz od razu bierze się do pracy.':'−6 food, but a new porter starts work at once.',
+'Portret:':'Portrait:'
+});
+/* chip celu pokazuje emoji osobno i do tłumacza trafia sam tekst:
+   dokładne frazy muszą działać także bez ikony na początku */
+Object.keys(EN_DICT).forEach(function(k){
+  var stripped=k.replace(/^(\p{Extended_Pictographic}️?|★|☆|✓|✗|⚠|⛓|⟳)\s+/u,'');
+  if(stripped!==k&&!(stripped in EN_DICT)){
+    var v=EN_DICT[k].replace(/^(\p{Extended_Pictographic}️?|★|☆|✓|✗|⚠|⛓|⟳)\s+/u,'');
+    EN_DICT[stripped]=v;
+  }
 });
 var EN_PATTERNS=[
  [/^▶\s+Graj — misja (\d+)$/,'▶ Play — mission $1'],
@@ -1251,8 +1289,8 @@ var EN_PATTERNS=[
  [/◉ Wybieranie adresu… znak (\d)\/4/g,'◉ Dialling the address… chevron $1/4'],
  [/◉ Drużyna w drodze — powrót za (\d+) s/g,'◉ Team away — back in $1 s'],
  [/◉ Brama stygnie — (\d+) s/g,'◉ Gate cooling — $1 s'],
- [/✦ Danina rywala \+4 — cooldown (\d+) s/g,'✦ Rival tribute +4 — cooldown $1 s'],
- [/✦ Danina rywala \+4 \((\d+)\) \//g,'✦ Rival tribute +4 ($1) /'],
+ [/(?:✦ )?Danina rywala \+4 — cooldown (\d+) s/g,'✦ Rival tribute +4 — cooldown $1 s'],
+ [/(?:✦ )?Danina rywala \+4 \((\d+)\) \//g,'✦ Rival tribute +4 ($1) /'],
  [/Słuchaj… Talu odpowiada trzema tonami\./g,'Listen… Talu answers with three tones.'],
  [/Twoja kolej: powtórz trzy tony w tej samej kolejności\./g,'Your turn: repeat the three tones in the same order.'],
  [/Echo się urwało — to był inny ton\. Spróbuj jeszcze raz, Talu jest cierpliwy\./g,'The echo broke — that was a different tone. Try again, Talu is patient.'],
@@ -1321,8 +1359,8 @@ var EN_PATTERNS=[
  [/Wróć do gry/g,'Back to the game'],
  [/Wczytano autosave lenna\./g,'Colony autosave loaded.'],
  [/🎯 Cel misji zaliczony: (.+)/g,'🎯 Mission goal complete: $1'],
- [/✦ Danina zgromadzona! Misja „([^”]+)” wymaga jeszcze: (.+)/g,'✦ Tribute gathered! Mission “$1” still requires: $2'],
- [/✦ Danina gotowa — dokończ cele misji: (.+)/g,'✦ Tribute ready — finish the mission goals: $1'],
+ [/(?:✦ )?Danina zgromadzona! Misja „([^”]+)” wymaga jeszcze: (.+)/g,'✦ Tribute gathered! Mission “$1” still requires: $2'],
+ [/(?:✦ )?Danina gotowa — dokończ cele misji: (.+)/g,'✦ Tribute ready — finish the mission goals: $1'],
  [/Odblokowano misję (\d+) oraz planszę „([^”]+)”/g,'Unlocked mission $1 and the board “$2”'],
  [/▶ {2}Następna misja: (.+)/g,'▶  Next mission: $1'],
  [/Misja „([^”]+)” nie powiodła się\./g,'Mission “$1” failed.'],
@@ -1493,8 +1531,66 @@ EN_PATTERNS.push(
  [/★ Ser Radomir — kasztelan \(poziom (\d+)\)/g,'★ Ser Radomir — castellan (level $1)'],
  [/★ Ser Radomir, kasztelan — poziom (\d+) · zdrowie (\d+)\/(\d+)/g,'★ Ser Radomir, castellan — level $1 · health $2/$3']
 );
+/* komunikaty z napraw po teście kampanii EN: pasek stawiania,
+   diagnostyka daniny, odprawa, decyzja i statystyki końca misji.
+   Wzorce szczegółowe idą na początek, zanim ogólne „12 pól”
+   zamieni końcówkę zdania i uniemożliwi dopasowanie całości. */
+EN_PATTERNS.unshift(
+ [/✓ Trasa do składu: (\d+) pól drogi/g,'✓ Route to the store: $1 road tiles'],
+ [/✓ Droga dociągnie się sama: (\d+) pól/g,'✓ The road will connect itself: $1 tiles'],
+ [/droga dociągnie się sama: (\d+) pól do składu/g,'the road will connect itself: $1 tiles to the store'],
+ [/· trasa tragarzy: (\d+) pól/g,'· porter route: $1 tiles'],
+ [/· ⚠ zator na trasie/g,'· ⚠ bottleneck on the route'],
+ [/Tu nie postawisz — (.+)\. Duch przesunięty na najbliższe wolne dobre miejsce\./g,'Cannot build here — $1. Ghost moved to the nearest free good spot.'],
+ [/Tu nie postawisz — (.+)\. Duch przesunięty na wolne dobre miejsce\./g,'Cannot build here — $1. Ghost moved to a free good spot.'],
+ [/Tu nie postawisz — (.+)\./g,'Cannot build here — $1.'],
+ [/✗ Tu nie postawisz — (.+)/g,'✗ Cannot build here — $1'],
+ [/(📦 )?Gotowy żaropył czeka w hucie \((\d+)\), ale żaden tragarz go nie odbiera — sprawdź drogę do składu i priorytet daniny w Logistyce/g,'$1Finished emberdust waits in the smelter ($2), but no porter is collecting it — check the road to the store and tribute priority in Logistics'],
+ [/(📦 )?Gotowy żaropył czeka w hucie \((\d+)\), ale żaden tragarz go nie odbiera — wszyscy tragarze są zajęci; postaw chaty albo ustaw priorytet daniny/g,'$1Finished emberdust waits in the smelter ($2), but no porter is collecting it — all porters are busy; build cottages or set tribute priority'],
+ [/(🔥 )?Huta przerabia surowiec — gotowy żaropył trafi potem na plecach tragarza do składu \((\d+)\/(\d+)\)/g,'$1The smelter is refining raw emberdust — a porter will then carry the finished tribute to the store ($2/$3)'],
+ [/(⛏ )?Surowiec jest w drodze do huty \((\d+)\) — danina ruszy po przerobie; kolejna huta nie przyspieszy tego etapu \((\d+)\/(\d+)\)/g,'$1Raw emberdust is on its way to the smelter ($2) — tribute will flow after refining; another smelter will not speed up this stage ($3/$4)'],
+ [/(✦ )?Gotowy żaropył jedzie do składu — danina (\d+)\/(\d+) · prognoza za ~([\d.,]+) min/g,'$1Finished emberdust is on its way to the store — tribute $2/$3 · forecast in ~$4 min'],
+ [/(✦ )?Gotowy żaropył jedzie do składu — danina (\d+)\/(\d+) · prognoza za <1 min/g,'$1Finished emberdust is on its way to the store — tribute $2/$3 · forecast in <1 min'],
+ [/(✦ )?Gotowy żaropył jedzie do składu — danina (\d+)\/(\d+)/g,'$1Finished emberdust is on its way to the store — tribute $2/$3'],
+ [/(⛏ )?Złoże jest osiągalne, ale zbiór jeszcze nie ruszył — sprawdź priorytet daniny w Logistyce i drogę huty do składu \((\d+)\/(\d+)\)/g,'$1The field is reachable, but gathering has not started — check tribute priority in Logistics and the smelter road to the store ($2/$3)'],
+ [/(🌾 )?Żywność skończy się za ~([\d.,]+) min — zbuduj oranżerię przed kolejnymi chatami, bo więcej ludzi szybciej zjada zapasy/g,'$1Food runs out in ~$2 min — build a greenhouse before more cottages, because more people eat supplies faster'],
+ [/(🌾 )?Żywność skończy się za <1 min — zbuduj oranżerię przed kolejnymi chatami, bo więcej ludzi szybciej zjada zapasy/g,'$1Food runs out in <1 min — build a greenhouse before more cottages, because more people eat supplies faster'],
+ [/(🍞 )?Żywność skończy się za ~([\d.,]+) min przy (\d+) ludziach — zbuduj piekarnię, kłosy dadzą podwójną żywność/g,'$1Food runs out in ~$2 min with $3 people — build a bakery; grain ears will yield double food'],
+ [/(🍞 )?Żywność skończy się za <1 min przy (\d+) ludziach — zbuduj piekarnię, kłosy dadzą podwójną żywność/g,'$1Food runs out in <1 min with $2 people — build a bakery; grain ears will yield double food'],
+ [/Przepędzić/g,'Drive him off'],[/Odmówić/g,'Refuse'],[/Wypuścić/g,'Release him'],
+ [/ukończ najpierw:/g,'finish first:'],
+ [/plansza w wolnej grze: danina (\d+)/g,'free-play board: tribute $1'],
+ [/Skutki twoich decyzji:/g,'Effects of your decisions:'],
+ [/Aktywne skutki decyzji:/g,'Active decision effects:'],
+ [/Kolejne misje:/g,'Later missions:'],
+ [/Odblokowano:/g,'Unlocked:'],
+ [/polecane:/g,'recommended:'],
+ [/następny cel z chipa nad mapą/g,'the next goal from the chip above the map'],
+ [/Odprawa · Misja (\d+) z (\d+) · Akt ([IVX]+)/g,'Briefing · Mission $1 of $2 · Act $3'],
+ [/Decyzja kasztelana:/g,'Castellan’s decision:'],
+ [/Decyzja kasztelana · po misji/g,'Castellan’s decision · after the mission'],
+ [/Decyzja kasztelana ·/g,'Castellan’s decision ·'],
+ [/Portret:/g,'Portrait:'],
+ [/(\d) z 3 gwiazdek/g,'$1 of 3 stars'],
+ [/Czas: (\d+:\d+) · żaropył: (\d+)\/(\d+) · twój styl: (.+?) · dostaw daniny: (\d+) · zbudowano: (\d+) · najazdów: (\d+) · banitów powalonych: (\d+) · tragarzy pożartych: (\d+)/g,'Time: $1 · emberdust: $2/$3 · your style: $4 · tribute deliveries: $5 · built: $6 · raids: $7 · bandits downed: $8 · porters eaten: $9'],
+ [/Czas: (\d+:\d+) · żaropył: (\d+)\/(\d+) · rywal: (\d+)\/(\d+) · twój styl: (.+?) · dostaw daniny: (\d+) · zbudowano: (\d+) · najazdów: (\d+) · banitów powalonych: (\d+) · tragarzy pożartych: (\d+)/g,'Time: $1 · emberdust: $2/$3 · rival: $4/$5 · your style: $6 · tribute deliveries: $7 · built: $8 · raids: $9 · bandits downed: $10 · porters eaten: $11'],
+ [/Misja (\d+) z (\d+):/g,'Mission $1 of $2:'],
+ [/· Akt ([IVX]+)/g,'· Act $1'],
+ [/Akt ([IVX]+)/g,'Act $1']
+);
 /* terminy dla fragmentów i zdań spoza słownika (dłuższe najpierw) */
 var EN_TERMS=[
+ ['maks.','max.'],['ogrodnik','gardener'],['cysternę','cistern'],['budowę','building'],['osiedl','settle'],['nigdy','never'],
+ ['przekroczy','exceeds'],['ogród','garden'],['rozdaj','give out'],['otwórz','open'],
+ ['dolinę','valley'],['trasa tragarzy','porter route'],['w budowie','under construction'],
+ ['zator','bottleneck'],['odprawa','briefing'],['gwiazdek','stars'],['dostaw daniny','tribute deliveries'],
+ ['zbudowano','built'],['najazdów','raids'],['powalonych','downed'],['pożartych','eaten'],
+ ['wschodniej drodze','east road'],['wschodnią drogą','east road'],['zwiad','scouting'],
+ ['finał','finale'],['zrównoważony','balanced'],['fundament','foundation'],['rusztowanie','scaffolding'],['ściany','walls'],['dach','roof'],['tryb gry','game mode'],['wolna gra','free play'],['cele główne','main goals'],['cele dodatkowe','bonus goals'],['dociągnie','will connect'],
+ ['przesunięty','moved'],['duch','ghost'],['złoże','field'],['osiągalne','reachable'],
+ ['zbiór','gathering'],['ruszył','started'],['priorytet','priority'],['logistyce','logistics'],
+ ['zajęci','busy'],['ustaw','set'],['ludziach','people'],['piekarnię','bakery'],
+ ['dadzą','will yield'],['podwójną','double'],['najbliższe','nearest'],['miejsce zajęte','spot occupied'],
  ['połowa daniny','half the tribute'],['przysięga garnizonu','the garrison’s oath'],
  ['pierwszy ogień huty','the smelter’s first fire'],['cień czarnego seweryna','the shadow of Black Seweryn'],
  ['przebudzenie ryjowca','the burrower awakens'],['zgromadź','gather'],['połowę','half'],
@@ -1599,6 +1695,42 @@ var EN_TERM_MAP={}, EN_TERM_RE=null;
   });
   EN_TERM_RE=new RegExp('(?<![\\p{L}])(?:'+keys.join('|')+')(?![\\p{L}])','giu');
 })();
+/* Znane frazy wewnątrz dłuższych zdań: dokładny słownik nie łapał
+   celu z doklejonym postępem „(0/1)”, statusem „(w budowie ⏳)”
+   ani decyzji „Decyzja kasztelana: tytuł — opis”, więc tłumaczenie
+   spadało do pojedynczych terminów i EN mieszało się z PL w połowie
+   zdania. Po wzorcach dynamicznych zastępujemy najdłuższe znane
+   frazy ze słownika, dopiero potem pojedyncze terminy. */
+var EN_PHRASE_RE=null, EN_PHRASE_MAP=null;
+function buildEnPhraseIndex(){
+  if(EN_PHRASE_RE) return;
+  EN_PHRASE_MAP={};
+  var keys=Object.keys(EN_DICT).filter(function(k){
+    return k.length>=8&&k.indexOf(' ')>=0;
+  }).sort(function(a,b){return b.length-a.length;});
+  var alts=[];
+  keys.forEach(function(k){
+    if(!(k in EN_PHRASE_MAP)) EN_PHRASE_MAP[k]=EN_DICT[k];
+    var lower=k.charAt(0).toLowerCase()+k.slice(1);
+    var upper=k.charAt(0).toUpperCase()+k.slice(1);
+    if(lower!==k&&!(lower in EN_PHRASE_MAP)) EN_PHRASE_MAP[lower]=EN_DICT[k];
+    if(upper!==k&&!(upper in EN_PHRASE_MAP)) EN_PHRASE_MAP[upper]=EN_DICT[k];
+    alts.push(k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+    if(lower!==k) alts.push(lower.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+    if(upper!==k) alts.push(upper.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  });
+  EN_PHRASE_RE=new RegExp('(?<![\\p{L}\\p{N}])(?:'+alts.join('|')+')(?![\\p{L}\\p{N}])','gu');
+}
+function trEmbeddedPhrases(out){
+  buildEnPhraseIndex();
+  return out.replace(EN_PHRASE_RE,function(mm){
+    var en=EN_PHRASE_MAP[mm];
+    if(en===undefined) return mm;
+    /* fraza po dwukropku/myślniku nie dostaje wielkiej litery tylko
+       dlatego, że w słowniku jest tytułem; początek zdania zachowuje ją */
+    return en;
+  });
+}
 var trCache=new Map();
 function trText(s){
   if(LANG!=='en'||!s) return s;
@@ -1620,9 +1752,10 @@ function trTextInner(s){
   if(/ ▸$/.test(core)) return m[1]+trText(core.slice(0,-2))+' ▸'+m[3];
   var prog=core.match(/^(.+?) (\d+\/\d+|\(\d+\))$/);
   if(prog&&EN_DICT[prog[1]]) return m[1]+EN_DICT[prog[1]]+' '+prog[2]+m[3];
-  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gracz|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
-  var out=core;
+  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gwiazdek|maks|ogrodnik|fundament|rusztowanie|portret|odkryto|skutki|decyzji|mapa|lenna|gracz|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
+  var out=trEmbeddedPhrases(core);
   for(var i=0;i<EN_PATTERNS.length;i++){ var pat=EN_PATTERNS[i]; if(pat) out=out.replace(pat[0],pat[1]); }
+  out=trEmbeddedPhrases(out);
   /* terminy jednym przebiegiem — bez blokady wątku przy przełączaniu języka */
   out=out.replace(EN_TERM_RE,function(mm){
     if(mm==='I') return mm; /* rzymska jedynka, nie polskie „i” */
@@ -1654,13 +1787,13 @@ function i18nWalk(root){
   var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   var n; while((n=walker.nextNode())) i18nNode(n);
   i18nAttrs(root);
-  root.querySelectorAll&&root.querySelectorAll('[title],[aria-label],[placeholder]').forEach(i18nAttrs);
+  root.querySelectorAll&&root.querySelectorAll('[title],[aria-label],[placeholder],[alt]').forEach(i18nAttrs);
 }
 function i18nAttrs(el){
   if(!el||el.nodeType!==1||!el.getAttribute) return;
   var rec=i18nAttrRec.get(el);
   if(!rec){ rec={}; i18nAttrRec.set(el,rec); }
-  ['title','aria-label','placeholder'].forEach(function(attr){
+  ['title','aria-label','placeholder','alt'].forEach(function(attr){
     var val=el.getAttribute(attr);
     if(val==null) return;
     var r=rec[attr];
@@ -1687,7 +1820,7 @@ function i18nStart(){
     });
   });
   i18nObserver.observe(document.body,{subtree:true,childList:true,characterData:true,
-    attributes:true,attributeFilter:['title','aria-label','placeholder']});
+    attributes:true,attributeFilter:['title','aria-label','placeholder','alt']});
 }
 function setLang(lang){
   LANG=(lang==='en')?'en':'pl';

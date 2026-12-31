@@ -209,8 +209,13 @@ function updateTooltip(p,t,pointerType){
   var html=null;
   if(S.tool&&S.tool!=='demolish'){
     var info=placementInfo(S.tool,t[0],t[1]);
+    var autoPlan=(info.ok&&S.tool!=='road'&&typeof cachedPlanAutoRoad==='function')
+      ? cachedPlanAutoRoad(S.tool,t[0],t[1]) : null;
+    var reason=info.reason;
+    if(info.ok&&autoPlan&&autoPlan.length)
+      reason='droga dociągnie się sama: '+autoPlan.length+' pól do składu';
     html='<b>'+DEFS[S.tool].name+'</b>'+(DEFS[S.tool].cost?' · '+DEFS[S.tool].cost+' wody':'')+'<br>'+
-      (info.ok?(info.connected?'✓ ':'⚠ ')+info.reason:'✗ '+info.reason);
+      (info.ok?((info.connected||autoPlan)?'✓ ':'⚠ ')+reason:'✗ '+reason);
   } else {
     var d=describeAtScreen(p,t);
     if(d) html='<b>'+d.name+'</b><br>'+d.body;
@@ -384,7 +389,13 @@ TOOL_ORDER.forEach(function(tool,idx){
   var iconHtml=(tool!=='road'&&tool!=='demolish')
     ? '<img data-src="assets/spr-'+tool+'.webp" alt="" loading="lazy" decoding="async">'
     : ICONS[tool];
-  btn.innerHTML=(idx<TOOL_KEYS.length?'<span class="key">'+TOOL_KEYS[idx].toUpperCase()+'</span>':'')+'<span class="bic">'+iconHtml+'</span><span class="nm">'+d.name+'</span>'+
+  /* znak cechowy na przycisku: huta ma płomień, kamieniołom blok —
+     podobne przemysłowe sprite'y nie muszą być zgadywane z sylwetki */
+  var signGlyph={coin:'✦',house:'⌂',drop:'💧',wave:'≋',flame:'🔥',wheat:'🌾',
+    bread:'🍞',block:'▦',shield:'🛡',swords:'⚔'}[(IDENTITY[tool]||{}).sign];
+  btn.innerHTML=(idx<TOOL_KEYS.length?'<span class="key">'+TOOL_KEYS[idx].toUpperCase()+'</span>':'')+
+    (signGlyph?'<span class="toolSign" aria-hidden="true" style="background:'+IDENTITY[tool].color+'">'+signGlyph+'</span>':'')+
+    '<span class="bic">'+iconHtml+'</span><span class="nm">'+d.name+'</span>'+
     '<span class="cost">'+(d.cost?d.cost+' wody'+(d.stone?' + '+d.stone+' kam.':''):'za darmo')+'</span><span class="ds">'+d.desc+'</span>';
   btn.addEventListener('click',function(ev){
     if(ev&&ev.detail>0)btn.blur();
@@ -466,7 +477,11 @@ function renderQuickTools(){
     b.title=d.name+(rec&&rec.tool===tool?' ★ polecane: '+rec.reason:'')+
       ' — stuknij, by wybrać; stuknij jeszcze raz, by postawić na proponowanym polu';
     b.setAttribute('aria-label',d.name+(rec&&rec.tool===tool?' (polecane: '+rec.reason+')':''));
+    var qSign={coin:'✦',house:'⌂',drop:'💧',wave:'≋',flame:'🔥',wheat:'🌾',
+      bread:'🍞',block:'▦',shield:'🛡',swords:'⚔'}[(IDENTITY[tool]||{}).sign];
+    if(IDENTITY[tool]) b.style.borderTop='4px solid '+IDENTITY[tool].color;
     b.innerHTML=(rec&&rec.tool===tool?'<span class="qRec">★</span>':'')+
+      (qSign?'<span class="toolSign qSign" aria-hidden="true" style="background:'+IDENTITY[tool].color+'">'+qSign+'</span>':'')+
       (tool==='road'?ICONS[tool]
       :'<img src="assets/spr-'+tool+'.webp" alt="">')+
       '<span class="qLab">'+(QUICK_SHORT[tool]||d.name)+'</span>';
@@ -552,9 +567,9 @@ function refreshPlaceBar(){
     var ri=S.hover?placementInfo('road',S.hover[0],S.hover[1]):null;
     var rplan2=(ri&&ri.ok&&S.hover)?cachedRoadPlan(S.hover[0],S.hover[1]):null;
     state=ri?(ri.ok?'ok':'bad'):'';
-    status=ri&&ri.ok?(ri.connected?'✓ Sieć składu'
-      :(rplan2&&rplan2.length?'✓ Trasa ×'+rplan2.length+' sama'
-        :'✓ Droga sama do sieci'))
+    status=ri&&ri.ok?(ri.connected?'✓ Droga połączy się ze składem'
+      :(rplan2&&rplan2.length?'✓ Trasa do składu: '+rplan2.length+' pól drogi'
+        :'✓ Droga dojdzie do sieci składu'))
       :(ri?'✗ Tu nie postawisz — '+ri.reason:'Stuknij pole, dokąd ma dojść droga');
   } else if(S.tool==='demolish'){
     okB.hidden=true;
@@ -573,15 +588,18 @@ function refreshPlaceBar(){
       if(reserveWarn&&state==='ok') state='warn';
       var routeInfo=info.ok?ghostRouteInfo(S.tool,at[0],at[1]):null;
       var routeTxt=routeInfo&&routeInfo.path.length>1
-        ? ' · trasa tragarzy ×'+routeInfo.path.length+
+        ? ' · trasa tragarzy: '+routeInfo.path.length+' pól'+
           (routeInfo.bottleneck?' · ⚠ zator na trasie':'')
         : '';
-      status=!info.ok?'✗ '+info.reason
+      status=!info.ok?'✗ Tu nie postawisz — '+info.reason
         :(reserveWarn?'⚠ Zostanie '+Math.max(0,Math.floor(waterLeft))+' wody — rezerwa na picie!'
-          :(plan&&plan.length?'✓ Droga ×'+plan.length+' sama'
-          :(info.connected===false?'⚠ Za daleko od dróg'
+          :(plan&&plan.length?'✓ Droga dociągnie się sama: '+plan.length+' pól'
+          :(info.connected===false?'⚠ Za daleko od dróg — budynek stanie bezczynnie'
             :'✓ Przy drodze do składu')))+routeTxt;
-      okB.textContent=(plan&&plan.length)?'✓ Postaw + droga':'✓ Postaw';
+      /* przycisk mówi, co zrobi pierwsze stuknięcie: na złym polu
+         nie udaje budowy, tylko prowadzi ducha na dobre miejsce */
+      okB.textContent=!info.ok?'⟳ Znajdź dobre miejsce'
+        :((plan&&plan.length)?'✓ Postaw z drogą':'✓ Postaw');
     }
     var recNow=(typeof recommendedTool==='function')?recommendedTool():null;
     if(recNow&&recNow.tool===S.tool&&state==='ok') recFlag=true;
@@ -609,7 +627,7 @@ function confirmPlace(){
       placeLock=moved; S.hover=[moved[0],moved[1]];
       if(dist(moved[0],moved[1],at[0],at[1])>5) centerCam(moved[0]+0.5,moved[1]+0.5);
       refreshPlaceTiles(); refreshPlaceBar();
-      hintFlash('Pole zajęte — duch przesunięty na wolne dobre miejsce.');
+      hintFlash('Tu nie postawisz — '+info.reason+'. Duch przesunięty na wolne dobre miejsce.');
       return;
     }
     shakePlaceBar();
@@ -802,6 +820,66 @@ function refreshLogisticsExtras(){
 }
 function setHudText(elm,txt){ if(elm&&elm._ht!==txt){ elm._ht=txt; elm.textContent=txt; } }
 function setHudWidth(elm,pct){ var v=Math.round(pct)+'%'; if(elm&&elm._hw!==v){ elm._hw=v; elm.style.width=v; } }
+/* Diagnostyka łańcucha daniny: chip nie może mówić „zbuduj hutę”,
+   gdy huty już stoją, ani milczeć, gdy produkcja stoi. Zwraca jeden
+   konkretny powód i następny krok; `severe` przebija cele budowy,
+   zwykły status zastępuje tylko generyczny cel daniny. */
+function tributeDiagnosis(spiceRate){
+  if(!S||!S.started||S.over||S.spice>=S.goal) return null;
+  var refs=buildingsOf('refinery').filter(function(b){return b.built;});
+  var queued=S.queue.filter(function(q){return q.kind==='building'&&q.type==='refinery';});
+  var wh=firstBuilding('warehouse');
+  if(!refs.length&&!queued.length)
+    return {txt:'🎯 Zbuduj hutę żaropyłu przy drodze (bez niej nie ma daniny)',
+      tool:'refinery',at:wh?[wh.x+0.5,wh.y+0.5]:null,severe:true};
+  if(!refs.length&&queued.length)
+    return {txt:'🔨 Huta jest w kolejce budowy — danina ruszy, gdy budowniczy ją postawi i droga połączy ją ze składem',
+      at:[queued[0].x+0.5,queued[0].y+0.5],severe:false};
+  var connected=refs.filter(function(b){return buildingConnected(b);});
+  if(!connected.length){
+    var discRef=refs[0];
+    return {txt:'⛓ Huta bez drogi do składu — dociągnij drogę do huty, inaczej tragarze nie ruszą po surowiec',
+      tool:'road',at:[discRef.x+0.5,discRef.y+0.5],severe:true};
+  }
+  var raw=0,inRaw=0,refined=0,reserved=0;
+  connected.forEach(function(b){
+    raw+=b.raw||0; inRaw+=b.inRaw||0; refined+=b.refined||0; reserved+=b.resR||0;
+  });
+  var at=[connected[0].x+0.5,connected[0].y+0.5];
+  if(S.alarm)
+    return {txt:'🔔 Danina stoi: dzwon alarmowy schował tragarzy — odwołaj alarm, gdy przy składzie będzie bezpiecznie',
+      at:wh?[wh.x+0.5,wh.y+0.5]:at,severe:true};
+  if(S.worm.state==='hunt'||S.harvestPaused)
+    return {txt:'◉ Zbiór żaropyłu wstrzymany przez hałas i ryjowca — poczekaj na ciszę, kolejna huta nie przyspieszy daniny',
+      at:at,severe:true};
+  var field=(typeof reachableFieldInfo==='function')?reachableFieldInfo():{any:true,total:0};
+  if(raw+inRaw<5&&!field.any)
+    return {txt:'🔭 Huta działa, ale tragarze nie mają odkrytego złoża w zasięgu dróg — stuknij chip, wyślij kasztelana wschodnią drogą na zwiad albo dociągnij drogę do popieliska',
+      at:at,action:'scout',severe:true};
+  var idle=S.porters.filter(function(p){return p.phase==='idle'&&!p.job;}).length;
+  var spiceJobs=S.porters.filter(function(p){return p.job&&p.job.kind==='spice';}).length;
+  var rawJobs=S.porters.filter(function(p){return p.job&&p.job.kind==='raw';}).length;
+  if(refined-reserved>=5&&!spiceJobs)
+    return {txt:'📦 Gotowy żaropył czeka w hucie ('+Math.floor(refined-reserved)+'), ale żaden tragarz go nie odbiera — '+
+      (idle?'sprawdź drogę do składu i priorytet daniny w Logistyce':'wszyscy tragarze są zajęci; postaw chaty albo ustaw priorytet daniny'),
+      tool:idle?null:'house',at:at,severe:true};
+  if(raw>=5)
+    return {txt:'🔥 Huta przerabia surowiec — gotowy żaropył trafi potem na plecach tragarza do składu ('+
+      S.spice+'/'+S.goal+')',at:at,severe:false};
+  if(inRaw>=5||rawJobs)
+    return {txt:'⛏ Surowiec jest w drodze do huty ('+Math.max(inRaw,rawJobs*5)+
+      ') — danina ruszy po przerobie; kolejna huta nie przyspieszy tego etapu ('+
+      S.spice+'/'+S.goal+')',at:at,severe:false};
+  if(refined>=5||spiceJobs)
+    return {txt:'✦ Gotowy żaropył jedzie do składu — danina '+S.spice+'/'+S.goal+
+      (spiceRate>0.8?' · prognoza '+fmtEta((S.goal-S.spice)/spiceRate):''),
+      at:wh?[wh.x+0.5,wh.y+0.5]:at,severe:false};
+  if(!idle)
+    return {txt:'🧺 Danina czeka na wolnego tragarza — wszyscy są zajęci; postaw chaty albo ustaw priorytet daniny w Logistyce',
+      tool:'house',at:at,severe:true};
+  return {txt:'⛏ Złoże jest osiągalne, ale zbiór jeszcze nie ruszył — sprawdź priorytet daniny w Logistyce i drogę huty do składu ('+
+    S.spice+'/'+S.goal+')',at:at,severe:true};
+}
 function updateHUD(){
   if(typeof renderQuickTools==='function') renderQuickTools();
   var cap=waterCap(), people=peopleCount();
@@ -976,6 +1054,7 @@ function updateHUD(){
      głównego, a panel pokazuje wszystkie cele z postępem. */
   var nextGoal=null;
   for(var ti=0;ti<tasks.length;ti++) if(!tasks[ti].done){ nextGoal=tasks[ti]; break; }
+  var diagnosis=tributeDiagnosis(spiceRate);
   var mission=S.mission?missionById(S.mission):null;
   if(mission){
     /* chip pokazuje NASTĘPNY KROK, nie cel końcowy: najpierw cele
@@ -990,9 +1069,8 @@ function updateHUD(){
     var spiceFirst=mission.obj.length&&objParts(mission.obj[0]).kind==='spice';
     var hasRef=buildingsOf('refinery').length>0||
       S.queue.some(function(q){return q.kind==='building'&&q.type==='refinery';});
-    if(spiceFirst&&!hasRef)
-      nextGoal={txt:'🎯 Zbuduj hutę żaropyłu przy drodze (bez niej nie ma daniny)',
-        tool:'refinery',at:whG?[whG.x+0.5,whG.y+0.5]:null};
+    if(spiceFirst&&diagnosis&&!hasRef)
+      nextGoal=diagnosis;
     var ordered=mission.obj.map(function(o,i){return i;}).sort(function(a,b){
       var ka=objParts(mission.obj[a]).kind==='spice'?1:0;
       var kb=objParts(mission.obj[b]).kind==='spice'?1:0;
@@ -1001,6 +1079,7 @@ function updateHUD(){
     for(var oi=0;!nextGoal&&oi<ordered.length;oi++){
       var mi2=ordered[oi], mp=objParts(mission.obj[mi2]);
       if(objState(mission,'m'+mi2,mp)!=='done'){
+        if(mp.kind==='spice'&&diagnosis){ nextGoal=diagnosis; break; }
         var queuedN=mp.kind==='build'?S.queue.filter(function(q){
           return q.kind==='building'&&q.type===mp.type;}).length:0;
         nextGoal={txt:'🎯 '+mp.txt+' ('+(queuedN?'w budowie ⏳':objProgressTxt(mp))+')',
@@ -1010,6 +1089,8 @@ function updateHUD(){
       }
     }
     if(!nextGoal) nextGoal={txt:'🎯 Cele misji spełnione — danina domyka misję',at:whG?[whG.x+0.5,whG.y+0.5]:null};
+  } else if(nextGoal&&diagnosis&&nextGoal.txt.indexOf('Zgromadź daninę')===0){
+    nextGoal=diagnosis;
   }
   /* kryzys przebija listę zadań: odcięty budynek produkcyjny, kończąca
      się woda i głód to powody, dla których lenna padają po cichu —
@@ -1020,15 +1101,30 @@ function updateHUD(){
       var bb=S.buildings[bi2];
       if(bb.built&&prodTypes[bb.type]&&!buildingConnected(bb)){ disc=bb; break; }
     }
-    if(disc) nextGoal={txt:'⛓ '+DEFS[disc.type].name+' bez drogi — dociągnij drogę do składu',
+    var foodEtaMin=(foodRate!=null&&foodRate<-1)?S.food/-foodRate
+      :(people>0?S.food/(people*60/26):999);
+    var hasBakery=buildingsOf('bakery').length>0||
+      S.queue.some(function(q){return q.kind==='building'&&q.type==='bakery';});
+    if(S.water<18){
+      var windB0=buildingsOf('wind')[0];
+      var wEta0=(waterRate!=null&&waterRate<-1)?(' · koniec '+fmtEta(S.water/-waterRate)):'';
+      nextGoal=windB0?{txt:'💧 Woda się kończy ('+Math.floor(S.water)+wEta0+') — sprawdź wieżę rosy i tragarzy',at:[windB0.x+0.5,windB0.y+0.5],crisis:true}
+        :{txt:'💧 Woda się kończy ('+Math.floor(S.water)+wEta0+') — zbuduj wieżę rosy przy drodze',tool:'wind',crisis:true};
+    } else if(hasRef&&!hasGh&&(S.food<34||foodEtaMin<2.5)){
+      /* wczesne ostrzeżenie z testu misji 2: chip kazał stawiać chaty,
+         a dopiero przy żywności <10 mówił o oranżerii, gdy morale już
+         leciało. Zapasy liczymy w minutach przy obecnej liczbie ludzi. */
+      nextGoal={txt:'🌾 Żywność skończy się '+fmtEta(foodEtaMin)+
+        ' — zbuduj oranżerię przed kolejnymi chatami, bo więcej ludzi szybciej zjada zapasy',
+        tool:'greenhouse',crisis:true};
+    } else if(hasRef&&hasGh&&!hasBakery&&people>=8&&(S.food<20||foodEtaMin<1.5)){
+      nextGoal={txt:'🍞 Żywność skończy się '+fmtEta(foodEtaMin)+
+        ' przy '+people+' ludziach — zbuduj piekarnię, kłosy dadzą podwójną żywność',
+        tool:'bakery',crisis:true};
+    } else if(diagnosis&&diagnosis.severe){
+      nextGoal=Object.assign({},diagnosis,{crisis:true});
+    } else if(disc) nextGoal={txt:'⛓ '+DEFS[disc.type].name+' bez drogi — dociągnij drogę do składu',
       tool:'road',at:[disc.x+0.5,disc.y+0.5],crisis:true};
-    else if(refB&&refB.built&&buildingConnected(refB)&&S.spice<S.goal&&
-      refB.raw+refB.inRaw<5&&typeof reachableFieldInfo==='function'&&!reachableFieldInfo().any)
-      /* cichy softlock z testu kampanii: huta połączona, ale żadne
-         odkryte złoże nie jest osiągalne — chip ma powiedzieć wprost,
-         co zrobić, zamiast kazać budować cysternę */
-      nextGoal={txt:'🔭 Brak odkrytego złoża żaropyłu — wyślij kasztelana na zwiad wzdłuż drogi (rozkaz ➜ Idź) albo dociągnij drogę do popieliska',
-        at:[refB.x+0.5,refB.y+0.5],crisis:true};
     else if(S.water<24){
       var windB=buildingsOf('wind')[0];
       var wEta=(waterRate!=null&&waterRate<-1)?(' · koniec '+fmtEta(S.water/-waterRate)):'';

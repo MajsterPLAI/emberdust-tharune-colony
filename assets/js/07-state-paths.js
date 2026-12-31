@@ -74,6 +74,9 @@ function newGame(scenarioId,modeId,opponentId,missionId){
      na spokojną realizację celów po kolei, bez kryzysu głodu przed
      pierwszą oranżerią (6 ludzi je 1/26 s: 36 żywności = ~2,5 min) */
   if(mission&&mission.id==='m1') S.food+=20;
+  /* Misja 2 dokłada cysternę, oranżerię i chaty: +12 żywności daje
+     czas postawić oranżerię przed chatami bez zjazdu morale do zera */
+  if(mission&&mission.id==='m2') S.food+=12;
   if(mission&&typeof applyCampMods==='function') applyCampMods();
   spawnHero();
   if(S.opponent==='ai'&&PLAYER_PROFILE.games>0){
@@ -89,7 +92,8 @@ function newGame(scenarioId,modeId,opponentId,missionId){
     var _ut=document.getElementById('btnUndo'); if(_ut)_ut.hidden=true; }
   if(typeof trendHist!=='undefined'){ trendHist=[]; prevSpiceHud=0; }
   if(mission){
-    log('⚔ Misja kampanii: '+mission.title+' ('+sc.name+'). Cele: '+
+    log('⚔ Misja kampanii: '+mission.title+
+      (mission.title===sc.name?'':' ('+sc.name+')')+'. Cele: '+
       mission.obj.map(function(o){return objParts(o).txt;}).join(' · ')+'.');
   } else if(S.endless){
     log('♾ Endless: '+sc.name+', seed „'+S.endless.seed+'”. Etap 1: danina '+S.goal+
