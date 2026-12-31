@@ -3,8 +3,10 @@
    jest czarny, odkryty poza zasięgiem wzroku zostaje w pamięci
    wyraźnie przyciemniony, a w zasięgu wzroku jest jasny. Własne
    budynki i ludzie są ZAWSZE widoczni — mgła kryje teren i wrogów,
-   nie osadę (renderer dorysowuje ich nad mgłą, gdyby kafel był
-   poza bieżącym wzrokiem). Banici i ryjowiec wychodzą z mgły —
+   nie osadę (renderer dorysowuje ich nad mgłą, gdy mgła przykrywa
+   część sylwetki sprite'a: wysoki dach sięga ekranowo kilka kafli
+   za budynek, poza jego własny zasięg wzroku). Banici i ryjowiec
+   wychodzą z mgły —
    widać ich dopiero, gdy wejdą w zasięg wzroku.
    Zwiad: kasztelan i wojsko widzą najdalej, wieże jeszcze dalej.
    Moduł ładowany przed pętlą główną (21), po rendererze (20):
@@ -27,19 +29,56 @@ function fogVisible(x,y){
 function fogExploredPct(){
   return Math.round(100*fogExploredCount/(GW*GH));
 }
-function fogClearAround(x,y,r){
-  /* czy całe otoczenie bytu jest w zasięgu wzroku: wysoki sprite
-     budynku sięga ekranowo nad kafle za nim, więc mgła tych kafli
-     przygaszałaby jego wierzchołek, choć własny kafel jest jasny.
-     Renderer dorysowuje nad mgłą byty bez czystego otoczenia. */
-  if(!fogVisibleArr) return true;
-  var x0=Math.max(0,Math.floor(x-r)), x1=Math.min(GW-1,Math.ceil(x+r));
-  var y0=Math.max(0,Math.floor(y-r)), y1=Math.min(GH-1,Math.ceil(y+r));
-  for(var yy=y0;yy<=y1;yy++) for(var xx=x0;xx<=x1;xx++){
-    var dx=xx-x, dy=yy-y;
-    if(dx*dx+dy*dy<=r*r&&!fogVisibleArr[fogIdx(xx,yy)]) return false;
+function fogCoversSprite(cx,halfW,topY,botY){
+  /* Czy mgła leży pod którąkolwiek częścią sylwetki sprite'a.
+     Sprite stoi pionowo: jego wierzchołek leży ekranowo nad kaflami
+     kilka pól ZA bytem (dach budynku 5,5–7,8 kafla za środkiem,
+     przy zasięgu wzroku budynku 5), więc test promienia wokół
+     kafla bytu nigdy nie wykrywał mgły na dachu — własny kafel
+     i otoczenie są jasne, a mgła pamięci i tak przygaszała
+     wierzchołek. Próbkujemy więc trapez sylwetki (zwęża się ku
+     górze jak dach/głowa) wierszami i odwracamy rzut izometryczny
+     na kafle pod punktami próbki. Margines boczny łapie miękką
+     krawędź mgły: wygładzana warstwa wchodzi gradientem na
+     połowę jasnego kafla przy granicy wzroku. */
+  if(!fogVisibleArr) return false;
+  rotTrig();
+  var rows=[0.32,0.52,0.70,0.86,1.0];
+  for(var ri=0;ri<rows.length;ri++){
+    var f=rows[ri], sy=botY+(topY-botY)*f;
+    var hw=halfW*(1-0.42*f)+TW*0.14;
+    for(var ci=-2;ci<=2;ci++){
+      var sx=cx+ci*0.5*hw;
+      var du=(sx-OX)/(TW/2), dv=(sy-OY)/(TH/2);
+      var u=(du+dv)/2, v=(dv-du)/2;
+      var tx=Math.round(MAP_CX+u*_rotC+v*_rotS);
+      var ty=Math.round(MAP_CY-u*_rotS+v*_rotC);
+      if(tx>=0&&ty>=0&&tx<GW&&ty<GH&&!fogVisibleArr[ty*GW+tx]) return true;
+    }
   }
-  return true;
+  return false;
+}
+function fogBuildingCovered(type,bx,by){
+  /* geometria jak w drawBuildingSprite/drawBuildingFull, żeby test
+     trzymał się prawdziwego prostokąta malowanego sprite'a */
+  var cx=bx+0.5, cy=by+0.5, c=iso(cx,cy);
+  var img=(typeof SPRITES!=='undefined'&&SPRITES)?SPRITES[type]:null;
+  var aspect=(img&&img.naturalWidth>0)?img.naturalHeight/img.naturalWidth:0.95;
+  var corners=[[cx-1,cy-1],[cx+1,cy-1],[cx+1,cy+1],[cx-1,cy+1]].map(function(p){ return iso(p[0],p[1]); });
+  var xs=corners.map(function(p){ return p[0]; });
+  var projW=Math.max.apply(null,xs)-Math.min.apply(null,xs);
+  var rotK=0.72+0.28*clamp(projW/(2*TW),0.7,1.15);
+  var profileK=0.80+0.20*Math.abs(Math.cos(cam.angle));
+  var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[type])||2.55)*rotK*profileK*depthK(cx,cy);
+  var h=w*aspect, baseY=c[1]+TW*0.54;
+  /* +0,45 TW nad dach: proporzec, ikona przestoju i początek dymu
+     też mają być jasne, nie przygaszone mgłą zza budynku */
+  return fogCoversSprite(c[0],w/2,baseY-h-TW*0.45,baseY);
+}
+function fogUnitCovered(x,y,heightTW){
+  var c=iso(x,y);
+  /* +0,26 TW nad głowę: ikona potrzeby/poziomu kasztelana */
+  return fogCoversSprite(c[0],TW*0.34,c[1]-TW*(heightTW+0.26),c[1]+TW*0.12);
 }
 function fogStamp(arr,cx,cy,r,val){
   var x0=Math.max(0,Math.floor(cx-r)), x1=Math.min(GW-1,Math.ceil(cx+r));

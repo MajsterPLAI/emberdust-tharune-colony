@@ -266,6 +266,11 @@ document.querySelectorAll('#startTabs button').forEach(function(b){
 /* start mobilny: 3 karty trybu + jedno wielkie Graj, reszta pod
    „Więcej opcji”. Karty sterują tym samym stanem co zakładki i
    przełącznik endless — zero drugiej logiki startu. */
+/* test na telefonie 31.12: zapis nie może nadpisywać wyboru trybu —
+   dopóki gracz nie stuknie karty, wielki przycisk kontynuuje zapis;
+   po stuknięciu karty (Endless/Wolna/Kampania) wielki przycisk gra
+   wybrany tryb, a zapis zostaje jako drugi, mniejszy przycisk */
+var modeCardPicked=false;
 function currentModeCard(){
   if(startTab==='campaign') return 'campaign';
   return (typeof chosenEndless!=='undefined'&&chosenEndless)?'endless':'free';
@@ -289,12 +294,14 @@ function syncModeCards(){
       sum.textContent='🗺 '+SCENARIOS[chosenScenario].name+' · '+MODES[chosenMode].name+' · '+OPPONENTS[chosenOpponent].name+' · danina '+SCENARIOS[chosenScenario].goal;
     }
   }
-  if(big) big.innerHTML=hasSave?'▶ &nbsp;Kontynuuj zapis'
+  document.body.classList.toggle('start-save-secondary',!!(hasSave&&modeCardPicked));
+  if(big) big.innerHTML=(hasSave&&!modeCardPicked)?'▶ &nbsp;Kontynuuj zapis'
     :(mode==='campaign'?'▶ &nbsp;Graj — misja '+(chosenMissionIdx+1)
       :(mode==='endless'?'▶ &nbsp;Graj — Endless':'▶ &nbsp;Graj — wolna gra'));
 }
 document.querySelectorAll('#modeCards button').forEach(function(b){
   b.addEventListener('click',function(){
+    modeCardPicked=true;
     var mode=b.dataset.modecard;
     if(mode==='campaign'){ startTab='campaign'; }
     else{
@@ -306,7 +313,7 @@ document.querySelectorAll('#modeCards button').forEach(function(b){
 });
 document.getElementById('btnBigPlay').addEventListener('click',function(){
   var cont=document.getElementById('btnContinue');
-  if(cont&&!cont.hidden){ cont.click(); return; }
+  if(cont&&!cont.hidden&&!modeCardPicked){ cont.click(); return; }
   if(startTab==='campaign'){
     var sm=document.getElementById('btnStartMission');
     if(sm) sm.click();
@@ -645,15 +652,170 @@ function closeStartMenu(){
     btnPause.textContent='❚❚'; btnPause.classList.remove('on');
   }
 }
-document.getElementById('btnHelp').addEventListener('click',function(){
+function openStartMenu(wasPaused){
   refreshContinueBtn(); buildSelectors();
-  menuWasPaused=!!S.paused;
+  menuWasPaused=(wasPaused!=null)?!!wasPaused:!!S.paused;
   document.getElementById('ovStart').hidden=false;
   if(!S.over) S.paused=true;
   /* nad arkuszem menu ma być osada, nie puste tło/mgła z miejsca,
      gdzie kamera stała w grze */
   if(window.innerWidth<=700&&typeof menuCamPreview==='function') menuCamPreview();
   else if(typeof centerCam==='function') centerCam(10.4,8.6);
+}
+/* ---------- menu gry w trakcie misji (☰ Menu / Esc) ----------
+   Pauza z wyjściem, której brakowało na telefonie: wróć do gry,
+   zmiana trybu (kampania / endless / wolna gra), restart misji,
+   zapis i wyjście do menu głównego oraz ustawienia (tempo, efekty,
+   muzyka, lektor, język). Gra stoi na czas menu; zamknięcie wraca
+   do stanu pauzy sprzed otwarcia. Ustawienia klikają te same
+   przyciski paska sterowania — jedna logika, zero drugiej kopii. */
+var pauseWasPaused=false;
+function pauseModeNow(){
+  return S.mission?'campaign':(S.endless?'endless':'free');
+}
+function syncPauseMenu(){
+  var mm=Math.floor(S.t/60), ss=Math.floor(S.t%60);
+  var clock=mm+':'+(ss<10?'0':'')+ss;
+  var where;
+  if(S.mission){
+    var mi=CAMPAIGN.indexOf(missionById(S.mission));
+    where='Misja '+(mi+1)+': '+missionById(S.mission).title+
+      ' · danina '+Math.floor(S.spice)+'/'+S.goal+' · czas '+clock;
+  } else if(S.endless){
+    where='♾ Endless · etap '+S.endless.stage+' · danina '+
+      Math.floor(S.spice)+'/'+S.goal+' · czas '+clock;
+  } else {
+    where='🗺 Wolna gra · '+SCENARIOS[S.scenario].name+' · '+
+      MODES[S.mode].name+' · '+OPPONENTS[S.opponent].name+
+      ' · danina '+Math.floor(S.spice)+'/'+S.goal+' · czas '+clock;
+  }
+  document.getElementById('pauseWhere').textContent=where;
+  var mode=pauseModeNow();
+  document.querySelectorAll('[data-pausemode]').forEach(function(b){
+    b.classList.toggle('on',b.dataset.pausemode===mode);
+  });
+  document.querySelectorAll('[data-pausespeed]').forEach(function(b){
+    b.classList.toggle('on',+b.dataset.pausespeed===S.speed);
+  });
+  var sb=document.getElementById('btnPauseSound');
+  sb.textContent=soundMuted?'🔇':'🔊';
+  sb.classList.toggle('on',!soundMuted);
+  sb.setAttribute('aria-pressed',soundMuted?'false':'true');
+  var nb=document.getElementById('btnPauseNarrator');
+  nb.classList.toggle('on',narratorOn);
+  nb.setAttribute('aria-pressed',narratorOn?'true':'false');
+  var mr=document.getElementById('musicRange'), pr=document.getElementById('pauseMusicRange');
+  pr.value=mr.value;
+  document.getElementById('pauseMusicVal').textContent=mr.value+'%';
+  document.getElementById('btnPauseLang').textContent=
+    (typeof LANG!=='undefined'&&LANG==='en')?'PL':'EN';
+  var rb=document.getElementById('btnPauseRestart');
+  delete rb.dataset.armed; rb.classList.remove('armed');
+  rb.innerHTML='↻ Zacznij od nowa';
+}
+function openPauseMenu(){
+  if(!S.started||S.over){ openStartMenu(); return; }
+  pauseWasPaused=!!S.paused;
+  S.paused=true;
+  btnPause.textContent='▶'; btnPause.classList.add('on');
+  document.body.classList.remove('ctrl-open','build-open');
+  syncPauseMenu();
+  document.getElementById('ovPause').hidden=false;
+  document.getElementById('btnPauseResume').focus();
+}
+function closePauseMenu(){
+  document.getElementById('ovPause').hidden=true;
+  if(S.started&&!S.over&&!pauseWasPaused){
+    S.paused=false;
+    btnPause.textContent='❚❚'; btnPause.classList.remove('on');
+  }
+}
+/* wybór w menu głównym zgodny z bieżącą grą (wyjście / zmiana trybu) */
+function syncChosenFromGame(){
+  chosenScenario=S.scenario; chosenMode=S.mode; chosenOpponent=S.opponent;
+  chosenMission=S.mission||null;
+  if(chosenMission) chosenMissionIdx=CAMPAIGN.indexOf(missionById(chosenMission));
+  if(typeof chosenEndless!=='undefined') chosenEndless=!!(S.endless&&!chosenMission);
+  if(S.endless&&typeof chosenSeed!=='undefined') chosenSeed=S.endless.seed;
+  startTab=chosenMission?'campaign':'free';
+}
+document.getElementById('btnHelp').addEventListener('click',openPauseMenu);
+document.getElementById('btnPauseResume').addEventListener('click',closePauseMenu);
+document.getElementById('ovPause').addEventListener('click',function(e){
+  if(e.target===this) closePauseMenu();
+});
+document.querySelectorAll('[data-pausemode]').forEach(function(b){
+  b.addEventListener('click',function(){
+    /* zmiana trybu w trakcie misji: menu główne z wybranym trybem,
+       bieżąca gra czeka pod „Wróć do gry”, dopóki nie wystartujesz
+       nowej — start nowej gry zastępuje bieżącą */
+    syncChosenFromGame();
+    modeCardPicked=true;
+    var mode=b.dataset.pausemode;
+    if(mode==='campaign'){ startTab='campaign'; }
+    else{
+      startTab='free'; chosenMission=null;
+      if(typeof chosenEndless!=='undefined') chosenEndless=(mode==='endless');
+    }
+    document.getElementById('ovPause').hidden=true;
+    openStartMenu(pauseWasPaused);
+  });
+});
+document.getElementById('btnPauseRestart').addEventListener('click',function(){
+  if(!this.dataset.armed){
+    this.dataset.armed='1'; this.classList.add('armed');
+    this.innerHTML='⚠ Na pewno?<small>bieżąca gra zacznie się od nowa</small>';
+    var self=this;
+    setTimeout(function(){ if(self.dataset.armed) syncPauseMenu(); },4000);
+    return;
+  }
+  document.getElementById('ovPause').hidden=true;
+  if(S.mission){ startMission(CAMPAIGN.indexOf(missionById(S.mission))); return; }
+  syncChosenFromGame();
+  startGame(false,true);
+});
+document.getElementById('btnPauseExit').addEventListener('click',function(){
+  /* zapis i wyjście: autosave zostaje, menu główne pokazuje
+     „Kontynuuj zapis”, a bieżąca gra nie jest już „trwająca” */
+  autosave(true);
+  syncChosenFromGame();
+  modeCardPicked=false;
+  document.getElementById('ovPause').hidden=true;
+  S.started=false; S.paused=true;
+  btnPause.textContent='▶'; btnPause.classList.add('on');
+  openStartMenu(true);
+});
+document.querySelectorAll('[data-pausespeed]').forEach(function(b){
+  b.addEventListener('click',function(){
+    var t=document.querySelector('.spd[data-spd="'+b.dataset.pausespeed+'"]');
+    if(t) t.click();
+    syncPauseMenu();
+  });
+});
+document.getElementById('btnPauseSound').addEventListener('click',function(){
+  document.getElementById('btnSound').click(); syncPauseMenu();
+});
+document.getElementById('btnPauseNarrator').addEventListener('click',function(){
+  document.getElementById('btnNarrator').click(); syncPauseMenu();
+});
+document.getElementById('btnPauseLang').addEventListener('click',function(){
+  document.getElementById('btnLang').click(); syncPauseMenu();
+});
+document.getElementById('pauseMusicRange').addEventListener('input',function(){
+  var mr=document.getElementById('musicRange');
+  mr.value=this.value;
+  mr.dispatchEvent(new Event('input',{bubbles:true}));
+  document.getElementById('pauseMusicVal').textContent=this.value+'%';
+});
+document.getElementById('btnPausePanels').addEventListener('click',function(){
+  closePauseMenu();
+  if(window.__openSideDrawer) window.__openSideDrawer();
+});
+document.getElementById('btnPauseStory').addEventListener('click',function(){
+  if(typeof openOverlay==='function') openOverlay('ovChronicle');
+});
+document.getElementById('btnPauseRules').addEventListener('click',function(){
+  if(typeof openOverlay==='function') openOverlay('ovRules');
 });
 document.getElementById('btnBackToGame').addEventListener('click',closeStartMenu);
 document.getElementById('ovStart').addEventListener('click',function(e){

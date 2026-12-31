@@ -65,8 +65,34 @@ function pushEnt(d,kind,ref){
   e.d=d; e.kind=kind; e.ref=ref;
   _ents.push(e);
 }
+/* Prostokąty ekranowe budynków dorysowanych nad mgłą: byt stojący
+   PRZED takim budynkiem (większa głębia) i zachodzący na jego
+   prostokąt musi zostać dorysowany po nim, inaczej fasada przykryje
+   np. tragarza przy wejściu. Prostokąt przybliżony, z głębią bytu. */
+var _fogRedrawRects=[];
+function fogEntRect(e){
+  var r=e.ref, c, halfW, top, bot;
+  if(e.kind==='building'||e.kind==='construction'){
+    c=iso(r.x+0.5,r.y+0.5); halfW=TW*1.42; top=c[1]-TW*3.05; bot=c[1]+TW*0.62;
+  } else if(e.kind==='prop'){
+    c=iso(r.x,r.y); halfW=TW*(r.w||1)*0.55; top=c[1]-TW*1.95; bot=c[1]+TW*0.12;
+  } else if(e.kind==='worm'){
+    c=iso(r.x,r.y); halfW=TW*1.7; top=c[1]-TW*1.95; bot=c[1]+TW*0.42;
+  } else {
+    c=iso(r.x,r.y); halfW=TW*0.40; top=c[1]-TW*1.72; bot=c[1]+TW*0.16;
+  }
+  return [c[0]-halfW,top,c[0]+halfW,bot,e.d];
+}
+function fogRectHit(rect,depth){
+  for(var i=0;i<_fogRedrawRects.length;i++){
+    var q=_fogRedrawRects[i];
+    if(depth>q[4]&&rect[0]<q[2]&&rect[2]>q[0]&&rect[1]<q[3]&&rect[3]>q[1]) return true;
+  }
+  return false;
+}
 function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  sharpCtx(ctx); /* wysokiej jakości skalowanie sprite'ów, bez miękkości */
   computeViewBounds();
   drawBackground();
   ctx.save();
@@ -192,29 +218,54 @@ function draw(){
   if(typeof drawFog==='function') drawFog();
   /* własne budynki i ludzie nigdy za mgłą: mgła kryje nieodkryty
      teren i wrogów, a odkryty teren przyciemnia poza wzrokiem —
-     osada ma być jasna. Wysoki sprite budynku przy krawędzi wzroku
-     sięga nad kafle za nim i mgła przygaszałaby jego wierzchołek,
-     więc nad mgłą dorysowujemy każdy własny byt, którego otoczenie
-     nie jest w pełni widoczne (fogClearAround). W głębi osady
-     otoczenie jest czyste i dorysowanie jest puste — telefon nie
-     płaci za podwójne rysowanie całej osady. */
-  if(typeof fogClearAround==='function'){
+     osada ma być jasna. Wysoki sprite sięga ekranowo nad kafle
+     kilka pól za bytem, poza jego własny zasięg wzroku, więc mgła
+     pamięci przygaszała dachy i ikony nad głowami, choć kafel bytu
+     był jasny. Nad mgłą dorysowujemy każdy własny byt, którego
+     sylwetkę mgła faktycznie przykrywa (fogBuildingCovered /
+     fogUnitCovered próbkują trapez sprite'a). W głębi osady wzrok
+     sąsiadów przykrywa kafle za dachami i dorysowanie jest puste —
+     telefon nie płaci za podwójne rysowanie całej osady. Byty przed
+     dorysowanym budynkiem wracają na wierzch (fogRectHit), żeby
+     fasada nie przykryła tragarza przy wejściu ani drzewa z przodu. */
+  if(typeof fogBuildingCovered==='function'){
+    _fogRedrawRects.length=0;
     for(var qi2=0;qi2<S.queue.length;qi2++){
       var qq2=S.queue[qi2];
-      if(inView(qq2.x+0.5,qq2.y+0.5)&&!fogClearAround(qq2.x+0.5,qq2.y+0.5,3))
+      if(inView(qq2.x+0.5,qq2.y+0.5)&&
+         (fogBuildingCovered(qq2.type,qq2.x,qq2.y)||
+          fogBuildingCovered('construction',qq2.x,qq2.y))){
         drawConstruction(qq2);
+        _fogRedrawRects.push(fogEntRect({kind:'construction',ref:qq2,
+          d:viewDepth(qq2.x+0.5,qq2.y+0.5)+0.6}));
+      }
     }
     for(i=0;i<_ents.length;i++){
-      var e2=_ents[i];
+      var e2=_ents[i], redraw=false;
+      if(e2.kind==='building')
+        redraw=fogBuildingCovered(e2.ref.type,e2.ref.x,e2.ref.y);
+      else if(e2.kind==='porter')
+        redraw=fogUnitCovered(e2.ref.x,e2.ref.y,1.12);
+      else if(e2.kind==='soldier')
+        redraw=fogUnitCovered(e2.ref.x,e2.ref.y,1.42);
+      else if(e2.kind==='builder')
+        redraw=fogUnitCovered(e2.ref.x,e2.ref.y,1.16);
+      if(!redraw&&_fogRedrawRects.length&&fogRectHit(fogEntRect(e2),e2.d))
+        /* drzewo w pamięci terenu zostaje przyciemnione mgłą;
+           jasne drzewo, wróg w zasięgu wzroku i własny ludzik
+           przed fasadą wracają na wierzch */
+        redraw=e2.kind!=='prop'||fogVisible(e2.ref.tx,e2.ref.ty);
+      if(!redraw) continue;
       if(e2.kind==='building'){
-        if(!fogClearAround(e2.ref.x+0.5,e2.ref.y+0.5,3)) drawBuilding(e2.ref);
-      } else if(e2.kind==='porter'){
-        if(!fogClearAround(e2.ref.x,e2.ref.y,1.6)) drawUnit(e2.ref,false);
-      } else if(e2.kind==='soldier'){
-        if(!fogClearAround(e2.ref.x,e2.ref.y,1.6)) drawSoldier(e2.ref);
-      } else if(e2.kind==='builder'){
-        if(!fogClearAround(e2.ref.x,e2.ref.y,1.6)) drawUnit(e2.ref,true);
+        drawBuilding(e2.ref);
+        _fogRedrawRects.push(fogEntRect(e2));
       }
+      else if(e2.kind==='prop') drawPropSprite(e2.ref);
+      else if(e2.kind==='porter') drawUnit(e2.ref,false);
+      else if(e2.kind==='soldier') drawSoldier(e2.ref);
+      else if(e2.kind==='raider') drawRaider(e2.ref);
+      else if(e2.kind==='builder') drawUnit(e2.ref,true);
+      else drawWorm();
     }
   }
   drawGhost();
