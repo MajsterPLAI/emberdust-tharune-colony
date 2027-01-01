@@ -1640,7 +1640,19 @@ EN_PATTERNS.unshift(
 
 /* komunikaty priorytetów kampanii 3–10: auto-droga, rywal, woda,
    głód i hałas. Wzorce szczegółowe przed terminami ogólnymi. */
-EN_PATTERNS.unshift([/👥 Gracze: ([\d ]+) · wizyty: ([\d ]+)/g,'👥 Players: $1 · visits: $2']);
+/* Liczniki menu (wizyty/gracze i kampania) w EN: napis wizyt nie ma
+   polskich znaków, więc strażnik w trTextInner musi znać słowa
+   „gracze/wizyty”, inaczej zwraca polski tekst przed wzorcami.
+   Licznik kampanii: fraza „⚔ Kampania” ze słownika zamienia się
+   przed wzorcami na „⚔ Campaign”, więc wzorzec z „Kampania: misje…”
+   nigdy nie pasował i EN pokazywało „Campaign: misje … gwiazdki …
+   addresses bram”. Wzorzec poniżej łapie formę po zamianie frazy;
+   „—” to brak jednej liczby z licznika wizyt. */
+EN_PATTERNS.unshift(
+ [/👥 Gracze: ([\d ]+|—) · wizyty: ([\d ]+|—)/g,'👥 Players: $1 · visits: $2'],
+ [/Campaign: misje (\d+)\/(\d+) · gwiazdki (\d+)\/(\d+) · adresy bram: (\d+)\/(\d+)/g,
+  'Campaign: missions $1/$2 · stars $3/$4 · gate addresses: $5/$6']
+);
 EN_DICT['Jeden klik wybiera i od razu stosuje skutki — bez osobnego potwierdzenia. Wybór jest trwały w tej kampanii: zmienia reputację frakcji i kolejne misje.']=
   'One click chooses and applies the effects at once — no separate confirmation. The choice is permanent in this campaign: it changes faction reputation and later missions.';
 EN_PATTERNS.unshift(
@@ -1869,7 +1881,7 @@ function trTextInner(s){
   if(/ ▸$/.test(core)) return m[1]+trText(core.slice(0,-2))+' ▸'+m[3];
   var prog=core.match(/^(.+?) (\d+\/\d+|\(\d+\))$/);
   if(prog&&EN_DICT[prog[1]]) return m[1]+EN_DICT[prog[1]]+' '+prog[2]+m[3];
-  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|banici|kolonii|broni|rywal|duch|remis|prowadzisz|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gwiazdek|maks|ogrodnik|fundament|rusztowanie|portret|odkryto|skutki|decyzji|mapa|lenna|gracz|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
+  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|banici|kolonii|broni|rywal|duch|remis|prowadzisz|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gwiazdek|maks|ogrodnik|fundament|rusztowanie|portret|odkryto|skutki|decyzji|mapa|lenna|gracz|gracze|wizyty|misje|gwiazdki|bram|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
   var out=trEmbeddedPhrases(core);
   for(var i=0;i<EN_PATTERNS.length;i++){ var pat=EN_PATTERNS[i]; if(pat) out=out.replace(pat[0],pat[1]); }
   out=trEmbeddedPhrases(out);
