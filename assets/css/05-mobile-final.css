@@ -48,6 +48,7 @@
     #ctrls .cbtn{min-width:42px;min-height:44px}
     #compass{width:44px;height:44px;min-height:44px;left:6px;top:6px}
     #goalChip,#banner,#storyChip{left:56px;max-width:calc(100% - 62px)}
+    #ghostChip{left:56px;top:58px;max-width:calc(100% - 62px);min-height:36px}
     #storyChip.mini{left:6px;top:56px;width:40px;height:40px;min-height:40px}
     #camBtns{gap:4px}
     #camBtns button{width:44px;height:44px;font-size:17px}
@@ -134,6 +135,8 @@
     body.ctrl-open #ctrls{display:grid;grid-template-columns:repeat(4,62px)}
     /* dock: podpisy akcji widoczne, nie same ikony */
     #actionbar button{font-size:10.5px;min-height:50px;line-height:1.2;padding:2px 1px}
+    /* obrona jednym stuknięciem ma być widoczna jednym rzutem oka */
+    #btnAttackPing.alert{background:linear-gradient(180deg,#8c2f1a,#5c1d0e);border-color:#ff8a5a;color:#ffe9dd;font-weight:700}
     #btnAlarm::before,#btnIdle::before,#btnAttackPing::before{content:none}
     #quickTools button .qLab{font-size:10px;max-width:100%}
     #quickTools button[data-tool="greenhouse"]{width:58px}
@@ -736,4 +739,20 @@ body.ctrl-open #ctrls #btnCtrlMenu{display:none!important}
        pustej przestrzeni pod rombem planszy */
     #side .card{flex:1 1 300px}
     #buildbar{grid-template-columns:repeat(4,1fr)}
+  }
+
+  /* ===== sonda misji 2 (01.01.2027): menu kampanii bez nakładki =====
+     W rozwiniętych opcjach (body.start-more) panel kampanii był
+     elastyczny (flex:1, min-height:0, overflow:hidden), więc karta
+     misji z rzędem „Misje/Drzewo” i „Nowa kampania od zera” nie
+     mieściła się w przydzielonej wysokości: przyciski odprawy
+     („▶ Rozpocznij misję” / samouczek) wylewały się pod karty
+     trybów i były częściowo przykryte. Panel bierze teraz naturalną
+     wysokość, a przewija się cały arkusz (.inner ma overflow-y:auto
+     w start-more); lista misji zachowuje własny limit i scroll. */
+  @media (max-width:700px){
+    body.start-more #campaignPanel{flex:none;overflow:visible}
+    body.start-more #missionDetail{flex:none}
+    body.start-more #campaignPanel.missions-open #missionList{
+      flex:none;max-height:46dvh}
   }

@@ -1,0 +1,727 @@
+# Żaropył — raport testu na widoku telefonu 390×844
+
+Data: 31 grudnia 2026, ok. 12:20–12:45 CET. Środowisko: sonda przeglądarkowa
+audytu artefaktu (widok telefonu 390×844, dotyk), nie fizyczny telefon.
+Malowane sprite'y budynków i ludzików oraz głos lektora bez zmian.
+Nic nie publikowano na zewnątrz. Zgodnie z zasadą „najpierw diagnoza,
+potem »teraz zmień«” w tym przebiegu nie zmieniano kodu gry — raport
+jest podstawą do decyzji o poprawkach.
+
+## Co przetestowano i wynik
+
+1. **Start** — ekran startowy telefonu: Kampania / Endless / Wolna gra,
+   „▶ Graj — misja 1” jednym stuknięciem. Plansza z malowanymi sprite'ami
+   widoczna od razu, bez czarnego ekranu. OK.
+2. **Kampania, misja 1 „Nadanie lenna”** — prowadzone stawianie huty
+   żaropyłu (✓ Postaw / ⟳ Inne / ✕ Zakończ), koszt pobrany (woda 84→68,
+   budulec 34→31), cel przeszedł na oranżerię, oranżeria postawiona
+   z banera celu. OK.
+3. **Ruch ludzików/tragarzy** — po ~45 s danina 20/40, po kolejnych
+   ~55 s 40/40; tragarze widoczni na planszy, popup „+7 żywności”.
+   Misja ukończona w 2:18, 2 gwiazdki, wykres lenna, odblokowana misja 2. OK.
+4. **Cel misji** — baner „Następny cel” zawsze na górze, stuknięcie
+   zaczyna realizację (prowadzone stawianie). OK.
+5. **Menu ☰** — pełnoekranowe: Wróć do gry, zmiana trybu, restart,
+   Zapisz i wyjdź, tempo 1×/2×/3×, dźwięk, muzyka, lektor, język,
+   panele, kronika, zasady. OK (uwaga a11y niżej).
+6. **Zapis i Kontynuuj po przeładowaniu** — ☰ → „Zapisz i wyjdź” →
+   przeładowanie strony → „▶ Kontynuuj zapis” przywróciło misję 2
+   (danina 0/60, budulec 40, cel huty). OK.
+7. **Kamera** — panel Kamery: obrót w lewo/prawo działa (plansza obraca
+   się, kompas reaguje), „Cała mapa” działa, zoom +/- obecny.
+   Szczypania i skrętu dwoma palcami sonda nie umie — nieprzetestowane.
+8. **Mgła wojny** — osada i własne budynki jasne nad mgłą, reszta
+   przyciemniona; panel Celu: „odkryto 18–20%”. OK.
+9. **Decyzja kasztelana / drzewo decyzji** — drzewo widoczne w menu
+   kampanii (10 misji, gałęzie aktów II–III, reputacja 4 frakcji).
+   Decyzja po misji 1 istnieje, ale patrz BUG 1 — łatwo ją zgubić.
+10. **Wolna gra** — start z menu ☰, prowadzone stawianie huty, danina
+    planszy. OK.
+11. **Endless** — start z menu ☰, inna (zieleńsza) plansza, cel huty,
+    mgła 18%. Rozrost mapy chunkami w krótkim teście nieosiągalny.
+12. **Błędy konsoli** — zero błędów i ostrzeżeń we wszystkich krokach
+    (jedyny zewnętrzny request: fonty Google, blokowane w audycie —
+    na opublikowanej stronie ładują się normalnie).
+
+## Bugi i uwagi (kroki odtworzenia)
+
+### BUG 1 (ważny): decyzja kasztelana ginie po „Następna misja”
+Kroki: ukończ misję 1 na telefonie → ekran „MISJA UKOŃCZONA” →
+stuknij widoczny od razu przycisk „▶ Następna misja”.
+Skutek: misja 2 startuje od razu, a panel decyzji („🌳 Pierwsza danina,
+pierwszy wybór”, renderowany w `12-story-simulation.js` do `#endDecision`)
+jest na telefonie **pod zgięciem ekranu**, pod przyciskami. Start nowej
+misji wywołuje `clearPendingDecision()` (`15-ui-menu-save-narrator.js`),
+więc niepodjęta decyzja kasuje się bezpowrotnie — bez reputacji i modów
+na kolejne misje. Przeładowanie strony decyzję ratuje (modal wraca),
+ale naturalny przycisk „Następna misja” ją niszczy.
+Propozycja: przenieść panel decyzji nad przyciski końca misji albo
+zablokować „Następna misja” do czasu wyboru (z widocznym powodem).
+
+### UWAGA 2: „Cała mapa” nie wypełnia ekranu telefonu
+Kroki: Kamera → Cała mapa. Plansza zajmuje ok. 1/4 szerokości ekranu
+w środku czarnej mgły; dopasowanie zoomu liczone jest jak pod duży
+stage, nie pod 390 px. Propozycja: fit do szerokości viewportu.
+
+### UWAGA 3: dolna część canvasu to czarna pustka w domyślnym kadrze
+Canvas ma 382×686, a romb planszy zajmuje górne ~55%; dolne ~35%
+ekranu to czerń. Domyślny zoom/kadr na telefonie mógłby być większy
+albo wyśrodkowany w pionie. (Może być świadomy kadr pod szufladę
+paneli — do decyzji Mar.)
+
+### UWAGA 4: tryb stawiania zostaje po postawieniu budynku
+Po „✓ Postaw” pasek stawiania tego samego budynku zostaje aktywny;
+drugie stuknięcie stawia drugą hutę i pobiera koszt ponownie.
+Typowe dla RTS, ale przy prowadzonych celach misji może zaskoczyć.
+
+### UWAGA 5 (a11y): przyciski 🔊 i 🎙 w menu ☰ bez nazwy
+W menu gry przyciski efektów i lektora nie mają aria-label (sonda
+zgłasza je jako nienazwane); w HUD desktopowym etykiety są.
+
+## Wydajność i pamięć (analiza kodu + obserwacja)
+
+- Profil telefonu (`01-core.js`): `PERF_MOBILE` (dotyk / ≤980 px /
+  ≤4 GB RAM / ≤4 rdzenie / saveData) → DPR cap 1,75 (boost do 2,25
+  przy zbliżeniu, z blokadą po przycinkach), bez `ctx.filter` na
+  postaciach, limit cząstek 56, HUD co 0,25 s, autosave co 15 s.
+- Wypieki canvas: teren 48×34 przy TS=40 na telefonie ≈ 2000×1440
+  (~11,5 MB na warstwę RGBA); warstwy pośrednie zwalniane
+  (`width=0`), patch terenu zamiast pełnego wypieku przy drodze,
+  throttle wypieku 140 ms, Endless obniża TS wraz z polem mapy,
+  więc pamięć wypieku jest stała.
+- Cache z limitami LRU: propy, kafelki żaropyłu (340), odłamki (512),
+  aprony budynków w WeakMap; stare warstwy tła/atmosfery zwalniane.
+- Alokacje per klatkę: pętla ma pule obiektów (`_savedPool`,
+  `_moversList`), sortowanie bytów po głębi w miejscu; HUD i minimapa
+  nie rysują się co klatkę. Nie znaleziono oczywistego wycieku.
+- Assetów łącznie 8,9 MB: grafiki WebP 3,9 MB, lektor MP3 3,8 MB
+  (intro PL 1,1 MB + EN 1,2 MB), kod JS/CSS/HTML 1,2 MB. Na starcie
+  sonda widziała 51–52 obrazów, 0 uszkodzonych.
+- Odzyskiwanie po utracie kontekstu canvasu i powrocie z tła jest
+  obsłużone (`contextlost/restored`, `visibilitychange`).
+
+## Nieprzetestowane
+
+- Fizyczny telefon: realne FPS, nagrzewanie, gesty (szczypanie, skręt
+  dwoma palcami), dźwięk i lektor „na ucho”, zachowanie w webview
+  Muse i na GitHub Pages.
+- Długa rozgrywka: najazdy, ryjowiec, walka, misje 3–10, światy od
+  misji 4, łączenie w misji 9, rozrost Endless chunkami, multiplayer
+  asynchroniczny (kod ZAR1) i hot-seat.
+- Decyzja wydarzeniowa w trakcie misji (modal) — nie wystąpiła
+  w misji 1 w czasie testu.
+
+## Status naprawy (31 grudnia 2026, po raporcie)
+
+- **BUG 1 — naprawiony:** panel decyzji kasztelana (`#endDecision`)
+  przeniesiony na górę ekranu końca misji (pod tytuł, przed epilog
+  i wykres), arkusz otwiera się od góry, więc na 390×844 opcje widać
+  bez przewijania w ciemno. Przyciski następnej misji pojawiają się
+  dopiero po wyborze; „Powtórz misję”, „Następna misja” i start nowej
+  gry z menu nie kasują niepodjętej decyzji po cichu — pierwsze
+  stuknięcie uzbraja ostrzeżenie, drugie świadomie pomija decyzję,
+  a panel/modal mają osobne „Pomiń decyzję” z potwierdzeniem.
+  Wyjście do menu pokazuje decyzję jako modal nad menu kampanii.
+  Przyczyna źródłowa widocznego przycisku: `.bigbtn{display:block}`
+  przebijało atrybut `hidden`, więc legacy „▶ Następna misja” była
+  widoczna mimo `hidden=true` — dodano `.bigbtn[hidden]{display:none}`.
+- **UWAGA 4 — naprawiona:** po postawieniu budynku tryb stawiania
+  kończy się sam (pasek znika, drugie stuknięcie wybiera obiekt);
+  anulowanie „✕ Zakończ” też kończy tryb z komunikatem. Droga
+  i rozbiórka (malowanie) bez zmian.
+- **UWAGA 5 (a11y) — naprawiona:** przyciski 🔊 i 🎙 w menu ☰ mają
+  `aria-label` PL/EN (te same nazwy co w HUD).
+- UWAGI 2–3 (kadr „Cała mapa” / czarna pustka) bez zmian w tej rundzie.
+- Zapis bez zmian: `zaropyl-autosave-v4` / `zaropyl-campaign-v1`;
+  limity wydajności i cache bez zmian. Nic nie publikowano na zewnątrz.
+
+## Runda naprawcza testu kampanii (31 grudnia 2026)
+
+Test sondą 390×844, kampania od misji 1 do startu misji 3:
+
+- **Softlock misji 2 — naprawiony.** Przyczyna: tragarze zbierają tylko
+  z odkrytych złóż, a na starcie misji 2 (i 6 oraz 10) żadne odkryte
+  złoże nie było osiągalne drogą — huta stała, danina 0/60. Generator
+  terenu gwarantuje teraz kieszeń popieliska ze złożem tuż za końcem
+  wschodniej drogi (odkrytą od startu) na każdej planszy; symulacja
+  m1–m10: wszędzie ≥113 osiągalnego surowca na starcie. W grze po
+  postawieniu huty danina rosła (25/60 po ~40 s), misja 2 ukończona.
+  Zabezpieczenie: gdy połączona huta nie ma osiągalnego odkrytego
+  złoża, chip celu i przyczyna przestoju huty mówią wprost o zwiadzie
+  kasztelanem albo dociągnięciu drogi, zamiast milczeć.
+- **Auto-spot / zajęte pole — naprawione.** Ludzie nie blokują już
+  zamówienia budynku (po budowie ustępują spod bryły), więc proponowane
+  pole nie staje się „zajęte” przez tragarza ani banitę w mgle.
+  Pierścienie proponowanych miejsc walidowane na bieżąco, dziedziczenie
+  budynków podbija wersję dróg (cache łączności). Tekst zasad poprawiony.
+- **Sprzeczne podpowiedzi — ujednolicone.** ★ w docku respektuje krok
+  samouczka i narzędzie bieżącego celu z chipa; powody mówią prawdę
+  („lenno nie ma jeszcze oranżerii” ≠ „żywności jest mało”). Panel zadań
+  misji pokazuje ten sam następny krok co chip (huta jako warunek
+  wstępny, kryzysy). W misji 2 chip i dock zgodnie wskazywały cysternę.
+- **Decyzja pomijana — naprawiona.** Triggery wydarzeń oparte o postęp
+  daniny: m1 przy 15 żaropyłu (wcześniej czas 150 s — szybki gracz
+  kończył misję przed wydarzeniem), m3/m5/m8 mają alternatywny trigger
+  postępu. W teście wydarzenie m1 („Wędrowiec z popielisk”) i m2
+  („Susza w dolinie”) pojawiły się przed końcem misji i pauzowały grę.
+- **Hitboxy — sylwetki.** Wybór, rozkazy, rozbiórka i tooltip idą
+  najpierw po sylwetce malowanego sprite'a (dach budynku, postać),
+  potem po kaflu; banita tylko gdy widoczny w mgle. Sprite'y bez zmian.
+  Stuknięcie w środek planszy wybrało kasztelana z paskiem rozkazów.
+- **Lokalizacja EN — domknięta.** Krytyczny brak przecinka w
+  `EN_PATTERNS` wywalał tłumaczenie każdego tekstu spoza słownika.
+  Audyt programowy wszystkich stringów: dopisano ~450 tłumaczeń
+  (decyzje, wydarzenia, odkrycia, endless/multiplayer, zasady, aria)
+  i wzorce komunikatów dynamicznych. Menu, HUD (EMBERDUST/SUBJECTS),
+  chip i pasek stawiania sprawdzone na żywo w EN.
+- **HUD — rozjazdy naprawione.** Etykiety zasobów mieszczą się
+  w kolumnach (bez ikon na telefonie, PL i EN), chip celu zostawia
+  kolumnę przyciskom kamery także w trybie stawiania, przyciski końca
+  misji są w normalnym przepływie i nie przykrywają celów.
+- Przebieg testu: misja 1 ukończona (wydarzenie + decyzja „Zapas dla
+  ludzi”), misja 2 ukończona (huta, cysterna, chaty, wydarzenie,
+  decyzja „Pieśń ciszy”), start misji 3, przełączenie EN w grze.
+  Bez błędów konsoli. Nadal bez fizycznego telefonu: realne FPS,
+  nagrzewanie, gesty pinch/twist i audio „na ucho” do sprawdzenia
+  na urządzeniu; misje 4–10, światy, Endless i multiplayer poza tą
+  rundą. Sprite'y i lektor bez zmian; nic nie publikowano na zewnątrz.
+
+## Runda pages10 — kampania EN po notatkach błędów (31.12.2026)
+
+Widok telefonu 390×844, wersja EN, dotykowe przyciski gry:
+misja 1 ukończona w 3:26 (2/3 gwiazdki, danina 40/40), decyzja
+kasztelana widoczna bez przewijania, jeden przycisk misji 2,
+odprawa misji 2 z celami. Misja 2: huta → cysterna → oranżeria
+→ chata, ukończona w 4:01 (3/3 gwiazdki, danina 100/50,
+żywność 49/80, morale 94%, maks. hałas 12%), bez zastoju daniny
+i kryzysu żywności. Duch huty/oranżerii stał z odstępem od brył,
+pasek mówił wprost o auto-drodze i trasie tragarzy, chip
+diagnozował etap daniny. Po misji 2 odprawa misji 3 i kamera
+całej mapy w kadrze ±45°. Bez błędów konsoli, bez poziomego
+przewijania. Nadal do sprawdzenia na fizycznym telefonie:
+FPS, nagrzewanie, pinch/twist i audio na ucho.
+
+## Runda pages11 (31.12.2026, ok. 14:20 CET)
+
+Widok telefonu 390×844: misja 1 (huta postawiona z paska, woda
+84→68, budulec 34→31, cel oranżerii), cała mapa kompasem, wolna
+gra z menu. Bez błędów konsoli. UWAGA 3 domknięta: mgła
+nieodkryta to ciepły popiół z dryfami i iskrami (alfa 255, teren
+nadal ukryty), kadr osady niżej i bliżej (zoom 2,8, środek 53%).
+Wydajność: teren, mgła i wypieczone klify/terytorium rysują tylko
+wycinek w kadrze; winieta atmosfery odpada przy rysowaniu >16 ms.
+Sprite'y i lektor bez zmian; fizyczny telefon nadal do sprawdzenia.
+
+
+## Runda pages12 — priorytety kampanii 3–10 (31.12.2026)
+
+Widok telefonu 390×844 w audycie/probe: menu pokazuje całą szerokość
+rdzenia osady bez uciętej wieży rosy; start misji 1 pokazuje osadę,
+ducha huty i pierścień sugerowanego miejsca między chipem celu
+a paskiem stawiania; kompas pokazuje całą mapę w bezpiecznym kadrze.
+Bez błędów konsoli i poziomego przewijania. Testy źródłowe/Node:
+składnia wszystkich modułów JS, złożone komunikaty EN auto-drogi,
+rywala, wody, głodu i hałasu. Nie rozegrano w tej rundzie pełnych
+misji 3–10; fizyczny telefon, FPS/nagrzewanie, pinch/twist i audio
+na ucho nadal wymagają sprawdzenia na urządzeniu. Sprite'y i lektor
+bez zmian; nic nie publikowano na zewnątrz.
+Licznik graczy/wizyt (Abacus, bez konta) dodany do menu; w audycie
+sieć zewnętrzna jest blokowana, więc linia statystyk ukrywa się
+po cichu — do potwierdzenia na publicznym linku.
+
+## Runda pages15 — notatki gry od zera (31.12.2026)
+
+Gra od zera na wersji GitHub Pages (misje 1–2 ukończone) dała listę
+usterek; naprawiono w tej rundzie, sprite'y i lektor bez zmian:
+
+- **Klik „Postaw”** — duch podążał za kursorem aż pod panel i lądował
+  w mgle, więc pierwszy klik tylko ratował ducha, a czerwony komunikat
+  zostawał. Wejście kursora na pasek stawiania przywraca ostatnie
+  dobre pole, komunikat błędu znika od razu po naprawie miejsca —
+  jeden klik buduje.
+- **Reset kampanii / następna misja** — skutki decyzji liczą się tylko
+  z misji przed bieżącą, więc stary zapis nie przecieka do powtórki
+  misji 1. „Następna misja” to bezpośredni następca ukończonej misji
+  (nie front kampanii — wcześniej powtórka misji 1 proponowała misję
+  11), menu proponuje front kampanii, a „🌳 Nowa kampania od zera”
+  jest na wierzchu panelu kampanii i czyści też autosave
+  i dziedziczenie światów. Decyzja podjęta wcześniej jest tak
+  oznaczona, nie wygląda na narzuconą.
+- **Liczby daniny** — nagłówek, cel misji, menu i podsumowanie
+  pokazują tę samą efektywną daninę (wcześniej 50 w nagłówku i 40
+  w celu). Żywność startowa nie przekracza pojemności (nie ma już
+  92/80), postęp celów pokazuje prawdę (57/40, nie przycięte 40/40).
+- **Układ pionowy** — zdublowane zakładki Kampania/Wolna gra usunięte
+  (zostają karty trybów), przyciski końca misji są przed wykresem
+  i statystykami, w portrecie tabletu canvas kończy się przy mapie,
+  a dock i panele wchodzą na ekran bez pustej przestrzeni.
+- **Napięcie misji** — kopanie i kroki na popielisku hałasują
+  wyraźnie mocniej (wcześniej maks. 2% i ryjowiec był dekoracją),
+  gwiazdki misji 1–2 są trudniejsze (7 minut; cisza 45%; spichlerze
+  55). Rozdziały kroniki nie wyskakują jeden po drugim, a modal
+  decyzji mówi wprost: jeden klik wybiera i stosuje skutki.
+  „Kasztelanie” to poprawny wołacz — bez zmian.
+
+## Runda pages16 — tryb termiczny telefonu (31.12.2026, praca w tle)
+
+Test sondą 390×844: kampania misja 1 (huta z paska „✓ Postaw”,
+tempo 2×, po ~40 s danina 15/40 i wydarzenie decyzyjne
+„Wędrowiec z popielisk” przed końcem misji, chip celu przeszedł
+na oranżerię), potem menu ☰ → Wolna gra → start z prowadzonym
+stawianiem huty. Bez błędów konsoli i poziomego przewijania.
+Sprite'y i lektor bez zmian; nic nie publikowano na zewnątrz.
+
+- **Tryb termiczny (`PERF_TIER`)** — gdy rysowanie na telefonie
+  trwale przekracza 14 ms (ok. 1,5 s, nie pojedyncza ciężka klatka
+  wypieku terenu), gra zdejmuje tylko dekoracje: pełnoekranową
+  winietę atmosfery, połowę cząstek (limit 56→28) i połowę
+  odświeżeń HUD (0,25→0,5 s). Powrót do pełnej jakości po ok. 3 s
+  rysowania poniżej 9 ms; obniżony wcześniej DPR nie wraca w górę.
+  Wcześniej winieta odpadała dopiero powyżej 16 ms, a HUD i cząstki
+  nie miały lżejszego trybu — telefon, który raz się nagrzał,
+  trzymał pełne obciążenie do końca sesji.
+- Usunięte martwe odwołanie do nieistniejącego przycisku ramki
+  (`btnBoxSel`); ramka wojska to nadal Shift+przeciąganie.
+- Wersja plików podniesiona do `pages16` we wszystkich linkach
+  CSS/JS (ochrona przed mieszanymi wersjami z cache telefonu).
+- Nadal do sprawdzenia na fizycznym telefonie: realne FPS,
+  nagrzewanie, pinch/twist i audio na ucho; misje 3–20 i rozrost
+  Endless poza tą rundą.
+
+## Runda pages17–18 — kompas, alokacje i przejście kampanii 1–20 PL/EN (31.12.2026, praca w tle)
+
+Test sondą 390×844: kampania misja 1 (huta z paska „✓ Postaw”,
+danina 15/40 po ~45 s, wydarzenie „Wędrowiec z popielisk” przed
+końcem misji, wybór zastosowany jednym klikiem), potem menu ☰ →
+Wolna gra (prowadzone stawianie huty, chip ostrzegł o żywności
+przed kryzysem). Bez błędów konsoli i poziomego przewijania.
+Sprite'y i lektor bez zmian; nic nie publikowano na zewnątrz.
+
+- **Kompas / cała mapa — naprawione.** Stuknięcie kompasu tuż po
+  zmianie UI (postawienie budynku, chip celu zmienił wysokość)
+  kadrowało na cache'u bezpiecznego prostokąta sprzed zmiany
+  (350 ms), więc plansza lądowała mała w środku pustego tła
+  i dopiero drugie stuknięcie pokazywało całą mapę w kadrze.
+  `camFit()` czyści teraz ten cache tak jak `camHome()` od dawna.
+  Uwaga: w sondzie pierwszy kadr po obrocie o 45° nadal jest węższy
+  niż po drugim stuknięciu — do dalszej diagnozy na urządzeniu.
+- **Mniej alokacji na telefonie.** Pętle bytów i kolejki budowy
+  w `draw()` nie tworzą już domknięcia (IIFE) na każdy byt
+  w każdej klatce — obsługa błędu warstwy wydzielona do
+  `layerError()`, izolacja błędów bez zmian. Lista kluczy stanu
+  w `draw()`, grupy ticku symulacji (`stepSim`) i grupy migawki
+  interpolacji (`snapshotMovers`) to reużywane tablice zamiast
+  nowych 60–180×/s; mniej pracy dla GC w środku rysowania.
+- Wersja plików podniesiona do `pages18` we wszystkich linkach
+  CSS/JS (ochrona przed mieszanymi wersjami z cache telefonu).
+- Nadal do sprawdzenia na fizycznym telefonie: realne FPS,
+  nagrzewanie, pinch/twist i audio na ucho; misje 3–20 i rozrost
+  Endless poza tą rundą.
+
+- **Przejście kampanii 1–20 PL/EN (harness Node + sonda).** Wszystkie
+  20 misji: start, prowadzone postawienie huty i 240 s symulacji —
+  danina płynie w każdej, bez softlocka i błędów; domknięcie celów
+  → ekran końca → decyzja po misji → wybór działa 1–19, finał m20
+  bez decyzji. Wydarzenia w misjach m1–m20 wyzwalają się i stosują
+  skutki; zagadki m11–m20: zła odpowiedź nie przesuwa kroku, dobre
+  rozwiązują i zaliczają cel; budynki światów mają dobre miejsca
+  i stawiają się, jednostki światów są dostępne w koszarach.
+  Graf odblokowań, mapy, tryby, postacie, sprite'y, filmy intro
+  i lektor PL/EN światów kompletne.
+- **EN — naprawione braki z przejścia:** decyzja po m5 („Warsztaty
+  seniora” + opis), po m8 (opis świątyni), po m9 (cały tekst
+  i etykiety reputacji Seniora/Talu), wydarzenia m4/m8 (opisy opcji)
+  oraz budynki Fontanna seniora, Warsztat tragarzy i Pomnik seniora
+  pokazywały polski tekst albo połowiczne tłumaczenie. Po poprawce
+  audyt stringów kampanii/decyzji/wydarzeń/zagadek/budynków nie
+  znajduje polskich znaków w wersji EN.
+
+## Runda pages19 — kompas po obrocie, długa gra i anty-irytacje (31.12.2026, praca w tle)
+
+Diagnoza kompasu liczbowo (harness Node, geometria telefonu
+390×844): kotwica obrotu w `updateCam()` dopisywała własny przesuw
+do celu `camFit()`, więc pierwsze stuknięcie kompasu po obrocie
+lądowało przesunięte o 74–121 px (plansza przycięta z boku),
+a dopiero drugie — przy ustalonym kącie — kadrowało idealnie.
+Naprawa: programowy cel kamery (`camFit`, `centerCam`) jest
+blokowany przed kotwicą do ustalenia sprężyn; ręczny obrót/pan/zoom
+sam zdejmuje blokadę. Fit wybiera kąt spośród najbliższej
+orientacji kardynalnej i ±45° od niej (po obrocie o 180° plansza
+nie obraca się z powrotem do północy), przy remisie zoomu wygrywa
+kąt bliższy bieżącemu. Harness: obrót 0°→45°→…→360°, fit#1 ==
+fit#2 co do piksela (kąt, zoom, bbox), ręczny obrót dalej trzyma
+środek. Sonda 390×844: misja 1, huta z paska „✓ Postaw” (woda
+84→68, budulec 34→31), obrót ⟳ o 45° i do 90°, kompas za każdym
+razem od razu cała mapa w kadrze, kadr po 1. i 2. stuknięciu
+identyczny, własne budynki jasne nad mgłą, bez czarnej planszy.
+Zapis → przeładowanie → „Kontynuuj zapis” przywróciło misję
+z hutą i celem oranżerii; wolna gra i przełączenie EN w grze
+(HUD/chip/pasek po angielsku) OK. Bez błędów konsoli i poziomego
+przewijania; audyt artefaktu pass.
+
+Długa gra harnessem Node (bot ekonomii, krok 1/60): wolna gra
+standard+AI wygrana w 606 s (5 najazdów, ryjowiec stir/hunt),
+Endless seed tharune-7 900 s + 300 s po wczytaniu zapisu (etap 2,
+chunk 48→62 pól, 10 najazdów, zapis 65 kB, wczytanie identyczne),
+kampania m1 ukończona w 151 s. Tablice z limitami trzymają się
+(history 240, parts ≤57, floats ≤6, commandLog, pulses); brak
+wycieków i soft-locków ekonomii — kryzysy wody/żywności mają
+ostrzeżenia z ETA w HUD (bot celowo przeinwestował w chaty:
+żywność 0 przez ~3 min, gra toczyła się dalej). Koszt ticku
+rósł w późnej grze: 60 s symulacji 2,7 s → 9–10 s w Node (vm);
+profil CPU: `resolveBuildingCollision` 36%, `followPath` 21%,
+`advanceGait` 8%, `inTerritory` 4%.
+
+Anty-irytacje (bez zmian balansu, sprite'ów i lektora):
+- wybór budynku: `ghostCandidates` 165→~11 ms, skład 45→~11 ms
+  (pole odległości auto-drogi 5,4→0,35 ms, walidacja kandydatów
+  na wspólnym polu, pełny BFS tylko gdy trasa przecina footprint);
+  kandydaci, trasy auto-drogi i trasę do pola identyczne przed/po
+  (snapshot porównawczy);
+- odcisk stanu planu cache'owany na wersjach (0,55→0,003 ms),
+  cache planów jako słownik, walidacja pierścieni miejsc tylko
+  przy zmianie stanu (nie co klatkę);
+- późny tick Endless ~25% tańszy (60 s symulacji 9,5→7,4 s
+  w harnessie): kolizje z wczesnym odrzucaniem, geometria
+  `followPath` w reużywanych buforach, omijanie bez concat listy
+  ludzi, separacja na reużywanej liście, `cargoMass` bez
+  obiektu-słownika; stan symulacji po 300 s identyczny co do
+  pozycji ludzików i ekonomii.
+- Wersja plików `pages19` we wszystkich linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie (harness Node zawyża koszt wywołań), gesty
+  pinch/twist, audio i lektor na ucho. Nic nie publikowano
+  na zewnątrz.
+- Sonda 390×844 (pages20): menu z mapą jako bohaterem i malowanymi
+  sprite'ami (bez czarnej planszy), start misji 1 z chipem celu
+  i duchem huty, postawienie huty (`✓ Postaw`, kolejka budowy),
+  obrót kamery przyciskami, przeładowanie → `▶ Kontynuuj zapis`
+  wraca do gry, EN w grze (menu pauzy i HUD po angielsku), import
+  kodu `ZAR1.tharune-7.lenno.standard.none.1.50.300` w opcjach
+  Endless i start gry z duchem; 0 błędów konsoli, brak poziomego
+  przewijania. Najazdu i przycisku `⚔ Do broni` nie wymuszano
+  w sondzie (pierwszy najazd po kilku minutach gry) — obrona
+  jednym stuknięciem jest potwierdzona harnessem Node, nie kadrem
+  z telefonu. Chip ducha dodano po sondzie, bo dopisek przy daninie
+  był ukryty przez CSS `.res .sub`.
+- Wersja plików `pages20` we wszystkich linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho,
+  GitHub Pages. Nic nie publikowano na zewnątrz.
+
+## Runda pages21 — wydajność późnej gry i kamery (01.01.2027, praca w tle)
+
+Bez zmian balansu, sprite'ów i lektora; nic nie publikowano na zewnątrz.
+
+- **Siatka kolizji budynków (`09-units.js`).** `resolveBuildingCollision`
+  była najgorętszą funkcją symulacji późnej gry (36% CPU w profilu
+  harnessu pages19), bo każdy ludzik co tick skanował wszystkie
+  budynki. Budynki trafiają teraz do komórek 4×4 pola poszerzonych
+  o zasięg wypchnięcia (odbudowa tylko po zmianie listy budynków:
+  `_bldVersion`/długość/nowa gra, także po chunkach endless),
+  ludzik sprawdza tylko swoją komórkę, kolejność kandydatów jak
+  w `S.buildings`. Harness porównawczy (losowe gęste osady,
+  ludziki w bryłach i na krawędziach, 8 ticków dryfu): różnica
+  pozycji/prędkości/przechyłów względem pełnego skanu = 0.
+  Benchmark Node: 60 tys. wywołań przy 56 budynkach 13,9 → 2,8 ms
+  (~5×; harness zawyża koszt wywołań, kierunek jest miarodajny).
+- **Kamera bez alokacji co klatkę (`13-input-camera.js`).**
+  `zoomMin()` wołane co klatkę przez sprężynę zooma liczyło trzy
+  bboxy planszy z tablicami narożników; teraz `wholeMapFitZoom`
+  ma cache na kluczu (ćwiartka obrotu, rozmiar planszy, bezpieczny
+  prostokąt — zmiana chipa/paska unieważnia klucz), a `mapBBoxAt`
+  liczy bbox analitycznie z rzutu izometrycznego, bez podmieniania
+  `cam.angle`. Zgodność ze starym liczeniem narożników: błąd
+  maks. 4,6e-13 dla kątów co 5° i plansz 48×34…76×58 (harness).
+  Kadr „całej mapy” i granice kamery bez zmian.
+- **Pętla główna (`21-main-loop.js`).** Elementy nakładek
+  cache'owane (wcześniej `getElementById` ×9 + tablica i domknięcie
+  co klatkę); migawka interpolacji pomijana w pauzie/po końcu gry,
+  gdzie alpha=1 i lista nie była używana.
+- Wersja plików `pages21` we wszystkich linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho.
+
+## Runda pages22 — followPath/advanceGait/inTerritory (01.01.2027, praca w tle)
+
+Bez zmian balansu, sprite'ów i lektora; nic nie publikowano na zewnątrz.
+
+- **Profil CPU po pages21** (harness Node, bot ekonomii, wolna gra
+  standard+AI 0–600 s, self-time): `followPath` 26,6%, `advanceGait`
+  6,7%, `inTerritory` 2,4%. Poza zakresem rundy, do rozważenia dalej:
+  `collisionCandidates` 11,4% (siatka pages21; harness vm zawyża
+  koszt zmiennych globalnych, kierunek miarodajny, nie telefon).
+- **`followPath` (`09-units.js`).** Geometria trasy liczona tylko do
+  punktu, za którym dalsze punkty nie wpływają na tick: profil
+  zakrętów patrzy 2,6 pola, punkt sterowania ≤0,8, a hamowanie do
+  celu przestaje ograniczać prędkość, gdy vStop(remaining)≥vmax
+  (próg + zapas 0,25 pola; powyżej min(vmax,vStop)=vmax niezależnie
+  od dokładnej reszty trasy). Długie trasy tragarzy nie kosztują już
+  geometrii wszystkich punktów co tick. Do tego inline `dist`/`clamp`,
+  sprężyny sylwetki rozwinięte inline (te same wzory, bez wywołań
+  przez klucze tekstowe), omijanie z odrzucaniem pudełkowym i
+  lokalnymi współrzędnymi ciała.
+- **`advanceGait` (`09-units.js`).** `cargoMass` raz na wywołanie,
+  inline `clamp`, `exp(-dt*9)` cache'owane na dt (ta sama wartość).
+- **`inTerritory` (`11-ai-combat.js`).** Cache budynków terytorium
+  (środek + r²) w domknięciu, odbudowa tylko po zmianie budynków
+  (identyczność tablicy/`_bldVersion`/długość); `built` sprawdzane
+  na żywo. Wariant cache w zmiennych globalnych był w harnessie
+  wolniejszy od starego skanu — wycofany na rzecz domknięcia.
+  Mikrobenchmark (późna gra, 200 tys. wywołań): 1322 → 95 ms (~14×,
+  harness), 0 niezgodności ze starą implementacją.
+- **Identyczność stanu:** digest symulacji (pozycje/prędkości/fazy/
+  ładunki ludzi, budynki, zasoby, statystyki) po 420 i 600 s wolnej
+  gry identyczny co do bitu przed/po. Okno późnej gry 420–600 s
+  symulacji: 14,3 → 11,9 s w harnessie (~17% taniej; liczby
+  harnessu, nie telefoniczne).
+- **Długa symulacja harnessem:** kampania m1 wygrana w 145 s, m2
+  w 140 s (bot, cele done), wolna gra standard+AI wygrana w 656 s
+  (5 najazdów), Endless seed tharune-7: etap 2 i chunk 48→62 pól,
+  zapis 49 kB → wczytanie digest identyczny, dalsze 300 s bez
+  soft-locka (bot ostatecznie wysuszył lenno — porażka ekonomii
+  bota, nie zawieszenie). Zapis/wczytanie wolnej gry po 420 s też
+  digest identyczny i ten sam wynik po kolejnych 180 s.
+- **Sonda 390×844:** menu z mapą bohaterem i malowanymi sprite'ami,
+  misja 1 (chip celu, duch huty, `✓ Postaw`: woda 84→76 po dostawie
+  beczki, budulec 34→31, chip „w budowie”), obrót kamery ×2, kompas
+  od razu cała mapa w kadrze i identyczny kadr po 2. stuknięciu,
+  własne budynki/ludzie jasne nad mgłą, przeładowanie →
+  „Kontynuuj zapis” wraca do misji z gotową hutą i celem oranżerii,
+  EN w grze (menu, HUD, chip, pasek), wolna gra i Endless startują
+  z duchem huty. Misji 2 w tej rundzie nie sondowano (świeży profil
+  kampanii ją blokował; harness sondy nie zastępuje) — sonda misji 2
+  domknięta osobno w sekcji „Domknięcie pages22” poniżej.
+  0 błędów konsoli, brak poziomego
+  przewijania (audyt: overflow 0 px), audyt artefaktu pass.
+- Wersja plików `pages22` we wszystkich 33 linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho.
+
+## Domknięcie pages22 — sonda misji 2 (01.01.2027, praca w tle)
+
+Sonda 390×844, kampania misja 2 „Dolina rosy”. Profil sondy odblokowano
+bez zmiany logiki gry dla gracza: sonda audytu nie wstrzykuje
+localStorage, więc misję 1 ukończono w samej sondzie (huta, oranżeria,
+wydarzenie „Wędrowiec z popielisk”, danina 40/40 w 2:30, 2 gwiazdki,
+decyzja „Zapas dla ludzi”) — zapis kampanii sondy ma ukończoną misję 1,
+jak planowany profil testowy. Start misji 2 z menu kampanii
+(„Więcej opcji” → odprawa misji 2 → „▶ Rozpocznij misję”): mapa
+bohaterem z malowanymi sprite'ami, bez czarnej planszy, chip celu
+„Zbuduj hutę żaropyłu przy drodze”, duch huty z pierścieniem
+i paskiem „✓ Postaw / ⟳ Inne / ✕ Zakończ” (16 wody, 3 budulca, trasa
+tragarzy 4 pól; start: woda 96/140, danina 0/50, żywność 68/80,
+budulec 40 — skutek decyzji). Po „✓ Postaw” koszt pobrany
+(budulec 40→37, woda 96→88 po dostawie beczki), chip przeszedł na cel
+misji 2 „Zbuduj cysternę (0/1)”, danina zaczęła płynąć (5/50).
+Obrót kamery ⟳ o 45° działa, kompas od razu pokazuje całą mapę
+w kadrze (drugie stuknięcie ten sam kadr), własne budynki i ludzie
+jaśni nad mgłą wojny. Zero błędów konsoli we wszystkich krokach,
+brak poziomego przewijania (audyt: overflow 0 px).
+
+- **Błąd UI wykryty sondą — naprawiony.** W rozwiniętych opcjach menu
+  kampanii (`body.start-more`) panel kampanii był elastyczny
+  (`flex:1; min-height:0; overflow:hidden`), więc karta misji 2
+  z rzędem „Misje kampanii / Drzewo decyzji” i „Nowa kampania od zera”
+  nie mieściła się w przydzielonej wysokości: przyciski odprawy
+  „▶ Rozpocznij misję” i samouczka wylewały się pod karty trybów
+  i były częściowo przykryte (tekst ucięty). Poprawka minimalna
+  w `05-mobile-final.css`: w `start-more` panel kampanii i karta misji
+  biorą naturalną wysokość (`flex:none`), przewija się cały arkusz,
+  lista misji zachowuje własny limit 46dvh i scroll. Po poprawce
+  sonda powtórzona: odprawa misji 2 w całości (cele główne
+  i dodatkowe, przyciski nad kartami trybów, bez nakładki), start
+  misji 2, duch huty i „✓ Postaw”, chip cysterny, obrót kamery
+  i kompas/cała mapa — wszystko jak wyżej, zero błędów konsoli.
+- Wersja plików podniesiona do `pages23` we wszystkich 33 linkach
+  CSS/JS (poprawka UI; ochrona przed mieszanymi wersjami z cache).
+- Bez zmian balansu, sprite'ów i lektora; nic nie publikowano
+  na zewnątrz.
+- **Fizyczny telefon Mar nadal niepotwierdzony:** realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho oraz
+  zachowanie w webview/GitHub Pages wymagają sprawdzenia na
+  urządzeniu.
+
+## Runda pages24 — collisionCandidates w domknięciu (01.01.2027, praca w tle)
+
+Bez zmian balansu, sprite'ów i lektora; nic nie publikowano na zewnątrz.
+
+- **Profil potwierdzony przed zmianą** (harness Node, bot ekonomii,
+  wolna gra standard+AI 0–600 s, self-time): `followPath` 24,2%,
+  `collisionCandidates` 10,0% (poprzedni profil pages22: 11,4%).
+- **`collisionCandidates` (`09-units.js`).** Stan siatki kolizji
+  budynków przeniesiony ze zmiennych globalnych (`_coll*`) do
+  domknięcia — ten sam zabieg co cache `inTerritory` w pages22.
+  Funkcja wołana jest dla każdego ludzika co tick (ruch + separacja
+  ciał), a jej robota to jeden odczyt komórki; resztę kosztu robiło
+  kilkanaście odczytów zmiennych globalnych na wywołanie. Globalne
+  zostają tylko `S`, `GW`, `GH`, `_bldVersion`, czytane raz do
+  zmiennych lokalnych. Siatka 4×4, zakresy komórek i kolejność
+  kandydatów bez zmian.
+- **Równoważność:** test porównawczy względem pełnego skanu
+  (gęste losowe osady 56 budynków, ludziki w bryłach/na krawędziach/
+  poza mapą, 8 ticków dryfu): różnica pozycji/prędkości/przechyłów
+  = 0. Digest symulacji wolnej gry (pozycje/prędkości/fazy/ładunki
+  ludzi, budynki, zasoby, statystyki) po 420 i 600 s identyczny co
+  do bitu przed/po.
+- **Liczby harnessu (nie telefoniczne; vm zawyża koszt zmiennych
+  globalnych, kierunek miarodajny):** mikrobenchmark 550 tys.
+  wywołań przy 56 budynkach: `collisionCandidates` 2037 → 556 ms
+  (~3,7×), całe `resolveBuildingCollision` 2259 → 823 ms (~2,7×).
+  Profil po zmianie: `collisionCandidates` 10,0% → 2,9% self-time.
+  Okno późnej gry 420–600 s: 6,6 → 6,0 s w harnessie.
+- **Długa symulacja harnessem:** kampania m1 wygrana w 144 s
+  (40/40), m2 w 137 s (50/50); wolna gra standard+AI 900 s bez
+  zawieszenia (29 budynków, 18 tragarzy, 21 najazdów, danina 70/100
+  — bot nie domknął wyścigu); Endless seed tharune-7: zapis 27 kB
+  po 150 s → wczytanie digest identyczny, etap 2 i chunk 48→62 pól
+  (danina etapu wymuszona w harnessie), zapis po chunku 31 kB →
+  wczytanie digest identyczny, dalsze 180 s bez soft-locka. Zapis
+  wolnej gry po 420 s (46 kB) też digest identyczny po wczytaniu.
+  Uwaga: w osobnym biegu Endless bez wymuszenia etapu bot wysuszył
+  lenno w 235 s (porażka ekonomii bota, nie zawieszenie).
+- **Sonda 390×844 (emulator, NIE fizyczny telefon Mar):** menu
+  z mapą bohaterem i malowanymi sprite'ami; misja 1 (świeży profil
+  sondy — misja 3 zablokowana, więc sondowano misję 1; kampanię
+  m1/m2 potwierdza harness): chip celu, duch huty, `✓ Postaw`
+  (woda 84→68, budulec 34→31, fundament, chip „w budowie”, huta
+  gotowa, danina płynie 5→15/40), obrót kamery przyciskiem ⟳,
+  kompas od razu cała mapa w kadrze i ten sam kadr po 2.
+  stuknięciu, własne budynki/ludzie jaśni nad mgłą, menu ☰
+  i powrót, przeładowanie → „Kontynuuj zapis” wraca do misji
+  z gotową hutą i chipem oranżerii, EN w grze (menu, HUD, chip,
+  pasek budowy), wolna gra i Endless startują z duchem huty.
+  Modal wydarzenia „Wędrowiec z popielisk” (EN) pojawił się
+  w trakcie sondy i działa. Zero błędów konsoli we wszystkich
+  krokach, brak poziomego przewijania (audyt: overflow 0 px),
+  audyt artefaktu pass. Błędu UI w tej rundzie nie wykryto.
+- Wersja plików `pages24` we wszystkich 33 linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho,
+  czarna plansza GitHub Pages. Nic nie publikowano na zewnątrz.
+
+## Runda pages25 — alokacje rzutu i mgły (01.01.2027, praca w tle)
+
+Bez zmian balansu, sprite'ów i lektora; nic nie publikowano na zewnątrz.
+
+- **Rzut izometryczny bez tablic (`13-input-camera.js`).**
+  `viewDepth` i `iso` liczyły u/v przez `rotUV`, czyli dwie
+  tablice na wywołanie, a rysunek woła je dla każdego bytu,
+  propa i kafla w każdej klatce. Teraz u/v liczą się
+  w zmiennych lokalnych, a nowe `isoInto(x,y,out)` pisze do
+  reużywanego punktu wywołującego. Te same wzory — test
+  porównawczy starych i nowych formuł dla kątów co ~6,5°
+  i siatki punktów: 0 różnic co do bitu. Mikrobenchmark Node
+  (liczby harnessu, nie telefoniczne): `iso` 2 mln wywołań
+  73→33 ms, `inView` 76→42 ms.
+- **Culling, mgła i zajętość pól (`20-render-draw.js`,
+  `20b-fog-exploration.js`).** `inView` i prostokąty mgły
+  używają `isoInto` z reużywanymi punktami; test mgły na
+  sylwetce budynku nie buduje już tablicy narożników, dwóch
+  `.map` i `Math.max.apply` na budynek co klatkę, wiersze
+  próbki mgły to stała tablica. Zajęte kafle to `Set` kluczy
+  liczbowych (y*256+x) zamiast kluczy tekstowych 'x,y'
+  budowanych dla każdego pola budynku co klatkę, a propy
+  sprawdzają drogę siatką `isRoad` (Uint8Array) zamiast
+  `S.roads['x,y']`. Separacja ciał (`09-units.js`) reużywa
+  tablicę grup zamiast alokować ją co tick symulacji.
+- **Harness Node (bot ekonomii, krok 1/60):** kampania m1
+  wygrana w 131 s (40/40), wolna gra standard+AI 600 s bez
+  zawieszenia (danina 80/100, 5 najazdów, skradzione 25),
+  autosave po 300 s wolnej gry 22,4 kB → wczytanie digest
+  identyczny. Digest symulacji (pozycje/prędkości/fazy/
+  ładunki ludzi, budynki, zasoby, statystyki) po misji 1,
+  po 300 i 600 s wolnej gry identyczny co do bitu przed/po.
+- **Sonda 390×844 (emulator, NIE fizyczny telefon Mar):**
+  menu z mapą bohaterem i malowanymi sprite'ami, misja 1
+  (chip celu, duch huty, `✓ Postaw`: woda 84→68, budulec
+  34→31, chip „w budowie”), kompas od razu cała mapa
+  w kadrze, własne budynki/ludzie jaśni nad mgłą, menu ☰ →
+  wolna gra startuje z duchem huty, przeładowanie →
+  „Kontynuuj zapis” wraca do gry. Zero błędów konsoli,
+  brak poziomego przewijania (audyt: overflow 0 px),
+  audyt artefaktu pass.
+- Wersja plików `pages25` we wszystkich 33 linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho,
+  czarna plansza GitHub Pages. Nic nie publikowano na zewnątrz.
+
+## Runda pages26 — podglądy map w menu i przeliczenia efektów (01.01.2027, praca w tle)
+
+Bez zmian balansu, sprite'ów i lektora; nic nie publikowano na zewnątrz.
+
+- **Podglądy plansz (`15-ui-menu-save-narrator.js`).** Każde
+  `buildSelectors()` regenerowało teren wszystkich 20 plansz
+  (`genTerrain` ×20) i ustawiało `terrainDirty` — przy ładowaniu
+  strony kilka razy (moduły 15/25/26), przy każdym kliku opcji
+  i po misji, także w zakładce kampanii, gdzie siatka plansz jest
+  ukryta. Teraz podgląd rysuje się raz na planszę do canvasu
+  128×92 i kopiuje przez `drawImage`; w zakładce kampanii nie
+  rysuje się wcale, a pierwsze otwarcie wolnej gry generuje
+  podglądy progresywnie (6 od razu, reszta w porcjach między
+  klatkami, kolejka pauzuje po starcie gry). Harness Node:
+  `buildSelectors` w zakładce kampanii 1160 → 48 ms, powtórne
+  otwarcie wolnej gry 1146 → 31 ms (liczby harnessu vm, nie
+  telefoniczne; kierunek miarodajny).
+- **`isRock`/`isSand` (`05-world-terrain.js`)** — granice planszy
+  inline zamiast wywołania `inMap` (profil: `inMap` ~4%
+  self-time symulacji); wynik identyczny co do bitu.
+- **Przeliczenia efektów (`06`, `24`, `25`).** `bldFx`,
+  `gateSynergy` i `discoveryFx` (przeliczane co 0,5 s gry)
+  bez `forEach`/`some`/`Object.keys` na budynek: pętle for,
+  cache'owane listy kluczy fx i płaska lista limitów; pełny
+  łańcuch broni liczony jednym skanem zamiast budowania listy
+  etapów pod UI. Kolejność dodawania ta sama — sumy identyczne.
+- **Harness Node (bot ekonomii, krok 1/60):** kampania m1
+  wygrana w 159 s (40/40), m2 w 153 s (50/50), wolna gra
+  standard+AI wygrana w 503 s (100/100, 16 najazdów), Endless
+  seed tharune-7 300 s bez zawieszenia, autosave 35 kB →
+  wczytanie digest identyczny. Digest symulacji po m1, m2
+  i wolnej grze identyczny co do bitu przed/po.
+- Wersja plików `pages26` we wszystkich 33 linkach CSS/JS.
+- Nadal do sprawdzenia na fizycznym telefonie Mar: realne FPS
+  i nagrzewanie, gesty pinch/twist, audio i lektor na ucho,
+  czarna plansza GitHub Pages. Nic nie publikowano na zewnątrz.
+- **Sonda 390×844 (emulator, NIE fizyczny telefon Mar):** menu
+  z mapą bohaterem i malowanymi sprite'ami, karta Wolna gra →
+  „Więcej opcji” pokazuje siatkę plansz z podglądami terenu,
+  start wolnej gry z duchem huty, `✓ Postaw` (budulec 34→31,
+  huta w budowie 39%, chip przeszedł na oranżerię). Zero błędów
+  konsoli, brak poziomego przewijania (audyt: overflow 0 px),
+  audyt artefaktu pass.
+
+## Runda pages27 (2027-01-01, emulator/harness — NIE fizyczny telefon Mar)
+
+Pięć usterek z testu kampanii 1–20 sprawdzono w kodzie i w działającej
+grze przed naprawą; naprawiono tylko istniejące:
+
+- (a) Dymek zostawał po zamknięciu menu ☰, zmianie narzędzia i otwarciu
+  szuflady — naprawione (chowa się przy dotknięciu innego elementu,
+  otwarciu menu/szuflady/arkusza budowy i zmianie narzędzia).
+- (b) Decyzja reagowała podwójnie na dwuklik (reputacja +2 zamiast +1)
+  — naprawione (idempotentna decyzja, opcje gasną po wyborze).
+- (c) Zagadka misji 11 była ~1800 px pod krawędzią szuflady (panel na
+  końcu karty Bramy) — naprawione (góra karty, skrót rozwija szufladę
+  i przewija do zagadki; na 390×844 panel 232–588 px w szufladzie
+  107–782 px, wszystkie odpowiedzi widoczne, overflow X 0 px).
+- (d) Sprzeczny podgląd budowy — nie istniała: duch, komunikat i
+  `✓ Postaw` zgodne co do pola (12,10) i dozwoloności, także po obrocie
+  kamery i po spadku wody poniżej kosztu (pasek: stan `bad`, przycisk
+  „⟳ Znajdź dobre miejsce”); budynek stanął dokładnie na polu ducha.
+- (e) Restart misji i Kontynuuj działały (świeży start: t=0, 3 budynki,
+  autosave skasowany; Kontynuuj wczytał zapis misji 11 z wodą 47), ale
+  „Graj” w wolnej grze przy tej samej konfiguracji wznawiało starą grę
+  (t=123, woda 33) — naprawione (zawsze nowa gra: t=0, woda 84).
+
+Harness symulacji (bot ekonomii, krok 1/60): kampania m1 wygrana
+w 183 s (40/40), m2 w 230 s (55/55 z decyzjami), wolna gra
+standard+AI 300 s bez zawieszenia (żaropył 10/100, 15 budynków),
+autosave → wczytanie digest identyczny (529 znaków). Sonda 390×844:
+menu z mapą bohaterem, start misji 1, duch huty, obrót kamery bez
+zmiany pola ducha, `✓ Postaw` stawia hutę na polu ducha, menu ☰
+otwarte i zamknięte, zagadka misji 11 w całości na ekranie,
+przeładowanie i Kontynuuj. Zero błędów konsoli (poza offline
+fontami w sandboxie), overflow 0 px. Wersja plików `pages27`
+we wszystkich 33 linkach CSS/JS. FPS, nagrzewanie, gesty i audio
+na fizycznym telefonie Mar nadal niepotwierdzone. Nic nie
+publikowano na zewnątrz.

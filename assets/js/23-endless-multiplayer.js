@@ -267,7 +267,8 @@ function endlessStageComplete(playerWon,reason){
     log('♾ Rywal domknął etap '+e.stage+' pierwszy! Podatek karawany: −'+tax+
       ' żaropyłu. Gra toczy się dalej — następny etap jest twój.',true);
     narrateEndless('rivalStage');
-    if(S.raidsOn) spawnRaider(0);
+    if(S.raidsOn) announceRaiders([spawnRaider(0)],
+      '⚠ Banici idą po składy po etapie rywala — ⚔ Do broni!');
   }
   e.stage++;
   S.goal=oldGoal+step;
@@ -311,10 +312,9 @@ function endlessDirectorEvent(){
       else { S.stone+=18; log('⚖ Karawana Gildii: +18 budulca z kamieniołomów seniora.'); }
     }},
     {id:'scouts', w:S.raidsOn?(style==='obronny'?1.2:2.6):0, run:function(){
-      var n=1+Math.min(3,Math.floor(e.stage/2));
-      for(var i=0;i<n;i++) spawnRaider(i);
-      S.warnBanner={txt:'⚠ Zwiadowcy Seweryna idą po składy — dyrektor SI testuje obronę',
-        at:S.lastAttack||[9,8],until:S.t+12};
+      var n=1+Math.min(3,Math.floor(e.stage/2)), spawnedD=[];
+      for(var i=0;i<n;i++) spawnedD.push(spawnRaider(i));
+      announceRaiders(spawnedD,'⚠ Zwiadowcy Seweryna ('+n+') idą po składy — ⚔ Do broni!');
       log('♞ Zwiadowcy Seweryna ('+n+') wychodzą z mgły po składy!',true);
       narrateEndless('director');
     }},
@@ -345,7 +345,8 @@ function endlessDirectorEvent(){
         log('◉ Talu śpiewa przez bramę: hałas −24%, morale +5. Sojusznik odpowiada na rezonans.'); }
       else { S.noise=clamp(S.noise+16,0,100);
         log('◉ Brama przyciąga uwagę: hałas +16%, zwiadowcy Seweryna znają adres lenna.',true);
-        if(S.raidsOn) spawnRaider(0); }
+        if(S.raidsOn) announceRaiders([spawnRaider(0)],
+          '⚠ Zwiadowcy Seweryna idą po składy przez bramę — ⚔ Do broni!'); }
     }},
     {id:'storm', w:S.water<34?2.6:1, run:function(){
       S.water=Math.min(waterCap(),S.water+16);
@@ -375,7 +376,8 @@ var ENDLESS_DECISIONS={
           {label:'Pełne racje: −14 wody, +6 morale',run:function(){ S.water=Math.max(1,S.water-14); S.morale=clamp(S.morale+6,0,100); return 'Pełne racje. Ludzie piją, morale rośnie, cysterna maleje.'; }}]},
   toll:{title:'♞ Myto Seweryna',text:'Posłaniec banitów: „Pięć żaropyłu myta, a popieliska będą spokojne. Albo przyjdą po składy.”',
     opts:[{label:'Zapłać myto: −5 żaropyłu, cisza na popielisku',run:function(){ S.spice=Math.max(0,S.spice-5); S.noise=Math.max(0,S.noise-20); return 'Myto zapłacone. Banici znikają w popiele.'; }},
-          {label:'Odmów: banici przyjdą, garnizon do broni',run:function(){ if(S.raidsOn){ spawnRaider(0); spawnRaider(1); } return 'Odmowa! Banici idą po składy — wieża i wojsko, do broni.'; }}]},
+          {label:'Odmów: banici przyjdą, garnizon do broni',run:function(){ if(S.raidsOn) announceRaiders([spawnRaider(0),spawnRaider(1)],
+      '⚠ Banici idą po myto — ⚔ Do broni!'); return 'Odmowa! Banici idą po składy — wieża i wojsko, do broni.'; }}]},
   echo:{title:'◉ Pieśń Talu',text:'Echo spod popiołu układa się w dwie melodie: ciszy albo odwagi. Którą zaśpiewają twoi ludzie?',
     opts:[{label:'Pieśń ciszy: hałas −35%',run:function(){ S.noise=Math.max(0,S.noise-35); return 'Pieśń ciszy niesie się po popieliskach. Ryjowiec śpi głębiej.'; }},
           {label:'Pieśń odwagi: +10 morale',run:function(){ S.morale=clamp(S.morale+10,0,100); return 'Pieśń odwagi. Tragarze idą szybciej, głowy wyżej.'; }}]}
@@ -469,8 +471,14 @@ function parseShareCode(txt){
      jak w polu seeda — kod ze znacznikami HTML jest odrzucany */
   if(!/^[A-Za-z0-9_-]{1,24}$/.test(p[1])) return null;
   if(!SCENARIOS[p[2]]||!MODES[p[3]]||!OPPONENTS[p[4]]) return null;
-  var stage=parseInt(p[5],10), spice=parseInt(p[6],10), t=parseInt(p[7],10);
-  if(!(stage>=1)||!(spice>=0)||!(t>=0)) return null;
+  /* liczby ściśle całkowite i w granicach prawdziwej gry: dawniej
+     parseInt przyjmował „5x” jako 5, a etap 999999 i żaropył
+     999999999 w 1 s robiły ducha nie do dogonienia i psuły panel */
+  if(!/^\d{1,3}$/.test(p[5])||!/^\d{1,6}$/.test(p[6])||!/^\d{1,7}$/.test(p[7]))
+    return null;
+  var stage=+p[5], spice=+p[6], t=+p[7];
+  if(stage<1||stage>99||spice>100000||t>604800) return null;
+  if(spice>0&&t<20) return null; /* tempo ducha liczy się od 20 s */
   return {seed:p[1],scenario:p[2],mode:p[3],opponent:p[4],
           stage:stage,spice:spice,t:t};
 }
@@ -478,6 +486,11 @@ function refreshEndlessPanel(force){
   var box=document.getElementById('endlessInfo');
   if(!box) return;
   if(!S||!S.endless){ box.hidden=true; return; }
+  /* panel schowany w szufladzie nie buduje HTML co sekundę: na
+     telefonie to stringi i map/filter frakcji w tle gry, a decyzja
+     dyrektora i tak ogłasza się banerem i dziennikiem */
+  if(!force&&window.innerWidth<=700&&
+     !document.body.classList.contains('side-open')) return;
   box.hidden=false;
   var e=S.endless;
   if(!chosenSeed) chosenSeed=e.seed; /* losowy seed wraca do menu i kodu */
@@ -501,7 +514,11 @@ function refreshEndlessPanel(force){
     'Danina etapu: '+S.spice+'/'+S.goal+
     (S.opponent!=='none'?' · rywal: '+Math.floor(S.rival.spice)+'/'+S.goal:'')+'<br>'+
     '👻 Duch rywala: '+ghost+' żaropyłu — '+(ahead?'prowadzisz o '+(S.spice-ghost):'duch prowadzi o '+(ghost-S.spice))+
-    (e.ghost?' (kod znajomego: etap '+e.ghost.stage+')':' (tempo z seeda)')+'<br>'+
+    (e.ghost?' (kod znajomego: etap '+e.ghost.stage+', '+e.ghost.spice+' żaropyłu w '+
+      Math.floor(e.ghost.t/60)+':'+(e.ghost.t%60<10?'0':'')+(e.ghost.t%60)+
+      ', tempo '+(e.ghost.t>0?(e.ghost.spice/e.ghost.t*60).toFixed(1):'0')+'/min; '+
+      'twoje tempo '+(S.t>20?(S.spice/S.t*60).toFixed(1):'—')+'/min)'
+      :' (tempo z seeda)')+'<br>'+
     'Frakcje chunków: '+fac+'<br>'+
     '<span class="fine">Dyrektor SI: zdarzeń '+e.events+' · styl gracza: '+S.metrics.style+
     ' · następne zdarzenie za ~'+Math.max(0,Math.ceil(e.directorT/5)*5)+' s</span><br>'+

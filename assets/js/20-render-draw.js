@@ -9,13 +9,16 @@
    głębi jest reużywana (pula obiektów), bez domknięć co klatkę. */
 var _viewMinX=-1e9,_viewMaxX=1e9,_viewMinY=-1e9,_viewMaxY=1e9;
 var _baseMinX=-1e9,_baseMaxX=1e9,_baseMinY=-1e9,_baseMaxY=1e9;
+var _inViewPt=[0,0]; /* reużywany punkt rzutu: inView nie alokuje */
 function inView(x,y,extra){
   /* test w przestrzeni ekranu, nie kafli: prostokąt kafli dla widoku
      izometrycznego na wysokim telefonie obejmował prawie całą planszę
      (rogi rombu), więc culling nie działał. Marginesy jak w
-     computeViewBounds: sprite wystaje w górę od podstawy. */
-  var c=iso(x,y);
-  var sx=c[0]*cam.zoom+cam.tx, sy=c[1]*cam.zoom+cam.ty;
+     computeViewBounds: sprite wystaje w górę od podstawy.
+     Wołane dla każdego propa i bytu co klatkę, więc rzut idzie
+     do reużywanego punktu (isoInto), nie nowej tablicy. */
+  isoInto(x,y,_inViewPt);
+  var sx=_inViewPt[0]*cam.zoom+cam.tx, sy=_inViewPt[1]*cam.zoom+cam.ty;
   var e=(extra||0)*TW*cam.zoom;
   var mSide=TW*cam.zoom*1.7+10+e, mTop=TW*cam.zoom*0.9+10+e, mBot=TW*cam.zoom*3.0+10+e;
   return sx>=-mSide&&sx<=STAGE_W+mSide&&sy>=-mTop&&sy<=STAGE_H+mBot;
@@ -54,10 +57,25 @@ function disconnectedRoads(){
   return _discRoads;
 }
 var _ents=[],_entPool=[];
-var _occupiedTiles={},_occupiedKeys=[];
+/* zajęte kafle jako Set kluczy liczbowych (y*256+x; plansza
+   endless rośnie do ~76 pól, więc klucz jest jednoznaczny):
+   wcześniej każde pole budynku co klatkę budowało klucz tekstowy
+   'x,y' — przy 30 budynkach 120 stringów na klatkę tylko po to,
+   żeby sprawdzić propy. Bez Set (stary silnik) wraca słownik. */
+var _occupiedTiles=(typeof Set!=='undefined')?new Set():null,_occupiedKeys=[];
 function markOccupied(ox,oy){
-  var ok2=ox+','+oy;
-  if(!_occupiedTiles[ok2]){ _occupiedTiles[ok2]=true; _occupiedKeys.push(ok2); }
+  var ok2=oy*256+ox;
+  if(_occupiedTiles){
+    if(!_occupiedTiles.has(ok2)){ _occupiedTiles.add(ok2); _occupiedKeys.push(ok2); }
+  } else if(!_occupiedKeys[ok2]){ _occupiedKeys[ok2]=true; }
+}
+function occupiedTile(tx,ty){
+  if(_occupiedTiles) return _occupiedTiles.has(ty*256+tx);
+  return !!_occupiedKeys[ty*256+tx];
+}
+function clearOccupied(){
+  if(_occupiedTiles) _occupiedTiles.clear();
+  _occupiedKeys.length=0;
 }
 function pushEnt(d,kind,ref){
   var e=_entPool[_ents.length];
@@ -70,18 +88,19 @@ function pushEnt(d,kind,ref){
    prostokąt musi zostać dorysowany po nim, inaczej fasada przykryje
    np. tragarza przy wejściu. Prostokąt przybliżony, z głębią bytu. */
 var _fogRedrawRects=[];
+var _fogRectPt=[0,0]; /* reużywany punkt rzutu jak w inView */
 function fogEntRect(e){
-  var r=e.ref, c, halfW, top, bot;
+  var r=e.ref, halfW, top, bot;
   if(e.kind==='building'||e.kind==='construction'){
-    c=iso(r.x+0.5,r.y+0.5); halfW=TW*1.42; top=c[1]-TW*3.05; bot=c[1]+TW*0.62;
+    isoInto(r.x+0.5,r.y+0.5,_fogRectPt); halfW=TW*1.42; top=_fogRectPt[1]-TW*3.05; bot=_fogRectPt[1]+TW*0.62;
   } else if(e.kind==='prop'){
-    c=iso(r.x,r.y); halfW=TW*(r.w||1)*0.55; top=c[1]-TW*1.95; bot=c[1]+TW*0.12;
+    isoInto(r.x,r.y,_fogRectPt); halfW=TW*(r.w||1)*0.55; top=_fogRectPt[1]-TW*1.95; bot=_fogRectPt[1]+TW*0.12;
   } else if(e.kind==='worm'){
-    c=iso(r.x,r.y); halfW=TW*1.7; top=c[1]-TW*1.95; bot=c[1]+TW*0.42;
+    isoInto(r.x,r.y,_fogRectPt); halfW=TW*1.7; top=_fogRectPt[1]-TW*1.95; bot=_fogRectPt[1]+TW*0.42;
   } else {
-    c=iso(r.x,r.y); halfW=TW*0.40; top=c[1]-TW*1.72; bot=c[1]+TW*0.16;
+    isoInto(r.x,r.y,_fogRectPt); halfW=TW*0.40; top=_fogRectPt[1]-TW*1.72; bot=_fogRectPt[1]+TW*0.16;
   }
-  return [c[0]-halfW,top,c[0]+halfW,bot,e.d];
+  return [_fogRectPt[0]-halfW,top,_fogRectPt[0]+halfW,bot,e.d];
 }
 function fogRectHit(rect,depth){
   for(var i=0;i<_fogRedrawRects.length;i++){
@@ -109,7 +128,13 @@ function safeLayer(name,fn,insideCam){
   try{
     fn();
     if(name==='ground'||name.indexOf('ent:')===0) _drawPainted=true;
-  }catch(e){
+  }catch(e){ layerError(name,e,insideCam); }
+}
+/* obsługa błędu warstwy wydzielona z safeLayer, żeby pętle bytów
+   i kolejki budowy mogły łapać błędy bez domknięcia (IIFE) na
+   każdy byt w każdej klatce — na telefonie to dziesiątki alokacji
+   funkcji 60×/s i praca dla GC w środku rysowania */
+function layerError(name,e,insideCam){
     _drawLayerErrCount++;
     if(!_drawLayerErr[name]){
       _drawLayerErr[name]=1;
@@ -137,7 +162,6 @@ function safeLayer(name,fn,insideCam){
     ctx.shadowBlur=0;
     try{ ctx.filter='none'; }catch(e4){}
     try{ ctx.setLineDash([]); }catch(e5){}
-  }
 }
 /* Unieważnienie wszystkich wypieczonych warstw: po utracie
    kontekstu canvasu albo serii błędów warstw telefon wypieka
@@ -260,6 +284,7 @@ function drawEmergencyBoard(){
     ctx.restore();
   }catch(e){}
 }
+var _stateListKeys=['queue','buildings','porters','soldiers','raiders','projectiles','parts','floats'];
 function draw(){
   /* kamera z NaN (zapis, resize w połowie obrotu) nie może
      zostawić pustej planszy: wróć na osadę */
@@ -270,9 +295,13 @@ function draw(){
   }
   _drawPainted=false;
   /* stare zapisy mogły nie mieć którejś listy bytów: pusta lista
-     zamiast wyjątku poza safeLayer, który kasował całą planszę */
-  ['queue','buildings','porters','soldiers','raiders','projectiles','parts','floats']
-    .forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
+     zamiast wyjątku poza safeLayer, który kasował całą planszę.
+     Lista kluczy stała poza draw(): bez alokacji tablicy i domknięcia
+     w każdej klatce na telefonie */
+  for(var _lk=0;_lk<_stateListKeys.length;_lk++){
+    var _k=_stateListKeys[_lk];
+    if(!Array.isArray(S[_k])) S[_k]=[];
+  }
   if(!S.roads||typeof S.roads!=='object') S.roads={};
   ctx.setTransform(DPR,0,0,DPR,0,0);
   sharpCtx(ctx); /* wysokiej jakości skalowanie sprite'ów, bez miękkości */
@@ -327,8 +356,10 @@ function draw(){
   safeLayer('highlights',drawHighlights,true);
   for(var qi=0;qi<S.queue.length;qi++){
     var qq=S.queue[qi];
-    if(inView(qq.x+0.5,qq.y+0.5))
-      (function(q){ safeLayer('construction',function(){ drawConstruction(q); },true); })(qq);
+    if(inView(qq.x+0.5,qq.y+0.5)){
+      try{ drawConstruction(qq); }
+      catch(e){ layerError('construction',e,true); }
+    }
   }
   /* byty w sortowaniu głębi, tylko widoczne; pula bez domknięć */
   _ents.length=0;
@@ -339,8 +370,7 @@ function draw(){
   }
   /* zajętość pól raz na klatkę: wcześniej każdy prop skanował
      liniowo wszystkie budynki i kolejkę budowy */
-  for(i=0;i<_occupiedKeys.length;i++) delete _occupiedTiles[_occupiedKeys[i]];
-  _occupiedKeys.length=0;
+  clearOccupied();
   for(i=0;i<S.buildings.length;i++){
     var ob=S.buildings[i];
     markOccupied(ob.x,ob.y); markOccupied(ob.x+1,ob.y);
@@ -357,7 +387,9 @@ function draw(){
     var pr=propCache[i];
     if(!inView(pr.x,pr.y)) continue;
     if(typeof fogExplored==='function'&&!fogExplored(pr.tx,pr.ty)) continue;
-    if(S.roads[pr.key]||_occupiedTiles[pr.key]) continue;
+    /* droga z siatki isRoad (Uint8Array), nie klucz tekstowy
+       S.roads['x,y'] budowany w cache propów; zajętość liczbowo */
+    if(isRoad(pr.tx,pr.ty)||occupiedTile(pr.tx,pr.ty)) continue;
     pushEnt(viewDepth(pr.x,pr.y),'prop',pr);
   }
   for(i=0;i<S.porters.length;i++){
@@ -383,19 +415,20 @@ function draw(){
     pushEnt(viewDepth(S.worm.x,S.worm.y)+0.4,'worm',S.worm);
   _ents.sort(function(a,b){return a.d-b.d;});
   /* każdy byt osobno: jeden uszkodzony budynek/ludzik z zapisu
-     nie może zgasić całej osady */
+     nie może zgasić całej osady; bez domknięcia na byt — błąd
+     łapie layerError, a _drawPainted ustawiamy jak safeLayer */
   for(i=0;i<_ents.length;i++){
-    (function(e){
-      safeLayer('ent:'+e.kind,function(){
-        if(e.kind==='building') drawBuilding(e.ref);
-        else if(e.kind==='prop') drawPropSprite(e.ref);
-        else if(e.kind==='porter') drawUnit(e.ref,false);
-        else if(e.kind==='soldier') drawSoldier(e.ref);
-        else if(e.kind==='raider') drawRaider(e.ref);
-        else if(e.kind==='builder') drawUnit(e.ref,true);
-        else drawWorm();
-      },true);
-    })(_ents[i]);
+    var e=_ents[i];
+    try{
+      if(e.kind==='building') drawBuilding(e.ref);
+      else if(e.kind==='prop') drawPropSprite(e.ref);
+      else if(e.kind==='porter') drawUnit(e.ref,false);
+      else if(e.kind==='soldier') drawSoldier(e.ref);
+      else if(e.kind==='raider') drawRaider(e.ref);
+      else if(e.kind==='builder') drawUnit(e.ref,true);
+      else drawWorm();
+      _drawPainted=true;
+    }catch(err){ layerError('ent:'+e.kind,err,true); }
   }
   /* pociski wieży */
   safeLayer('projectiles',function(){
@@ -530,7 +563,8 @@ function draw(){
      Gdy telefon już przycina (drawMsEma>16 ms), winieta jest
      pierwszą warstwą do zdjęcia — to pełnoekranowy overdraw
      czysto dekoracyjny, a płynność ważniejsza od mgiełki. */
-  if(!(PERF_MOBILE&&typeof drawMsEma!=='undefined'&&drawMsEma>16))
+  if(!(PERF_MOBILE&&((typeof PERF_TIER!=='undefined'&&PERF_TIER>0)||
+       (typeof drawMsEma!=='undefined'&&drawMsEma>16))))
     safeLayer('atmosphere',function(){
       ctx.drawImage(atmosphereOverlay(),0,0,STAGE_W,STAGE_H);
     },false);

@@ -409,12 +409,13 @@
 #visitStats{font-size:12.5px;color:#cbb894;font-weight:600;margin:2px 0 6px}
 
 /* zagadka świata w panelu Bramy (misje 11-20) */
-.puzzleBox{margin-top:12px;border:1px solid rgba(53,216,198,.5);border-radius:14px;padding:12px;background:rgba(16,34,38,.55);text-align:left}
+.puzzleBox{scroll-margin-top:124px;margin:10px 0 12px;border:1px solid rgba(53,216,198,.5);border-radius:14px;padding:12px;background:rgba(16,34,38,.55);text-align:left;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.puzzleBox p{overflow-wrap:anywhere}
 .puzzleBox:empty{display:none}
 .puzzleBox h4{margin:0 0 6px}
 .puzzleStep{font-weight:600;margin:8px 0}
 .puzzleOpts{display:flex;flex-direction:column;gap:8px}
-.puzzleOpts button{text-align:left;border:1px solid rgba(232,172,92,.55);border-radius:12px;padding:11px 12px;background:rgba(58,36,18,.8);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.puzzleOpts button{width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:left;border:1px solid rgba(232,172,92,.55);border-radius:12px;padding:11px 12px;background:rgba(58,36,18,.8);color:inherit;font:inherit;cursor:pointer;min-height:44px}
 .puzzleOpts button:hover,.puzzleOpts button:focus-visible{border-color:var(--turq)}
 .puzzleDone{color:#82e28d;font-weight:600}
 .puzzleBox.shake{animation:puzzleShake .4s ease}

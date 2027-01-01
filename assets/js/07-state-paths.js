@@ -20,11 +20,22 @@ function newGame(scenarioId,modeId,opponentId,missionId){
   }
   var endlessInit=null, scEff=sc;
   if(!mission&&typeof chosenEndless!=='undefined'&&chosenEndless){
-    var seedTxt=(typeof chosenSeed!=='undefined'&&chosenSeed)?String(chosenSeed).trim():'';
+    /* seed zawsze w alfabecie kodu ZAR1 (bez kropek i spacji),
+       inaczej własny kod ducha nie dałby się wczytać u znajomego */
+    var seedTxt=(typeof chosenSeed!=='undefined'&&chosenSeed)
+      ?String(chosenSeed).trim().replace(/[^A-Za-z0-9_-]/g,'').slice(0,24):'';
     if(!seedTxt) seedTxt='tharune-'+Math.floor(Math.random()*90000+10000);
+    /* duch tylko przy tym samym świecie: seed, plansza, tryb
+       i przeciwnik z kodu — zmiana planszy po imporcie nie może
+       po cichu ścigać ducha z innej gry */
+    var ghostOk=(typeof ghostTarget!=='undefined'&&ghostTarget&&
+      ghostTarget.seed===seedTxt&&
+      ghostTarget.scenario===(scenarioId||chosenScenario)&&
+      ghostTarget.mode===(modeId||chosenMode)&&
+      ghostTarget.opponent===(opponentId||chosenOpponent))?ghostTarget:null;
     endlessInit={seed:seedTxt,seedNum:hashStr(seedTxt),stage:1,dirs:[],
       factions:[],directorT:75,expandCd:0,gw:GW,gh:GH,events:0,
-      ghost:(typeof ghostTarget!=='undefined'&&ghostTarget&&ghostTarget.seed===seedTxt)?ghostTarget:null};
+      ghost:ghostOk};
     scEff={}; for(var _k in sc) scEff[_k]=sc[_k];
     scEff.seed=endlessInit.seedNum;
   }
@@ -292,41 +303,95 @@ function roadTileCost(x,y){
   var q=queuedAt(x,y);
   return (q&&q.kind==='road')?0:1;
 }
+/* Pole odległości jako płaska Int16Array (indeks y*GW+x, wartownik
+   30000 = nieosiągalne), kubełki z indeksami pól, sąsiedzi bez
+   tablic kierunków i domknięć. Dawna wersja (tablica tablic, [x,y]
+   na każdy węzeł, [[1,0],…].forEach na każdy węzeł) kosztowała
+   ~5,4 ms w Node na jedno pole, a walidacja kandydatów ducha
+   liczyła ich 28 — wybór budynku przycinał telefon na ~165 ms
+   w Node (na telefonie więcej). Semantyka i trasy bez zmian. */
+var DIST_UNREACHABLE=30000;
 function roadDistField(exclude){
   ensureConn();
-  var distF=[], buckets=[], maxD=GW+GH+2, x, y;
-  for(y=0;y<GH;y++){ distF.push([]); for(x=0;x<GW;x++) distF[y].push(1e9); }
-  for(var i=0;i<=maxD;i++) buckets.push([]);
-  function seed(sx,sy,d){
-    if(!roadableTile(sx,sy,exclude)) return;
-    if(d<distF[sy][sx]){ distF[sy][sx]=d; buckets[d].push([sx,sy]); }
+  var W=GW, H=GH, N=W*H, maxD=W+H+2;
+  var distF=new Int16Array(N); distF.fill(DIST_UNREACHABLE);
+  /* siatki drogowości i kosztu liczone raz na pole, z tych samych
+     cache'ów co roadableTile()/roadTileCost() (skała, mgła, budynki,
+     kolejka, drogi): BFS nie woła już czterech funkcji z liniowym
+     skanem kolejki na każdego sąsiada każdego węzła */
+  buildingAt(0,0); isRoad(0,0); /* odśwież siatki budynków i dróg */
+  var roadable=new Uint8Array(N), cost=new Uint8Array(N);
+  var fogArr=(typeof fogExploredArr!=='undefined'&&fogExploredArr&&
+    fogExploredArr.length===N)?fogExploredArr:null;
+  var queueB=new Uint8Array(N), queueR=new Uint8Array(N);
+  for(var qi=0;qi<S.queue.length;qi++){
+    var q=S.queue[qi];
+    if(q.kind==='road'){ if(q.x>=0&&q.y>=0&&q.x<W&&q.y<H) queueR[q.y*W+q.x]=1; }
+    else if(q.kind==='building'){
+      for(var qdy=0;qdy<2;qdy++)for(var qdx=0;qdx<2;qdx++){
+        var qx=q.x+qdx, qy=q.y+qdy;
+        if(qx>=0&&qy>=0&&qx<W&&qy<H) queueB[qy*W+qx]=1;
+      }
+    }
   }
-  Object.keys(S.connRoads||{}).forEach(function(k){
-    var p=k.split(','); seed(+p[0],+p[1],0);
-  });
+  for(var y=0;y<H;y++){
+    var rockRow=rock[y], base=y*W;
+    for(var x=0;x<W;x++){
+      var idx=base+x;
+      cost[idx]=(_roadGrid[idx]||queueR[idx])?0:1;
+      if(!rockRow[x]) continue;
+      if(!(fogArr&&fogArr[idx])&&!_roadGrid[idx]) continue;
+      if(_bldGrid[idx]||queueB[idx]) continue;
+      roadable[idx]=1;
+    }
+  }
+  if(exclude){
+    for(var edy=0;edy<2;edy++)for(var edx=0;edx<2;edx++){
+      var ex=exclude[0]+edx, ey=exclude[1]+edy;
+      if(ex>=0&&ey>=0&&ex<W&&ey<H) roadable[ey*W+ex]=0;
+    }
+  }
+  var buckets=new Array(maxD+1);
+  for(var i=0;i<=maxD;i++) buckets[i]=[];
+  function seed(sx,sy,d){
+    if(sx<0||sy<0||sx>=W||sy>=H) return;
+    var idx=sy*W+sx;
+    if(!roadable[idx]) return;
+    if(d<distF[idx]){ distF[idx]=d; buckets[d].push(idx); }
+  }
+  for(var k in (S.connRoads||{})){
+    var c=k.indexOf(','); seed(+k.slice(0,c),+k.slice(c+1),0);
+  }
   buildingsOf('warehouse').forEach(function(w){
-    adjacentTiles(w.x,w.y).forEach(function(t){ seed(t[0],t[1],roadTileCost(t[0],t[1])); });
+    adjacentTiles(w.x,w.y).forEach(function(t){
+      if(t[0]>=0&&t[1]>=0&&t[0]<W&&t[1]<H)
+        seed(t[0],t[1],cost[t[1]*W+t[0]]);
+    });
   });
   for(var d=0;d<=maxD;d++){
-    while(buckets[d].length){
-      var cur=buckets[d].pop(), cx=cur[0], cy=cur[1];
-      if(distF[cy][cx]<d) continue;
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
-        var nx=cx+dd[0], ny=cy+dd[1];
-        if(!roadableTile(nx,ny,exclude)) return;
-        var nd=d+roadTileCost(nx,ny);
-        if(nd<distF[ny][nx]&&nd<=maxD){ distF[ny][nx]=nd; buckets[nd].push([nx,ny]); }
-      });
+    var bucket=buckets[d];
+    while(bucket.length){
+      var cur=bucket.pop(), cx=cur%W, cy=(cur/W)|0;
+      if(distF[cur]<d) continue;
+      if(cx+1<W) relax(cur+1);
+      if(cx>0) relax(cur-1);
+      if(cy+1<H) relax(cur+W);
+      if(cy>0) relax(cur-W);
     }
+  }
+  function relax(nidx){
+    if(!roadable[nidx]) return;
+    var nd=d+cost[nidx];
+    if(nd<distF[nidx]&&nd<=maxD){ distF[nidx]=nd; buckets[nd].push(nidx); }
   }
   return distF;
 }
 function planFromField(distF,sx,sy,exclude){
   if(!inMap(sx,sy)) return null;
-  var d=distF[sy][sx];
-  if(d>=1e9||d>AUTO_ROAD_MAX) return null;
+  var d=distF[sy*GW+sx];
+  if(d>=DIST_UNREACHABLE||d>AUTO_ROAD_MAX) return null;
   var path=[], cx=sx, cy=sy, guard=0, seen={};
-  while(distF[cy][cx]>0&&guard++<GW*GH){
+  while(distF[cy*GW+cx]>0&&guard++<GW*GH){
     seen[cx+','+cy]=true;
     if(roadTileCost(cx,cy)>0) path.push([cx,cy]);
     /* Poprzednik spełnia dist[poprzednik] + koszt(bieżące pole)
@@ -335,21 +400,21 @@ function planFromField(distF,sx,sy,exclude){
        „ściśle mniejsza odległość” gubił prawidłowe trasy przez
        kolejkę budowy i zgłaszał brak auto-drogi. Zbiór odwiedzonych
        pól chroni rekonstrukcję przed cyklem na plateau kosztu 0. */
-    var want=distF[cy][cx]-roadTileCost(cx,cy), best=null, bestScore=1e18;
+    var want=distF[cy*GW+cx]-roadTileCost(cx,cy), best=null, bestScore=1e18;
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
       var nx=cx+dd[0], ny=cy+dd[1];
       if(!roadableTile(nx,ny,exclude)||seen[nx+','+ny]) return;
-      if(distF[ny][nx]!==want) return;
+      if(distF[ny*GW+nx]!==want) return;
       /* przy remisie idziemy ku istniejącej sieci, nie w bok po
          zamówionych polach o tym samym koszcie */
-      var score=(isRoad(nx,ny)?0:1000)+distF[ny][nx]*10+
+      var score=(isRoad(nx,ny)?0:1000)+distF[ny*GW+nx]*10+
         Math.abs(nx-sx)+Math.abs(ny-sy);
       if(score<bestScore){ bestScore=score; best=[nx,ny]; }
     });
     if(!best) return null;
     cx=best[0]; cy=best[1];
   }
-  if(distF[cy][cx]>0) return null;
+  if(distF[cy*GW+cx]>0) return null;
   path.reverse(); /* od sieci składu w stronę budynku: budowniczy idzie na zewnątrz */
   return path;
 }
@@ -359,7 +424,8 @@ function planAutoRoad(x,y){
   var exclude=[x,y], distF=roadDistField(exclude), best=null,bd=1e9;
   adjacentTiles(x,y).forEach(function(t){
     if(!roadableTile(t[0],t[1],exclude)) return;
-    if(distF[t[1]][t[0]]<bd){ bd=distF[t[1]][t[0]]; best=t; }
+    var td=distF[t[1]*GW+t[0]];
+    if(td<bd){ bd=td; best=t; }
   });
   if(!best) return null;
   if(bd===0) return [];
@@ -370,7 +436,24 @@ function planAutoRoad(x,y){
    budynki i odkryta ziemia. Zamiana zamówienia na inne przy tej
    samej długości kolejki albo odsłonięcie mgły nie może zostawić
    starego planu auto-drogi, pierścieni ani trasy tragarzy. */
+var _pshCache={forS:null,key:'',hash:''};
 function planStateHash(){
+  /* Cache odcisku na wersjach stanu: hash jest wołany co klatkę
+     przy duchu budynku (cachedPlanAutoRoad w rysunku i pasku
+     stawiania), a pełny skan mgły+dróg kosztował ~0,55 ms w Node.
+     Drogi i budynki mają liczniki wersji (_roadVersion/_bldVersion
+     rosną przy każdej zmianie), odkryta ziemia w jednej grze tylko
+     rośnie, więc jej licznik wykrywa zmianę, a kolejka jest krótka
+     i jej sygnatura liczy się wprost. Nowa gra/wczytanie = nowy
+     obiekt S = cache nieważny. Wartość hasha bez zmian. */
+  var qSig='';
+  for(var qi=0;qi<S.queue.length;qi++){
+    var q=S.queue[qi];
+    qSig+=q.kind+':'+(q.type||'')+':'+q.x+','+q.y+';';
+  }
+  var cacheKey=GW+'x'+GH+'|'+_roadVersion+'|'+_bldVersion+'|'+qSig+'|'+
+    ((typeof fogExploredCount!=='undefined')?fogExploredCount:0);
+  if(_pshCache.forS===S&&_pshCache.key===cacheKey) return _pshCache.hash;
   var h=2166136261;
   function mix(n){ h^=(n|0); h=Math.imul(h,16777619)>>>0; }
   function mixStr(s){ s=String(s||''); for(var i=0;i<s.length;i++) mix(s.charCodeAt(i)); }
@@ -388,13 +471,28 @@ function planStateHash(){
     mix(1299709);
     for(var fi=0;fi<fogExploredArr.length;fi++) if(fogExploredArr[fi]) mix(fi+1);
   }
-  return h.toString(36);
+  var hash=h.toString(36);
+  _pshCache.forS=S; _pshCache.key=cacheKey; _pshCache.hash=hash;
+  return hash;
 }
-var _planCache={key:'',plan:null};
+/* Słownik planów zamiast jednego wpisu: rysunek pierścieni
+   proponowanych miejsc waliduje do 7 pól co klatkę, a jednokrotny
+   cache mielił się między nimi i liczył BFS auto-drogi dla każdego
+   pierścienia w każdej klatce trybu budowy. Słownik czyści się przy
+   zmianie odcisku stanu, więc plany nigdy nie są starsze niż stan. */
+var _planCacheMap={}, _planCacheHash='', _planCacheSize=0;
 function cachedPlanAutoRoad(tool,x,y){
-  var key=tool+'|'+x+','+y+'|'+planStateHash();
-  if(_planCache.key!==key){ _planCache.key=key; _planCache.plan=planAutoRoad(x,y); }
-  return _planCache.plan;
+  var hash=planStateHash();
+  if(hash!==_planCacheHash){
+    _planCacheHash=hash; _planCacheMap={}; _planCacheSize=0;
+  }
+  var key=tool+'|'+x+','+y;
+  if(Object.prototype.hasOwnProperty.call(_planCacheMap,key))
+    return _planCacheMap[key];
+  var plan=planAutoRoad(x,y);
+  if(_planCacheSize>96){ _planCacheMap={}; _planCacheSize=0; }
+  _planCacheMap[key]=plan; _planCacheSize++;
+  return plan;
 }
 var _roadPlanCache={key:'',plan:null};
 function cachedRoadPlan(x,y){
@@ -406,7 +504,7 @@ function cachedRoadPlan(x,y){
 function planRoadToTile(x,y){
   if(!roadableTile(x,y,null)) return null;
   var distF=roadDistField(null);
-  if(distF[y][x]===0) return [];
+  if(distF[y*GW+x]===0) return [];
   return planFromField(distF,x,y,null);
 }
 /* Skład sam tworzy sieć, więc auto-droga do starego składu nie jest
@@ -415,15 +513,37 @@ function planRoadToTile(x,y){
    drogowe pola przy footprintcie. Zwraca też sygnały jakości do
    punktacji sugerowanych miejsc (popielisko/złoże w pobliżu). */
 function warehouseAccessInfo(x,y){
-  var exclude=[x,y], roadable=0, sandNear=0, depositNear=0;
-  adjacentTiles(x,y).forEach(function(t){
-    if(roadableTile(t[0],t[1],exclude)) roadable++;
-  });
-  for(var yy=y-4;yy<=y+5;yy++)for(var xx=x-4;xx<=x+5;xx++){
-    if(!inMap(xx,yy)) continue;
-    if(typeof fogExplored==='function'&&!fogExplored(xx,yy)) continue;
-    if(isSand(xx,yy)) sandNear++;
-    if(spiceAmt[yy]&&spiceAmt[yy][xx]>=5) depositNear+=spiceAmt[yy][xx];
+  /* bezpośrednie siatki zamiast wywołań na każde z ~108 pól:
+     ghostCandidates('warehouse') woła to dla każdego wolnego placu
+     i wybór składu przycinał telefon. Semantyka jak roadableTile
+     z wyłączeniem footprintu (pola przyległe są poza nim) oraz
+     skanu okna 10×10 po odkrytej ziemi. */
+  var roadable=0, sandNear=0, depositNear=0;
+  buildingAt(0,0); isRoad(0,0);
+  var fogArr=(typeof fogExploredArr!=='undefined'&&fogExploredArr&&
+    fogExploredArr.length===GW*GH)?fogExploredArr:null;
+  var adj=[[x-1,y],[x-1,y+1],[x+2,y],[x+2,y+1],
+           [x,y-1],[x+1,y-1],[x,y+2],[x+1,y+2]];
+  for(var ai=0;ai<8;ai++){
+    var ax=adj[ai][0], ay=adj[ai][1];
+    if(ax<0||ay<0||ax>=GW||ay>=GH) continue;
+    var aidx=ay*GW+ax;
+    if(!rock[ay][ax]) continue;
+    if(!(fogArr&&fogArr[aidx])&&!_roadGrid[aidx]) continue;
+    if(_bldGrid[aidx]) continue;
+    var q=queuedAt(ax,ay);
+    if(q&&q.kind==='building') continue;
+    roadable++;
+  }
+  var y0=Math.max(0,y-4), y1=Math.min(GH-1,y+5);
+  var x0=Math.max(0,x-4), x1=Math.min(GW-1,x+5);
+  for(var yy=y0;yy<=y1;yy++){
+    var rockRow=rock[yy], spiceRow=spiceAmt[yy], base=yy*GW;
+    for(var xx=x0;xx<=x1;xx++){
+      if(!(fogArr&&fogArr[base+xx])) continue;
+      if(!rockRow[xx]) sandNear++;
+      if(spiceRow&&spiceRow[xx]>=5) depositNear+=spiceRow[xx];
+    }
   }
   return {ok:roadable>=2,roadable:roadable,sandNear:sandNear,
     depositNear:depositNear};
@@ -509,8 +629,8 @@ function floatText(x,y,txt,color){
 function puff(x,y,n,color,spread){
   /* cząstki z fizyką: gruz leci balistycznie i odbija się od ziemi,
      dym/kurz ma wyporność, opór powietrza i dryf z wiatrem płaskowyżu */
-  if(S.parts.length>(PERF_MOBILE?56:110)) return;
-  if(PERF_MOBILE) n=Math.max(1,Math.ceil(n/2));
+  if(S.parts.length>(PERF_MOBILE?(PERF_TIER>0?28:56):110)) return;
+  if(PERF_MOBILE) n=Math.max(1,Math.ceil(n/(PERF_TIER>0?4:2)));
   var debris=(spread||0.7)>1.0;
   for(var i=0;i<n;i++){
     var ang=Math.random()*Math.PI*2, sp=(0.25+Math.random()*0.75)*(spread||0.7);

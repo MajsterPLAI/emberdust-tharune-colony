@@ -19,7 +19,17 @@
    - krok ma fazę z przebytej drogi: postawienie stopy = kurz i dźwięk,
      lot kroku = uniesienie tułowia, stopy zostają na ziemi. */
 function cargoMass(u){
-  if(u.cargo) return {stone:1.45,water:1.38,spice:1.28,raw:1.24,food:1.18,grain:1.10}[u.cargo]||1.20;
+  /* bez obiektu-słownika na każde wywołanie: followPath i separacja
+     ciał wołają to dla każdego ludzika co tick symulacji */
+  if(u.cargo){
+    if(u.cargo==='stone') return 1.45;
+    if(u.cargo==='water') return 1.38;
+    if(u.cargo==='spice') return 1.28;
+    if(u.cargo==='raw') return 1.24;
+    if(u.cargo==='food') return 1.18;
+    if(u.cargo==='grain') return 1.10;
+    return 1.20;
+  }
   if(u.loot) return 1.22;
   return 1;
 }
@@ -42,8 +52,9 @@ function springTo(u,key,vkey,target,stiff,damp,dt){
   var v=(u[vkey]||0)+((target-(u[key]||0))*stiff-(u[vkey]||0)*damp)*dt;
   u[vkey]=v; u[key]=(u[key]||0)+v*dt;
 }
+var _gaitExpDt=-1,_gaitExp=1; /* exp(-dt*9) cache'owane na dt: ta sama wartość co do bitu */
 function advanceGait(u,dt,travel,onSand){
-  initMotion(u);
+  if(u.vx==null) initMotion(u);
   var speed=travel/Math.max(dt,0.001);
   var fleeing=(u.phase==='flee'||u.state==='flee');
   var stepLen=u.stepLen*(u.cargo?0.87:1)*(onSand?0.90:1)*(fleeing?1.12:1);
@@ -55,9 +66,12 @@ function advanceGait(u,dt,travel,onSand){
   var dFace=(u.heading||0)-u.facing;
   while(dFace>Math.PI)dFace-=Math.PI*2;
   while(dFace<-Math.PI)dFace+=Math.PI*2;
-  var turnRate=(onSand?4.6:6.4)/Math.sqrt(cargoMass(u))*(speed>0.15?1:0.55);
-  u.faceVel+=clamp(dFace*26,-turnRate*3,turnRate*3)*dt;
-  u.faceVel*=Math.exp(-dt*9);
+  var mass=cargoMass(u); /* raz na wywołanie: ładunek nie zmienia się w trakcie kroku */
+  var turnRate=(onSand?4.6:6.4)/Math.sqrt(mass)*(speed>0.15?1:0.55);
+  var dFace26=dFace*26, tr3=turnRate*3;
+  u.faceVel+=(dFace26<-tr3?-tr3:(dFace26>tr3?tr3:dFace26))*dt;
+  if(dt!==_gaitExpDt){ _gaitExpDt=dt; _gaitExp=Math.exp(-dt*9); }
+  u.faceVel*=_gaitExp;
   u.facing+=clamp(u.faceVel,-turnRate,turnRate)*dt;
   /* wysokość terenu: zejście z płaskowyżu na popielisko opada płynnie,
      wspinaczka z powrotem wolniej — ciało czuje różnicę poziomów */
@@ -68,7 +82,8 @@ function advanceGait(u,dt,travel,onSand){
     u.footIdx=idx; u.footSide*=-1;
     /* impuls ciężaru przy kontakcie stopy: sprężyna tułowia ugina się
        proporcjonalnie do prędkości i masy ładunku */
-    u.bobZV=(u.bobZV||0)-clamp(speed/2.2,0,1)*(0.55+cargoMass(u)*0.35);
+    var sp22=speed/2.2;
+    u.bobZV=(u.bobZV||0)-(sp22<0?0:(sp22>1?1:sp22))*(0.55+mass*0.35);
     if(speed>0.72){
       /* kurz i dźwięk dokładnie przy postawieniu stopy, na przemian
          lewa/prawa, lekko za osią ciała — nie spod środka sylwetki */
@@ -77,28 +92,90 @@ function advanceGait(u,dt,travel,onSand){
       var fy=u.y+hy*0.05+hx*u.footSide*0.10;
       if(Math.random()<(onSand?0.80:0.34))
         puff(fx,fy,1,onSand?'rgba(222,192,150,0.65)':'rgba(198,168,128,0.5)',0.20);
+      var sp26=speed/2.6;
       sfx(onSand?'stepSand':'stepStone',fx,fy,
-        clamp(speed/2.6,0.32,1)*(u.cargo?1.18:0.9));
+        (sp26<0.32?0.32:(sp26>1?1:sp26))*(u.cargo?1.18:0.9));
     }
   }
   /* sprężyna ciężaru: ugięcie i odbicie tułowia między krokami */
   u.bobZV=((u.bobZV||0)+(-(u.bobZ||0)*120-(u.bobZV||0)*13)*dt);
-  u.bobZ=clamp((u.bobZ||0)+u.bobZV*dt,-0.09,0.05);
-  u.air=Math.abs(Math.sin(u.gait))*clamp(speed/1.55,0,1);
-  var moveTarget=clamp(speed/1.30,0,1);
+  var bobZNew=(u.bobZ||0)+u.bobZV*dt;
+  u.bobZ=bobZNew<-0.09?-0.09:(bobZNew>0.05?0.05:bobZNew);
+  var sp155=speed/1.55;
+  u.air=Math.abs(Math.sin(u.gait))*(sp155<0?0:(sp155>1?1:sp155));
+  var sp130=speed/1.30;
+  var moveTarget=sp130<0?0:(sp130>1?1:sp130);
   u.animMove+=(moveTarget-u.animMove)*Math.min(1,dt*(moveTarget>u.animMove?7.5:5));
   /* obrót sylwetki przez profil, nie lustrzany przeskok */
   u.face+=((u.dir||1)-u.face)*Math.min(1,dt*8.5);
   if(Math.abs(u.face)<0.16) u.face=u.face<0?-0.16:0.16;
   if(u.landT>0) u.landT=Math.max(0,u.landT-dt);
 }
+/* siatka kolizji budynków: resolveBuildingCollision była najgorętszą
+   funkcją symulacji późnej gry (36% CPU w profilu harnessu), bo każdy
+   ludzik co tick skanował wszystkie budynki. Budynki stoją w miejscu,
+   więc raz na zmianę listy (_bldVersion / długość / nowa gra) wkładamy
+   je do komórek 4×4 pola, poszerzonych o zasięg wypchnięcia: ludzik
+   sprawdza tylko swoją komórkę. Lista komórki zachowuje kolejność
+   S.buildings, a poszerzenie o 2,5 pola pokrywa przesunięcie ciała
+   po wypchnięciu z sąsiedniego budynku (maks. ~1,23 pola), więc
+   wynik jest identyczny jak przy pełnym skanie — harness porównawczy
+   (losowe osady, ludziki w bryłach i na krawędziach) daje różnicę 0.
+   Poza siatką (rzadkie pozycje za mapą) wraca pełny skan. */
+/* Stan siatki w domknięciu, nie w zmiennych globalnych (pages24):
+   collisionCandidates wołane jest dla każdego ludzika co tick
+   (followPath/settleUnit + separacja ciał) i w profilu harnessu
+   po pages22 nadal miało ~10-11% self-time, choć sama robota to
+   jeden odczyt komórki — reszta to kilkanaście odczytów zmiennych
+   globalnych (_coll*, GW/GH, S.buildings, _bldVersion) na wywołanie.
+   Ten sam zabieg co cache inTerritory w pages22. Siatka, zakresy
+   komórek i kolejność kandydatów bez zmian, więc wynik identyczny
+   co do bitu; globalne zostają tylko S, GW, GH i _bldVersion,
+   czytane raz na wywołanie do zmiennych lokalnych. */
+var collisionCandidates=(function(){
+  var grid=null, gridFor=null, gridVer=-1, gridLen=-1,
+      gridGW=0, gridGH=0, gridCols=0;
+  return function collisionCandidates(u){
+    var blds=S.buildings, gw=GW, gh=GH;
+    if(u.x<-8||u.y<-8||u.x>=gw+8||u.y>=gh+8)
+      return blds;
+    if(!grid||gridFor!==blds||gridVer!==_bldVersion||
+       gridLen!==blds.length||gridGW!==gw||gridGH!==gh){
+      var cols=Math.ceil((gw+16)*0.25);
+      var rows=Math.ceil((gh+16)*0.25);
+      grid=new Array(cols*rows); gridCols=cols;
+      gridFor=blds; gridVer=_bldVersion;
+      gridLen=blds.length; gridGW=gw; gridGH=gh;
+      for(var i=0;i<blds.length;i++){
+        var b=blds[i];
+        var x0=Math.max(0,Math.floor((b.x-3.23+8)*0.25));
+        var x1=Math.min(cols-1,Math.floor((b.x+4.23+8)*0.25));
+        var y0=Math.max(0,Math.floor((b.y-3.23+8)*0.25));
+        var y1=Math.min(rows-1,Math.floor((b.y+4.23+8)*0.25));
+        for(var cy=y0;cy<=y1;cy++) for(var cx=x0;cx<=x1;cx++){
+          var idx=cy*cols+cx;
+          if(!grid[idx]) grid[idx]=[];
+          grid[idx].push(b);
+        }
+      }
+    }
+    var gx=Math.floor((u.x+8)*0.25);
+    var gy=Math.floor((u.y+8)*0.25);
+    return grid[gy*gridCols+gx]||null;
+  };
+})();
 function resolveBuildingCollision(u){
   if(!S||!S.buildings) return;
   var r=0.23;
-  for(var i=0;i<S.buildings.length;i++){
-    var b=S.buildings[i];
+  var cand=collisionCandidates(u);
+  if(!cand) return;
+  for(var i=0;i<cand.length;i++){
+    var b=cand[i];
+    if(u.x<=b.x-0.73||u.x>=b.x+1.73||u.y<=b.y-0.73||u.y>=b.y+1.73)
+      continue;
     var minX=b.x-0.5, maxX=b.x+1.5, minY=b.y-0.5, maxY=b.y+1.5;
-    var cx=clamp(u.x,minX,maxX), cy=clamp(u.y,minY,maxY);
+    var cx=u.x<minX?minX:(u.x>maxX?maxX:u.x);
+    var cy=u.y<minY?minY:(u.y>maxY?maxY:u.y);
     var dx=u.x-cx, dy=u.y-cy, d2=dx*dx+dy*dy;
     if(d2>=r*r) continue;
     if(d2>0.000001){
@@ -157,6 +234,7 @@ function settleUnit(u,dt){
   advanceGait(u,dt,dist(ox,oy,u.x,u.y),onSand);
   return true;
 }
+var _fpPts=new Float64Array(256), _fpSeg=new Float64Array(128);
 function followPath(u,dt,speed){
   initMotion(u);
   if(!u.path||!u.path.length) return settleUnit(u,dt);
@@ -164,8 +242,9 @@ function followPath(u,dt,speed){
      zakrętu — bez orbitowania wokół środka kafla */
   while(u.path.length>1){
     var wp0=u.path[0], wp1=u.path[1];
-    var d0=dist(u.x,u.y,wp0[0],wp0[1]);
-    var passedPlane=(u.x-wp0[0])*(wp1[0]-wp0[0])+(u.y-wp0[1])*(wp1[1]-wp0[1])>0;
+    var wpDx=u.x-wp0[0], wpDy=u.y-wp0[1];
+    var d0=Math.sqrt(wpDx*wpDx+wpDy*wpDy);
+    var passedPlane=wpDx*(wp1[0]-wp0[0])+wpDy*(wp1[1]-wp0[1])>0;
     if(d0<0.26||(passedPlane&&d0<0.55)) u.path.shift(); else break;
   }
   var onSand=isSand(Math.round(u.x),Math.round(u.y));
@@ -174,72 +253,111 @@ function followPath(u,dt,speed){
   u.surfMul+=((onSand?0.62:1)-u.surfMul)*Math.min(1,dt*5);
   u.thirstMul+=(((S&&S.water<=0)?0.62:1)-u.thirstMul)*Math.min(1,dt*2.5);
   var liftMul=1;
-  if(u.liftT>0) liftMul=0.30+0.70*(1-clamp(u.liftT/0.5,0,1));
+  if(u.liftT>0){ var liftF=u.liftT/0.5;
+    liftMul=0.30+0.70*(1-(liftF<0?0:(liftF>1?1:liftF))); }
   var vmax=speed*u.surfMul*u.thirstMul*liftMul*(1-(mass-1)*0.30);
   var accel=(onSand?2.45:4.05)/sqrtMass;
   var brake=accel*(onSand?1.45:1.82);
   var latAccel=(onSand?3.1:5.3)/sqrtMass;
   var curSpeed=Math.sqrt(u.vx*u.vx+u.vy*u.vy);
-  /* geometria trasy z osobistym pasem ruchu; cel końcowy bez przesunięcia */
-  var pts=[], segLen=[], remaining=0, prevX=u.x, prevY=u.y;
-  for(var i=0;i<u.path.length;i++){
-    var raw=u.path[i], px=raw[0], py=raw[1];
-    if(i<u.path.length-1){
-      var sdx=raw[0]-prevX, sdy=raw[1]-prevY, sl=Math.sqrt(sdx*sdx+sdy*sdy)||1;
-      px+=(-sdy/sl)*u.lane; py+=(sdx/sl)*u.lane;
-    }
-    var seg=dist(prevX,prevY,px,py);
-    pts.push([px,py]); segLen.push(seg); remaining+=seg;
-    prevX=px; prevY=py;
+  /* geometria trasy z osobistym pasem ruchu; cel końcowy bez
+     przesunięcia. Punkty i długości segmentów w reużywanych
+     buforach: dawniej każdy ludzik co tick alokował tablicę punktów
+     i [x,y] na każdy waypoint trasy — przy 24 tragarzach dziesiątki
+     tysięcy alokacji na sekundę symulacji i praca dla GC telefonu.
+     Matematyka identyczna, followPath nie jest rekurencyjne. */
+  var nPts=u.path.length;
+  if(nPts>_fpSeg.length){
+    _fpSeg=new Float64Array(nPts*2); _fpPts=new Float64Array(nPts*4);
   }
-  /* profil prędkości: hamowanie do celu i do nadchodzących zakrętów */
-  var targetSpeed=vmax;
   /* profil hamowania uwzględnia czas narastania hamulca (jerk),
      inaczej postać dojeżdża do celu z pełną prędkością */
   var brakeProfile=brake*0.24;
+  /* geometrię liczymy tylko do punktu, za którym dalsze punkty trasy
+     nie mają już wpływu na ten tick: profil zakrętów patrzy 2,6 pola
+     w przód, punkt sterowania ≤0,8, a hamowanie do celu przestaje
+     ograniczać prędkość, gdy vStop(remaining)≥vmax — powyżej tego
+     progu (z zapasem 0,25 pola) min(vmax,vStop)=vmax niezależnie od
+     dokładnej reszty trasy, need=look i remaining<0,17 jest fałszem
+     tak samo jak przy pełnej trasie. Długie trasy tragarzy (20+ pól)
+     kosztowały geometrię wszystkich punktów co tick każdego ludzika;
+     wynik co do bitu jak przy pełnym liczeniu (harness porównawczy). */
+  var remNeed=2.6;
+  if(vmax>0.10){
+    var remStop=(vmax-0.10)*(vmax-0.10)/(2*brakeProfile)+0.045+0.25;
+    if(remStop>remNeed) remNeed=remStop;
+  }
+  var remaining=0, prevX=u.x, prevY=u.y, nCalc=nPts;
+  for(var i=0;i<nPts;i++){
+    var raw=u.path[i], px=raw[0], py=raw[1];
+    if(i<nPts-1){
+      var sdx=raw[0]-prevX, sdy=raw[1]-prevY, sl=Math.sqrt(sdx*sdx+sdy*sdy)||1;
+      px+=(-sdy/sl)*u.lane; py+=(sdx/sl)*u.lane;
+    }
+    var segDx=px-prevX, segDy=py-prevY;
+    var seg=Math.sqrt(segDx*segDx+segDy*segDy);
+    _fpPts[i*2]=px; _fpPts[i*2+1]=py; _fpSeg[i]=seg; remaining+=seg;
+    prevX=px; prevY=py;
+    if(i<nPts-1&&remaining>remNeed){ nCalc=i+1; break; }
+  }
+  /* profil prędkości: hamowanie do celu i do nadchodzących zakrętów */
+  var targetSpeed=vmax;
   var vStop=Math.sqrt(2*brakeProfile*Math.max(0,remaining-0.045))+(remaining>0.24?0.10:0);
   targetSpeed=Math.min(targetSpeed,vStop);
   var distToVertex=0;
-  for(var vi=0;vi<pts.length-1;vi++){
-    distToVertex+=segLen[vi];
+  for(var vi=0;vi<nCalc-1;vi++){
+    distToVertex+=_fpSeg[vi];
     if(distToVertex>2.6) break;
-    var ax0=vi===0?u.x:pts[vi-1][0], ay0=vi===0?u.y:pts[vi-1][1];
-    var inX=pts[vi][0]-ax0, inY=pts[vi][1]-ay0;
-    var outX=pts[vi+1][0]-pts[vi][0], outY=pts[vi+1][1]-pts[vi][1];
+    var ax0=vi===0?u.x:_fpPts[(vi-1)*2], ay0=vi===0?u.y:_fpPts[(vi-1)*2+1];
+    var inX=_fpPts[vi*2]-ax0, inY=_fpPts[vi*2+1]-ay0;
+    var outX=_fpPts[(vi+1)*2]-_fpPts[vi*2], outY=_fpPts[(vi+1)*2+1]-_fpPts[vi*2+1];
     var turn=Math.abs(Math.atan2(outY,outX)-Math.atan2(inY,inX));
     if(turn>Math.PI) turn=Math.PI*2-turn;
     if(turn<0.35) continue;
-    var vTurn=vmax*clamp(1-turn/Math.PI*0.64,0.34,1);
+    var turnF=1-turn/Math.PI*0.64;
+    var vTurn=vmax*(turnF<0.34?0.34:(turnF>1?1:turnF));
     vTurn=Math.min(vTurn,Math.sqrt(latAccel*0.78/Math.max(0.35,turn)));
     var allowed=Math.sqrt(vTurn*vTurn+2*brakeProfile*Math.max(0,distToVertex-0.10));
     targetSpeed=Math.min(targetSpeed,allowed);
   }
   /* punkt sterowania przed postacią na trasie (pure pursuit) */
-  var look=clamp(0.40+curSpeed*0.17,0.44,0.80)*(u.cargo?0.90:1)*(onSand?0.90:1);
-  var carrot=pts[pts.length-1], need=Math.min(look,remaining);
+  var lookRaw=0.40+curSpeed*0.17;
+  var look=(lookRaw<0.44?0.44:(lookRaw>0.80?0.80:lookRaw))*(u.cargo?0.90:1)*(onSand?0.90:1);
+  var lastRaw=u.path[nPts-1];
+  var carrotX=lastRaw[0], carrotY=lastRaw[1];
+  var need=Math.min(look,remaining);
   var cx0=u.x, cy0=u.y;
-  for(var ci=0;ci<pts.length;ci++){
-    if(need<=segLen[ci]||ci===pts.length-1){
-      var f=segLen[ci]>0.0001?clamp(need/segLen[ci],0,1):0;
-      carrot=[cx0+(pts[ci][0]-cx0)*f,cy0+(pts[ci][1]-cy0)*f];
+  for(var ci=0;ci<nCalc;ci++){
+    if(need<=_fpSeg[ci]||ci===nCalc-1){
+      var fRaw=_fpSeg[ci]>0.0001?need/_fpSeg[ci]:0;
+      var f=fRaw<0?0:(fRaw>1?1:fRaw);
+      carrotX=cx0+(_fpPts[ci*2]-cx0)*f;
+      carrotY=cy0+(_fpPts[ci*2+1]-cy0)*f;
       break;
     }
-    need-=segLen[ci]; cx0=pts[ci][0]; cy0=pts[ci][1];
+    need-=_fpSeg[ci]; cx0=_fpPts[ci*2]; cy0=_fpPts[ci*2+1];
   }
-  var tdx=carrot[0]-u.x, tdy=carrot[1]-u.y;
+  var tdx=carrotX-u.x, tdy=carrotY-u.y;
   var td=Math.sqrt(tdx*tdx+tdy*tdy)||0.001;
   var dirX=tdx/td, dirY=tdy/td;
-  /* omijanie predykcyjne i jazda za wolniejszym */
-  var avoidX=0, avoidY=0, others=[];
-  if(S){ others=others.concat(S.porters||[],S.soldiers||[],S.raiders||[]);
-    if(S.builder&&S.builder!==u) others.push(S.builder); }
-  for(var oi=0;oi<others.length;oi++){
-    var o=others[oi]; if(o===u) continue;
-    var rx=o.x-u.x, ry=o.y-u.y, rd2=rx*rx+ry*ry;
+  /* omijanie predykcyjne i jazda za wolniejszym; grupy w tej samej
+     kolejności co dawniej (tragarze, wojsko, banici, budowniczy),
+     bez concat tablicy wszystkich ludzi na każdy tick każdego z nich */
+  var avoidX=0, avoidY=0;
+  var ux=u.x, uy=u.y, uvx=u.vx, uvy=u.vy; /* ciało nie rusza się w tej pętli */
+  for(var gi=0;gi<4;gi++){
+   var grp=!S?null:(gi===0?S.porters:gi===1?S.soldiers:gi===2?S.raiders:null);
+   var gn=grp?grp.length:((S&&S.builder&&S.builder!==u)?1:0);
+   for(var oi=0;oi<gn;oi++){
+    var o=grp?grp[oi]:S.builder; if(o===u) continue;
+    var rx=o.x-ux, ry=o.y-uy;
+    if(rx>1.21||rx<-1.21||ry>1.21||ry<-1.21) continue; /* na pewno rd²>1,44 jak dawniej */
+    var rd2=rx*rx+ry*ry;
     if(rd2>1.44) continue;
     var rd=Math.sqrt(rd2)||0.001;
-    var rvx=(o.vx||0)-u.vx, rvy=(o.vy||0)-u.vy;
-    var tca=clamp(-(rx*rvx+ry*rvy)/Math.max(0.04,rvx*rvx+rvy*rvy),0,0.55);
+    var rvx=(o.vx||0)-uvx, rvy=(o.vy||0)-uvy;
+    var tcaRaw=-(rx*rvx+ry*rvy)/Math.max(0.04,rvx*rvx+rvy*rvy);
+    var tca=tcaRaw<0?0:(tcaRaw>0.55?0.55:tcaRaw);
     var cpx=rx+rvx*tca, cpy=ry+rvy*tca;
     var cd=Math.sqrt(cpx*cpx+cpy*cpy);
     if(cd<0.54&&rd<1.2){
@@ -261,6 +379,7 @@ function followPath(u,dt,speed){
       var followCap=Math.max(0.32,oSpeedAlong+(ahead-0.40)*2.1);
       targetSpeed=Math.min(targetSpeed,followCap);
     }
+   }
   }
   var avoidLen=Math.sqrt(avoidX*avoidX+avoidY*avoidY);
   if(avoidLen>1.15){ avoidX*=1.15/avoidLen; avoidY*=1.15/avoidLen; }
@@ -272,8 +391,10 @@ function followPath(u,dt,speed){
   if(curSpeed>0.08){
     var fx=u.vx/curSpeed, fy=u.vy/curSpeed;
     var dvLong=dvx*fx+dvy*fy;
-    var long=clamp(dvLong/(dvLong<0?0.07:0.22),-brake,accel);
-    var lat=clamp((-dvx*fy+dvy*fx)/0.14,-latAccel,latAccel);
+    var longRaw=dvLong/(dvLong<0?0.07:0.22);
+    var long=longRaw<-brake?-brake:(longRaw>accel?accel:longRaw);
+    var latRaw=(-dvx*fy+dvy*fx)/0.14;
+    var lat=latRaw<-latAccel?-latAccel:(latRaw>latAccel?latAccel:latRaw);
     targetAx=fx*long-fy*lat; targetAy=fy*long+fx*lat;
   } else {
     targetAx=dvx/0.22; targetAy=dvy/0.22;
@@ -296,13 +417,25 @@ function followPath(u,dt,speed){
   var hx=Math.cos(u.heading), hy=Math.sin(u.heading);
   var longAcc=u.ax*hx+u.ay*hy, latAcc=-u.ax*hy+u.ay*hx;
   /* sylwetka na sprężynach: pochylenie od napędu, przechył od skrętu,
-     ładunek kołysze się z opóźnieniem i lekkim przesterowaniem */
-  springTo(u,'tilt','tiltV',
-    clamp(longAcc*0.034,-0.14,0.18)+newSpeed*0.014*(u.cargo?1.35:1),
-    u.cargo?26:40,u.cargo?8.5:11,dt);
-  springTo(u,'lean','leanV',clamp(latAcc*0.040,-0.44,0.44),
-    u.cargo?24:38,u.cargo?8:10.5,dt);
-  springTo(u,'cargoSway','cargoSwayV',clamp(-latAcc*0.10,-0.55,0.55),22,6.2,dt);
+     ładunek kołysze się z opóźnieniem i lekkim przesterowaniem.
+     springTo rozwinięte inline (te same wzory): trzy wywołania przez
+     klucze tekstowe na ludzika co tick były widocznym kosztem profilu */
+  var tiltRaw=longAcc*0.034;
+  var tiltTarget=(tiltRaw<-0.14?-0.14:(tiltRaw>0.18?0.18:tiltRaw))
+    +newSpeed*0.014*(u.cargo?1.35:1);
+  var tiltVNew=(u.tiltV||0)+((tiltTarget-(u.tilt||0))*(u.cargo?26:40)
+    -(u.tiltV||0)*(u.cargo?8.5:11))*dt;
+  u.tiltV=tiltVNew; u.tilt=(u.tilt||0)+tiltVNew*dt;
+  var leanRaw=latAcc*0.040;
+  var leanTarget=leanRaw<-0.44?-0.44:(leanRaw>0.44?0.44:leanRaw);
+  var leanVNew=(u.leanV||0)+((leanTarget-(u.lean||0))*(u.cargo?24:38)
+    -(u.leanV||0)*(u.cargo?8:10.5))*dt;
+  u.leanV=leanVNew; u.lean=(u.lean||0)+leanVNew*dt;
+  var swayRaw=-latAcc*0.10;
+  var swayTarget=swayRaw<-0.55?-0.55:(swayRaw>0.55?0.55:swayRaw);
+  var swayVNew=(u.cargoSwayV||0)+((swayTarget-(u.cargoSway||0))*22
+    -(u.cargoSwayV||0)*6.2)*dt;
+  u.cargoSwayV=swayVNew; u.cargoSway=(u.cargoSway||0)+swayVNew*dt;
   var screenDx=u.vx-u.vy;
   if(screenDx>0.14)u.dir=1; else if(screenDx<-0.14)u.dir=-1;
   var ox=u.x, oy=u.y;
@@ -318,12 +451,14 @@ function followPath(u,dt,speed){
     u.onRockPrev=onRockNow;
   }
   u.speedCur=Math.sqrt(u.vx*u.vx+u.vy*u.vy);
-  advanceGait(u,dt,dist(ox,oy,u.x,u.y),onSand);
+  var travDx=u.x-ox, travDy=u.y-oy;
+  advanceGait(u,dt,Math.sqrt(travDx*travDx+travDy*travDy),onSand);
   /* dojście bez dociskania do celu: koniec trasy zgłaszamy z miejsca,
      w którym ciało naprawdę jest, a resztę prędkości gasi tarcie */
-  var finalPt=pts[pts.length-1];
-  var nd=dist(u.x,u.y,finalPt[0],finalPt[1]);
-  var passedFinal=(u.x-finalPt[0])*dirX+(u.y-finalPt[1])*dirY>0;
+  var finalX=lastRaw[0], finalY=lastRaw[1];
+  var ndDx=u.x-finalX, ndDy=u.y-finalY;
+  var nd=Math.sqrt(ndDx*ndDx+ndDy*ndDy);
+  var passedFinal=(u.x-finalX)*dirX+(u.y-finalY)*dirY>0;
   if(nd<0.13||(remaining<0.17&&u.speedCur<0.50)||(passedFinal&&nd<0.38)){
     u.path=[];
     return true;
@@ -335,9 +470,17 @@ function separateCharacters(dt){
      cięższy z ładunkiem ustępuje mniej, korekta jest ograniczona,
      więc tłum rozsuwa się płynnie zamiast drgać */
   if(!S) return;
-  var list=[];
+  /* reużywana lista w tej samej kolejności co dawniej (budowniczy,
+     tragarze, wojsko, banici) — bez concat co tick symulacji */
+  var list=_sepList; list.length=0;
   if(S.builder) list.push(S.builder);
-  list=list.concat(S.porters||[],S.soldiers||[],S.raiders||[]);
+  /* tablica grup reużywana: separacja idzie co tick symulacji,
+     a [porters,soldiers,raiders] alokowało się 60-180×/s */
+  _sepGroups[0]=S.porters; _sepGroups[1]=S.soldiers; _sepGroups[2]=S.raiders;
+  for(var gi2=0;gi2<3;gi2++){
+    var grp2=_sepGroups[gi2]||[];
+    for(var gj=0;gj<grp2.length;gj++) list.push(grp2[gj]);
+  }
   for(var i=0;i<list.length;i++){
     initMotion(list[i]);
     for(var j=i+1;j<list.length;j++){
@@ -367,8 +510,9 @@ function separateCharacters(dt){
       }
     }
   }
-  list.forEach(function(u){ resolveBuildingCollision(u); });
+  for(var li=0;li<list.length;li++) resolveBuildingCollision(list[li]);
 }
+var _sepList=[], _sepGroups=[null,null,null];
 function setPath(u,path){ u.path=path?path.slice(1):[]; return !!path; }
 
 /* ---------- tragarze: przydział zadań ----------

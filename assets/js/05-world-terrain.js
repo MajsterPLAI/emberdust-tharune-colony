@@ -273,6 +273,10 @@ function genTerrain(sc){
   SPICE_START = spiceAmt.map(function(r){ return r.slice(); });
 }
 function inMap(x,y){ return x>=0&&y>=0&&x<GW&&y<GH; }
-function isRock(x,y){ return inMap(x,y)&&rock[y][x]; }
-function isSand(x,y){ return inMap(x,y)&&!rock[y][x]; }
+/* isRock/isSand wołane są dla każdego ludzika co tick symulacji
+   i dla kafli w rysowaniu — granice planszy inline zamiast
+   wywołania inMap (profil harnessu pages26: inMap ~4% self-time).
+   Wynik identyczny co do bitu. */
+function isRock(x,y){ return x>=0&&y>=0&&x<GW&&y<GH&&rock[y][x]; }
+function isSand(x,y){ return x>=0&&y>=0&&x<GW&&y<GH&&!rock[y][x]; }
 

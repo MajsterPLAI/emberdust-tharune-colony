@@ -282,20 +282,37 @@ function drawHighlights(){
 /* proponowane miejsca pod narzędzie: kilka cichych pierścieni zamiast
    siatki zalewającej planszę. Duch, jego obrys i znak ✓/!/✗ mówią,
    czy tu postawisz; stuknięcie w dowolne dobre pole nadal stawia. */
+var _placeTilesCache={key:'',valid:[]};
 function drawPlaceTiles(){
   if(!S.tool||S.tool==='demolish'||S.tool==='road'||!placeSpots.length) return;
   var a=0.34+0.14*Math.sin(S.t*3.2);
-  for(var i=0;i<placeSpots.length;i++){
-    var pt=placeSpots[i];
+  /* pierścień liczony przy wyborze narzędzia nie może zostać na polu,
+     które w międzyczasie przestało być dobre (kolejka budowy, droga,
+     mgła): walidujemy plac i prawdziwy plan auto-drogi, a dla składu
+     wyjścia drogowe z jego własnej sieci. Walidacja tylko przy
+     zmianie stanu (odcisk planu + stać/nie stać + lista miejsc),
+     nie co klatkę rysunku — pierścienie pulsują dalej co klatkę. */
+  var def=DEFS[S.tool];
+  var afford=(S.water>=(def.cost||0)&&S.stone>=(def.stone||0))?1:0;
+  var spotsKey='';
+  for(var si=0;si<placeSpots.length;si++)
+    spotsKey+=placeSpots[si][0]+','+placeSpots[si][1]+';';
+  var cacheKey=S.tool+'|'+planStateHash()+'|'+afford+'|'+spotsKey;
+  if(_placeTilesCache.key!==cacheKey){
+    var valid=[];
+    for(var vi=0;vi<placeSpots.length;vi++){
+      var vp=placeSpots[vi];
+      if(!placementInfo(S.tool,vp[0],vp[1]).ok) continue;
+      if(S.tool==='warehouse'){
+        if(!warehouseAccessInfo(vp[0],vp[1]).ok) continue;
+      } else if(!cachedPlanAutoRoad(S.tool,vp[0],vp[1])) continue;
+      valid.push(vp);
+    }
+    _placeTilesCache.key=cacheKey; _placeTilesCache.valid=valid;
+  }
+  for(var i=0;i<_placeTilesCache.valid.length;i++){
+    var pt=_placeTilesCache.valid[i];
     if(placeLock&&pt[0]===placeLock[0]&&pt[1]===placeLock[1]) continue;
-    /* pierścień liczony przy wyborze narzędzia nie może zostać na polu,
-       które w międzyczasie przestało być dobre (kolejka budowy, droga,
-       mgła): walidujemy plac i prawdziwy plan auto-drogi, a dla składu
-       wyjścia drogowe z jego własnej sieci */
-    if(!placementInfo(S.tool,pt[0],pt[1]).ok) continue;
-    if(S.tool==='warehouse'){
-      if(!warehouseAccessInfo(pt[0],pt[1]).ok) continue;
-    } else if(!cachedPlanAutoRoad(S.tool,pt[0],pt[1])) continue;
     var c=iso(pt[0]+0.5,pt[1]+0.5);
     var sx=c[0]*cam.zoom+cam.tx, sy=c[1]*cam.zoom+cam.ty;
     if(sx<-90||sy<-90||sx>STAGE_W+90||sy>STAGE_H+90) continue;

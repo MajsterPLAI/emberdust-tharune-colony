@@ -459,6 +459,7 @@ function closeOverlay(id){
 
 /* ---------- krok symulacji / koniec gry ---------- */
 var _porterScratch=[];
+var _tickGroups=[null,null,null], _builderGroup=[];
 function compactInPlace(arr,keep){
   var w=0;
   for(var i=0;i<arr.length;i++) if(keep(arr[i])) arr[w++]=arr[i];
@@ -470,10 +471,12 @@ function stepSim(dt){
   /* odrzut po trafieniu wchodzi w prędkość ciała: postać ślizga się,
      hamuje tarciem i dokańcza krok zamiast przesuwać się osobnym torem */
   /* bez alokacji co tick (concat/slice/filter 60-180x/s budziły GC
-     na telefonie i dawały przycinki mimo lekkiego rysowania) */
-  var _tickGroups=[S.porters,S.soldiers,S.raiders];
+     na telefonie i dawały przycinki mimo lekkiego rysowania):
+     tablice grup reużywane, tylko podmieniamy ich zawartość */
+  _tickGroups[0]=S.porters; _tickGroups[1]=S.soldiers; _tickGroups[2]=S.raiders;
+  _builderGroup[0]=S.builder; _builderGroup.length=S.builder?1:0;
   for(var tg=-1;tg<3;tg++){
-    var tgroup=tg<0?(S.builder?[S.builder]:[]):_tickGroups[tg];
+    var tgroup=tg<0?_builderGroup:_tickGroups[tg];
     for(var ti=0;ti<tgroup.length;ti++){
       var u=tgroup[ti]; if(!u) continue;
       initMotion(u);

@@ -33,24 +33,36 @@ function gateSynergy(){
   if(_gateCache&&_gateFor===S&&S.t-_gateAt<0.5&&_gateCount===S.buildings.length)
     return _gateCache;
   var gt=gateTile(), nearTypes={}, allTypes={}, near=0;
-  S.buildings.forEach(function(b){
-    if(!b.built||!buildingConnected(b)) return;
+  /* pętle for zamiast forEach/some/Object.keys co przeliczenie
+     (co 0,5 s, przez bldFx): te same pary i sumy, bez domknięć
+     i alokacji list kluczy na telefonie (pages26) */
+  var blds=S.buildings;
+  for(var bi=0;bi<blds.length;bi++){
+    var b=blds[bi];
+    if(!b.built||!buildingConnected(b)) continue;
     allTypes[b.type]=true;
     if(dist(b.x+0.5,b.y+0.5,gt[0],gt[1])<=GATE_RADIUS){ nearTypes[b.type]=true; near++; }
-  });
+  }
   var pairs=[], fx={};
-  GATE_PAIRS.forEach(function(p){
-    var aNear=p.a.some(function(t){return nearTypes[t];});
-    var bNear=p.b.some(function(t){return nearTypes[t];});
-    var aAll=p.a.some(function(t){return allTypes[t];});
-    var bAll=p.b.some(function(t){return allTypes[t];});
+  for(var pi=0;pi<GATE_PAIRS.length;pi++){
+    var p=GATE_PAIRS[pi];
+    var aNear=false,bNear=false,aAll=false,bAll=false;
+    for(var ai=0;ai<p.a.length;ai++){
+      if(nearTypes[p.a[ai]]) aNear=true;
+      if(allTypes[p.a[ai]]) aAll=true;
+    }
+    for(var bj=0;bj<p.b.length;bj++){
+      if(nearTypes[p.b[bj]]) bNear=true;
+      if(allTypes[p.b[bj]]) bAll=true;
+    }
     /* synergia: oba końce łańcucha istnieją i co najmniej jeden
        stoi przy wrotach — brama wzmacnia to, co lenno już robi */
     if(aAll&&bAll&&(aNear||bNear)){
       pairs.push(p);
-      Object.keys(p.fx).forEach(function(k){ fx[k]=(fx[k]||0)+p.fx[k]; });
+      var pkeys=p._fxKeys||(p._fxKeys=Object.keys(p.fx));
+      for(var pk=0;pk<pkeys.length;pk++){ var k=pkeys[pk]; fx[k]=(fx[k]||0)+p.fx[k]; }
     }
-  });
+  }
   var tier=pairs.length>=4?3:(pairs.length>=2?2:(pairs.length>=1?1:0));
   /* rezonans sam w sobie: praca i produkcja rosną z poziomem bramy */
   if(tier>0){ fx.work=(fx.work||0)+0.015*tier; fx.prod=(fx.prod||0)+0.01*tier; }
@@ -102,7 +114,7 @@ function gateExpeditionReturned(team){
     var st=10+Math.round(simRandom()*10); S.stone+=st;
     log('◉ Kupcy zza bramy dokładają do wymiany: +'+st+' budulca. Handel przez wrota kwitnie przy rezonującej bramie.');
   } else if(S.raidsOn&&roll>0.86){
-    spawnRaider(0);
+    announceRaiders([spawnRaider(0)],'⚠ Zwiadowca Seweryna przeszedł przez bramę — ⚔ Do broni!');
     log('◉ Coś przeszło za drużyną przez bramę: zwiadowca Seweryna zna teraz adres lenna. Straż wrót, do broni!',true);
     narrate('attack');
   }

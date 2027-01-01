@@ -88,6 +88,44 @@ sight. Game end reveals the whole board. Saves keep the discovered
 land; an endless chunk adds its tiles as undiscovered. On phones
 the fog layer is half resolution, refreshes every ~320 ms and
 rebakes only the changed area.
+Start guarantee (mission 2/6/10 softlock fix, 2026-12-31): the
+terrain generator always places an ashland pocket with a deposit just
+past the end of the eastern road, discovered from the start, so the
+first smelter has raw material without scouting; porters walking to it
+reveal further fields. If a connected smelter still has no reachable
+discovered deposit (e.g. after demolishing roads), the goal chip and
+the smelter's idle reason say plainly to scout or extend a road — the
+game never goes silent in a softlock.
+Hints have one source of truth: the goal chip, the task panel and the
+dock ★ show the same next step (the tutorial takes precedence), and
+recommendation reasons distinguish a missing building from low stock.
+People do not block a building order — they step out from under the
+finished building, so an auto-spot never becomes "occupied" by a
+porter. Object selection goes by the painted sprite's silhouette
+(roof, character), not only the tile under the finger; a bandit is
+selectable only in sight. In-mission decision events trigger on
+tribute progress, not time/noise alone, so fast or quiet play cannot
+skip them.
+
+## Post-mission decision gate (phone fix, 2026-12-31)
+The castellan decision panel (`#endDecision`) sits at the top of the
+mission-end sheet, under the title and before the epilogue/chart, and
+the sheet always opens scrolled to the top — on a 390×844 phone the
+options are visible without blind scrolling. Next-mission buttons
+appear only after choosing; "Repeat mission" and starting a new game
+from the menu never silently discard an unmade decision: the first
+tap arms a warning, the second deliberately skips it (no reputation
+or mods), and the panel / restored modal also offer an explicit
+"Skip this decision" with confirmation. Exiting to the menu shows
+the decision as a modal over the campaign menu. (The legacy
+"Next mission" button showed despite `hidden` because
+`.bigbtn{display:block}` overrode the attribute — fixed with
+`.bigbtn[hidden]{display:none}`.) Saves unchanged:
+`zaropyl-campaign-v1` / `zaropyl-autosave-v4`. Placement mode now
+ends after a building is placed (a second map tap selects an object
+instead of placing a copy; road/demolish painting stays active), and
+the 🔊/🎙 buttons in the ☰ menu have accessible names (aria-label
+PL/EN).
 
 ## Character portraits
 All 9 chronicle characters (Auron, Radomir, Odon, Lira, Tomasz,
@@ -164,3 +202,339 @@ profile" readout (More panel) is there to report numbers.
   repo against local (names + sizes), especially the 14
   older and 18 missing ones; only a matching list proves
   the deployment.
+
+## Fixes after the EN campaign test (2026-12-31, pages10)
+
+- **No half-Polish EN:** the translator first replaces known
+  dictionary phrases inside longer messages (a goal with `(0/1)`
+  progress, an `(under construction ⏳)` status, a decision
+  “title — description”), then dynamic patterns, phrases again,
+  and only then single terms. Emoji-less variants cover the goal
+  chip, which shows its icon separately. Diagnostics, briefing,
+  placement-bar, end-of-mission statistics and star labels were
+  added; portrait `alt` text is translated too.
+- **Building ghost:** candidates prefer at least one tile of
+  clearance from buildings and construction sites and more
+  distance from existing masses, because the painted sprite is
+  wider than its 2×2 plot. The fallback never starts on a
+  building. Tapping a bad tile states the real reason (“Cannot
+  build here — spot occupied…”), the button on a bad tile reads
+  “Find a good spot”, and auto-road is explicit: “The road will
+  connect itself: N tiles”, “Build with road”, “porter route:
+  N tiles”. The ✓ badge agrees with the bar when an auto-road
+  will connect the building.
+- **Tribute diagnostics:** one `tributeDiagnosis()` feeds the
+  chip, task panel and dock recommendation. It distinguishes no
+  smelter, queued construction, no road, no reachable field
+  (the chip arms a castellan scout order), alarm, noise/burrower,
+  raw emberdust en route, refining, finished emberdust waiting
+  for a porter, no free porters, and flowing tribute with a
+  forecast. It never tells the player to build another smelter
+  when another stage is the bottleneck.
+- **Mission 2 balance:** tribute 60→50, the greenhouse is a main
+  goal before cottages, starting food +12, and the briefing says
+  the field lies at the end of the east road. The chip warns from
+  time-to-empty food supplies before morale falls: greenhouse
+  before cottages, bakery at larger population.
+- **Whole-map camera:** `camFit()` compares north and ±45° and
+  picks the frame with the largest zoom that still contains the
+  whole board; on a portrait phone the 45° turn gives a clearly
+  larger board diamond and the compass needle shows the turn.
+  The board bounding box is tight.
+- **Victory screen and transitions:** the legacy “Next mission”
+  button was removed from HTML/JS; concrete mission buttons after
+  the decision are the only way onward. A stale previous-mission
+  button is cleared before the decision. End buttons sit in normal
+  flow, statistics wrap, the HUD refreshes before the overlay,
+  an empty star is ☆ with aria-label “2 of 3 stars”, and the
+  mission title no longer duplicates the board name. Moving on
+  from the victory screen shows the next mission briefing (brief,
+  main and bonus goals) while paused; the previous mission’s
+  tooltip and tool do not leak into the new board beyond the
+  intended smelter ghost.
+- **Readability:** roads have a darker halo and stronger ruts;
+  building aprons are smaller and quieter. Build buttons and the
+  quick dock carry identity signs (smelter 🔥, quarry ▦, etc.) in
+  the building colour. Painted sprites and narrator unchanged.
+- **EN campaign test (390×844):** mission 1 finished in 3:26 game
+  time, 2/3 stars, tribute 40/40; decision visible at the top,
+  one mission-2 button, mission-2 briefing. Mission 2 finished
+  in 4:01, 3/3 stars, tribute 100/50, food 49/80, morale 94%,
+  max noise 12%; smelter → cistern → greenhouse → cottage with no
+  tribute stall and no food crisis. Then the mission-3 briefing
+  and whole-map camera. No console errors or horizontal
+  scrolling. A physical phone, FPS/heat, pinch/twist and audio
+  by ear still need device checks.
+
+### Round pages11 — ash fog and less overdraw (31 Dec 2026)
+
+- **Test (390×844, touch):** campaign mission 1 (guided smelter
+  placement, cost charged, goal advanced to the greenhouse),
+  whole-map camera via the compass, free game from the menu
+  (smelter ghost and placement bar). No console errors. Found:
+  the bottom third of the settlement frame and the whole-map view
+  drowned in pure-black fog, although the painted valley sits
+  underneath.
+- **Ember fog:** unexplored tiles keep alpha 255 (terrain and
+  enemies stay hidden) but the colour is warm ash with drift bands
+  and rare emberdust sparks, computed only when the fog layer is
+  baked; remembered terrain is warmer too. Zero per-frame cost.
+- **Phone settlement framing:** `camHome()` zoom 2.7→2.8 and the
+  settlement centre at 53% of canvas height (roofs grow upward
+  from their bases), so less empty fog sits below the settlement
+  and the horizon shows above it.
+- **Less overdraw:** the terrain bake, fog layer and baked
+  cliffs/territory draw only the in-frame slice instead of the
+  whole board bitmap; the atmosphere vignette drops out on phones
+  when drawing exceeds 16 ms (EMA) instead of adding a fullscreen
+  layer to the stutter. Same look, sprites and narrator untouched.
+- **Link version:** `?v=20261231-pages11` on all CSS/JS. Still to
+  check on a physical phone: FPS, heat, pinch/twist, audio by ear.
+  Nothing was published externally.
+
+
+### Round pages12 — campaign 3–10 test priorities (31 Dec 2026)
+
+- **Suggested spots and auto-roads are truly validated.** Rings, the
+  ghost, the “Other” button and finger snapping use only spots with a
+  real auto-road plan computed excluding the future building's 2×2
+  footprint (max. 18 new tiles). A spot whose theoretical road crossed
+  its own footprint is no longer suggested. Rings refresh after queue,
+  road, building, fog, resource and camera changes. A store is validated
+  differently: it needs at least two roadable exits onto discovered
+  rock, and candidates reward nearby ashlands/deposits and distance
+  from an existing store. Tapping a disconnected spot does not silently
+  place an idle building — it requires a deliberate ✓ Build. Tapping a
+  road validates and plans first, queues network→target, and leaves no
+  isolated tile when no route exists.
+- **Portrait camera uses the visible board rectangle.** The goal chip,
+  compass, discoveries chip and placement/order bars bound the frame by
+  their real positions. The menu fits the settlement core width (the
+  dew tower is not cropped), mission start frames the settlement bbox,
+  the whole map fits between overlays, the zoom-out floor derives from
+  whole-map fit, and resize/orientation preserves the world centre and
+  apparent tile size.
+- **Tribute limit and rival race.** Player tribute stops at the goal
+  (no more historical 100/50), finished deliveries stop, and the HUD
+  persistently shows the rival, the lead and any caravan. Rival
+  warnings fire at 50/75/90%. When the player reaches the goal first,
+  rival progress and caravan freeze while remaining goals are finished;
+  theft below the goal resumes the race. The HUD then says tribute is
+  ready but bandits can still steal it.
+- **Mission 7 water loop.** Mission 7 starts with +12 water (88 before
+  campaign modifiers), the dew-tower buffer holds 3 barrels, barrels
+  enter the porter queue earlier (<42/<26/<14), and the tribute-chain
+  reserve works from 2 idle porters. The chip diagnoses no tower, a
+  tower without a road, barrels without a porter, a full buffer,
+  nearly full tanks and falling reserves. Greenhouse watering costs
+  1 water/crate in code, HUD and EN.
+- **Hunger and noise have explicit consequences.** Hunger warns once
+  (no 26-second log spam); chip/HUD show work pace, slower troops and
+  no healing; training ×0.72, soldier attacks slowed by a 0.85 factor,
+  and food returning to ≥12 closes the warning. Noise is capped at
+  100%; at 85% current raw gatherers return to the rock, gathering
+  resumes at ≤55%, and the HUD shows the 55/70/85% thresholds.
+- **EN:** rival caravan corrected to +4 (not +6), greenhouse watering
+  to 1 water, and auto-road/store/rival/water/hunger/noise messages
+  translated; assembled-message Node tests leave no Polish fragments
+  in the checked sentences. Painted sprites and narrator unchanged.
+  Link version: `?v=20261231-pages12`.
+- **Player/visit counter:** the menu shows “👥 Players: N · visits: M”
+  from the free Abacus counter (no account, no cookies; a player is
+  counted once per browser via a localStorage flag, a visit on every
+  open). Only the counter name is sent; no network = no line.
+
+## 12. Acts IV–VI: missions 11–20, worlds, riddles (2026-12-31)
+
+The campaign now has 20 missions. After mission 10 the graph
+branches on: Act IV — m11 Silence of Ice and m12 Deep Forge in
+parallel, then m13 Sea of Dew; Act V — m14 Storm Desert and
+m15 Deep Mines in parallel, then m16 Guild City (a race with
+Kazimir); Act VI — m17 Siege of the Fortress and m18 Gardens of
+Talu in parallel, then m19 War of Factions; the finale of worlds
+m20 Throne of Worlds above the great burrower's nest. Each mission
+has its own 48×34 board, a tribute of 110–170 and four main goals:
+the tribute, the world's unique building, the world's unique unit
+(barracks, Army panel) and the world riddle. Two bonus goals grant
+stars as before.
+
+- **Unique buildings** (build catalog, basic category, available in
+  their mission, on their board and after completing the mission):
+  ice cistern (water store), lava forge (training pace), boat port
+  (porters and food), storm mill (food), deep mine (building
+  material), Guild bank (material and morale), fortress (defense),
+  green gate (morale and silence), faction arena (morale and
+  training), Throne of Worlds (morale and production). All use
+  hand-painted `spr-<type>.webp` sprites in the existing style.
+- **Unique units** (button in the Army panel, painted sprites):
+  ice scout, lava miner, sailor porter, storm rider, deep digger,
+  merchant guard, shieldbearer, green druid (ranged), faction
+  standard-bearer, burrower-slayer (double damage). Barracks train
+  at most 3 soldiers each, so the 3-shieldbearer/slayer goals fit
+  in one barracks if other units do not take the slots.
+- **World riddles** (More panel → Gate, shortcut from the goal
+  card): 3 logic steps with the hint inside the question — gate
+  glyphs, lava valves (heat arithmetic), tide chart, caravan road
+  (reveals a hidden deposit), tunnel props, Guild chronicle
+  cipher, siege signals, garden tones, faction banners, the four
+  throne glyphs. A wrong answer costs noise +6 and morale −2 and
+  retries the same step. Solving grants the world reward
+  (stores/silence/morale) and the mission goal. Riddle state is
+  kept in the autosave.
+- **World events:** every ~75 s (first after 90 s) the board reports
+  its climate — frost, deep tremor, tide, storm, cave-in, contract,
+  siege wave, garden scent, faction dispute, the great burrower's
+  breath. Without the unique building they cost stores or noise;
+  with it they turn into a benefit. Small numbers, no softlock.
+- **World intro films:** each mission 11–20 has its own file
+  `assets/intro-m11.mp4` … `intro-m20.mp4` (9 s, the world's painted
+  building and unit, gate ring, camera push-in), played at mission
+  start with the narrator line PL/EN and subtitles; pause and skip,
+  then the mission briefing. Replay: button in the mission details
+  in the campaign menu.
+- **Narrator:** 24 new recordings in the same Boomy Mountain voice
+  and processing as the rest: `narrator-v3-world-m11..m20.mp3`,
+  `narrator-v3-puzzle.mp3`, `narrator-v3-great-burrower.mp3` and the
+  `narrator-en-*` counterparts. Existing recordings untouched.
+- **Decisions and events:** post-mission decisions after m10–m19
+  (after m19 the faction banner choice) and mid-mission events in
+  m11–m20 run through the existing reputation/modifier system. The
+  m20 epilogue depends on the dominant faction (`EPILOGUES_WORLDS`).
+- **Campaign test 11–20 (2026-12-31):** headless Chrome, each
+  mission started in sequence with the campaign unlocked: intro film
+  with the right MP4 file, a wrong riddle answer (+6 noise), riddle
+  solved, building available in the catalog, unit button, required
+  units trained, tribute and victory, post-mission decision
+  unlocking the next branch; m20 completed. No game console errors
+  (only external fonts/counter offline). Link version:
+  `?v=20261231-pages13`.
+- **Decision scope (pages15):** decision modifiers (`campMods`) count
+  only from missions before the current one — replaying an early
+  mission with an advanced save uses the base tribute and supplies,
+  and "next mission" is the direct successor of the finished one.
+  A new campaign from scratch also clears the autosave and world
+  inheritance. Digging noise 2.6/s, ashland footsteps 0.6/s, decay
+  while gatherers work 0.35/s.
+- **Anti-annoyances and performance (pages19):** no balance,
+  sprite or narrator changes. Picking a building no longer
+  freezes the phone: the auto-road distance field is a flat typed
+  array with roadability grids computed once (5.4→0.35 ms in the
+  Node harness), ghost-candidate validation runs on the shared
+  field (full BFS only when the route crosses the footprint),
+  `ghostCandidates` 165→~11 ms, warehouse 45→~11 ms — candidates
+  and routes identical to before. The plan-state fingerprint is
+  cached on road/building/queue/fog versions (0.55→0.003 ms), the
+  plan cache is a dictionary (placement rings no longer thrash a
+  single entry), ring validation runs only on state change. Late
+  game: building collisions with early rejection (36% of sim CPU
+  in profile), `followPath` geometry in reused buffers, avoidance
+  without concatenating the people list, `cargoMass` without a
+  dictionary object — the late-Endless tick is ~25% cheaper in
+  the harness, and the simulated state after 300 s is identical
+  in positions and economy.
+- **Raids, the burrower and the rival ghost (pages20):** no balance,
+  sprite or narrator changes. Causes fixed, not symptoms:
+  - in calm mode a rival raid spawned a bandit that `updateRaids`
+    never moved (early return on `!raidsOn`) — he stood still
+    forever. Now only the raid schedule is gated by `raidsOn`;
+    existing bandits and towers always update, and a rival raid in
+    calm mode is blocked at no influence cost (hot-seat button
+    disabled, journal message).
+  - off-schedule raids (rival, Endless director, gate, toll refusal)
+    had no banner, or the banner pointed at a stale attack point.
+    A shared `announceRaiders()` shows the bandit count, leads a
+    tap to the store, sets `lastAttack` to the leader (when
+    discovered) or the store, sounds the horn and counts the raid.
+  - bandits of one raid spawned on the same tile; now they spread
+    over an eastern arc (candidates no longer rotate west behind
+    the colony) and avoid neighbours closer than 1.6 tiles.
+  - stuck watchdogs: a bandit motionless for 5 s repaths, a second
+    failure ends the approach in flight; a fleeing bandit with no
+    road vanishes into the ash and the loot returns to the store.
+    A soldier with no road walks as close as possible, then holds
+    position with a "no road to the target" message instead of
+    pushing into a wall.
+  - one-tap defence: during a raid the action-bar button becomes a
+    red `⚔ To arms` and sends the whole army at the bandit nearest
+    the store (previously ~6 taps through panels). With no army it
+    says plainly what to build. Key `V` still only moves the camera.
+  - crisis at a glance: a persistent no-food banner (work %, slower
+    army, no healing), a second crisis appended to the first
+    (`· 🍞 hunger`, `· 💧 no water`); tapping a resource banner arms
+    the greenhouse/dew-tower tool when they are missing.
+  - burrower: `updateWorm` without per-tick `filter/forEach` (one
+    pass); an eaten porter always gets a successor after 16 s —
+    from a hut, or from the store when there is no hut (demolishing
+    the last hut used to cancel him silently).
+  - rival ghost ZAR1: strict code validation (stage 1–99, emberdust
+    ≤100000, time ≤604800 s, integers only — `5x` rejected), seed
+    sanitised to the code alphabet, ghost applies only for the same
+    seed/board/mode/opponent; the race shows as a `👻 ghost N · …`
+    chip on the map (the resource sub-label `.sub` is CSS-hidden, so
+    the earlier tribute note was invisible), the Endless panel shows
+    ghost and player pace in `/min`, and a hidden panel no longer
+    builds HTML every second. Saves sanitise ghost fields on load.
+  - EN: new banners, the defence button, the ghost chip and the
+    seed/code placeholders translate with no Polish leftovers
+    (patterns accept post-phrase text such as `⚔ To arms`).
+  - Node harness tests (ms comparative, not phone): free play
+    standard+AI won in 672 s (tribute 100/100, 18 raids, 37 spawns,
+    25 stolen, 19 stopped, max bandit stillness 4 s, burrower
+    sleep/stir/hunt/leave, noise max 100%); Endless `tharune-7`
+    with ghost 1200 s (stage 3, tribute 155/210, export
+    `ZAR1.tharune-7.lenno.standard.ai.3.155.1200`, ghost 210),
+    save 56,910 B → load matching time/tribute/stage/porters/
+    buildings/62×44 map/ghost, then 300 s more until the colony
+    died of thirst and hunger (the bot did not rebuild supplies);
+    campaign m1 finished in 137 s (40/40); Endless `worm-3`
+    challenge 900 s (stage 3, 190/230, 10 raids, 24 spawns, max
+    stillness 1.7 s). Array caps held (parts ≤58, floats ≤4,
+    pulses ≤5, projectiles ≤2, history ≤240).
+- **Building collisions in a closure (pages24):** no balance,
+  sprite or narrator changes. The `collisionCandidates` grid state
+  moved from globals into a closure (like the pages22 `inTerritory`
+  cache): called for every character every tick, it does one cell
+  lookup and was paying for global reads. Grid, ranges and
+  candidate order unchanged — comparative test vs the full scan
+  difference 0, simulation digest after 420/600 s bit-identical.
+  Node harness: 550k calls 2037→556 ms, profile 10.0%→2.9%
+  self-time (harness numbers, not phone numbers).
+- **Projection and fog without allocations (pages25):**
+  `viewDepth`/`iso` compute u/v in locals instead of two
+  `rotUV` arrays per call, `isoInto` writes into a reused
+  point (`inView`, fog rectangles and the fog-on-sprite
+  test), occupied tiles are a `Set` of numeric keys, props
+  check roads through the `isRoad` grid, and body separation
+  reuses its group array. Same formulas and entity order —
+  harness simulation digest (m1, free play 300/600 s)
+  bit-identical, look and balance unchanged.
+- **Map previews and effects without regeneration (pages26):**
+  a menu board preview is rendered once per scenario into a
+  128×92 canvas (cache + `drawImage`), not at all on the
+  campaign tab, and the first free-play open generates them
+  progressively in chunks — `buildSelectors()` no longer calls
+  `genTerrain` ×20 at load and on every option click.
+  `isRock`/`isSand` inline the board bounds (no `inMap`), and
+  `bldFx`/`gateSynergy`/`discoveryFx` recompute with for loops
+  and cached fx keys. Harness simulation digest (m1, m2, free
+  play) bit-identical, balance and look unchanged.
+- **Anti-annoyance pack (pages27):** the tooltip now hides on
+  touching anything but the board, opening the ☰ menu, the
+  panels drawer, the build sheet, or changing tools — it no
+  longer comes back after closing the menu. A castellan
+  decision is idempotent: `applyDecision` refuses to re-apply
+  the same decision and the option buttons disable after the
+  first tap, so a double tap cannot add reputation or effects
+  twice. The world riddle (missions 11–20) sits at the top of
+  the Gate card, and the "🧩 World riddle" shortcut expands
+  the drawer and scrolls the riddle panel under its header —
+  the whole text and all answers fit the phone view with no
+  horizontal scrolling. "Play" in free play always starts a
+  new game (the same configuration used to silently resume
+  the current run); returning to a game stays under "Back to
+  game" and "Continue saved game". The build preview (ghost,
+  message, `✓ Place`) was verified without code changes: all
+  three read the same `placeLock` and `placementInfo`, camera
+  rotation does not change the ghost tile, and the bar
+  refreshes with the HUD at most every 0.5 s. Balance, goals,
+  tributes, sprites and narrator unchanged.

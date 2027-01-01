@@ -83,14 +83,17 @@ var last=performance.now(), hudT=0, accumulator=0, visT=0; /* visT: czas animacj
    odświeża się np. 120×/s albo nierówno pod obciążeniem — bez interpolacji
    ludziki poruszają się skokami i cała plansza wygląda, jakby się trzęsła.
    Rysujemy pozycje pomiędzy poprzednim a bieżącym krokiem symulacji. */
-var _moversList=[],_savedList=[],_savedPool=[];
+var _moversList=[],_savedList=[],_savedPool=[],_moverGroups=[null,null,null,null,null];
 var _interpKeys=[['gait','_pgait'],['lean','_plean'],['tilt','_ptilt'],['face','_pface'],
   ['cargoSway','_psway'],['animMove','_pmove'],['air','_pair'],['elev','_pelev'],['bobZ','_pbobZ']];
 function snapshotMovers(){
   var list=_moversList; list.length=0;
   if(S.builder)list.push(S.builder);
   if(S.worm)list.push(S.worm);
-  var groups=[S.porters,S.soldiers,S.raiders,S.projectiles,S.parts];
+  /* tablica grup reużywana między klatkami, jak pule poniżej */
+  var groups=_moverGroups;
+  groups[0]=S.porters; groups[1]=S.soldiers; groups[2]=S.raiders;
+  groups[3]=S.projectiles; groups[4]=S.parts;
   for(var gi=0;gi<groups.length;gi++)
     for(var gj=0;gj<groups[gi].length;gj++) list.push(groups[gi][gj]);
   for(var i=0;i<list.length;i++){
@@ -103,10 +106,18 @@ function snapshotMovers(){
   return list;
 }
 var drawMsEma=8, slowFrames=0, lastFrameAt=0;
+/* elementy nakładek raz, nie getElementById ×9 + tablica
+   i domknięcie w każdej klatce pętli na telefonie */
+var _overlayEls=null;
 function fullOverlayOpen(){
-  return ['ovStart','ovPause','ovRules','ovChronicle','ovEnd','ovIntro','ovDecision','ovTree','ovStoryEvent'].some(function(id){
-    var o=document.getElementById(id); return o&&!o.hidden;
-  });
+  if(!_overlayEls)
+    _overlayEls=['ovStart','ovPause','ovRules','ovChronicle','ovEnd',
+      'ovIntro','ovDecision','ovTree','ovStoryEvent'].map(function(id){
+        return document.getElementById(id);
+      });
+  for(var i=0;i<_overlayEls.length;i++)
+    if(_overlayEls[i]&&!_overlayEls[i].hidden) return true;
+  return false;
 }
 function frame(now){
   /* karta ukryta albo pełnoekranowy overlay (start, kodeks, koniec,
@@ -141,7 +152,10 @@ function frame(now){
      telefon nie płacił za logowanie co klatkę. */
   try{ updateCam(dt); tooltipTick(); }
   catch(e){ if(!frame._camErr){ frame._camErr=true; console.error(e); } }
-  var movers=snapshotMovers(), alpha=1;
+  /* migawka interpolacji tylko, gdy symulacja naprawdę ruszy:
+     w pauzie/po końcu gry alpha=1 i lista nie jest używana,
+     a snapshot przepisywał pozycje wszystkich ludzików co klatkę */
+  var movers=(!S.paused&&!S.over)?snapshotMovers():null, alpha=1;
   if(!S.paused&&!S.over){
     accumulator+=dt*S.speed;
     var step=1/60, guard=0;
@@ -228,6 +242,22 @@ function frame(now){
      a szarpanie znika. W górę nie wracamy, żeby nie oscylować. */
   drawMsEma=drawMsEma*0.92+drawMs*0.08;
   PERF_STATS.drawMs=drawMsEma;
+  /* tryb termiczny (PERF_TIER, 01-core): ta sama granica 14 ms co
+     zejście do ~32 FPS, ale z histerezą czasową — pojedyncza ciężka
+     klatka (wypiek terenu po drodze) nie zdejmuje winiety i HUD,
+     dopiero ~1,5 s trwałego obciążenia; powrót po ~3 s lekkości.
+     Telefon, który raz się nagrzał, nie wraca od razu do pełnego
+     obciążenia tylko dlatego, że jedna klatka była tania. */
+  if(PERF_MOBILE){
+    if(PERF_TIER===0&&drawMsEma>14){
+      frame._tierHot=(frame._tierHot||0)+frameDt;
+      if(frame._tierHot>1.5){ PERF_TIER=1; frame._tierHot=0; frame._tierCool=0; }
+    } else if(PERF_TIER===0) frame._tierHot=0;
+    else if(drawMsEma<9){
+      frame._tierCool=(frame._tierCool||0)+frameDt;
+      if(frame._tierCool>3){ PERF_TIER=0; frame._tierCool=0; frame._tierHot=0; }
+    } else frame._tierCool=0;
+  }
   /* sam czas JS rysowania nie widzi rasteryzacji GPU/CPU po draw():
      gdy klatki realnie wypadają poza rytm mimo umiarkowanego JS,
      też schodzimy z DPR, zamiast trzymać telefon w przycinkach */
@@ -247,7 +277,7 @@ function frame(now){
     if(wantBoost!==dprBoost&&Math.abs(cam.tz-cam.zoom)<0.03){ dprBoost=wantBoost; resize(true); }
   }
   hudT-=dt;
-  if(hudT<=0){ hudT=PERF_MOBILE?0.25:0.15; updateHUD(); }
+  if(hudT<=0){ hudT=PERF_MOBILE?(PERF_TIER>0?0.5:0.25):0.15; updateHUD(); }
   if(S.started&&!S.paused&&!S.over){ autosaveT+=dt; if(autosaveT>=(PERF_MOBILE?15:10)){ autosaveT=0; autosave(); } }
 }
 requestAnimationFrame(frame);

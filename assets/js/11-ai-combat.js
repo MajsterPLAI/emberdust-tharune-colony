@@ -27,7 +27,17 @@ function wormTrail(w){
 }
 function updateWorm(dt){
   var w=S.worm;
-  var sandPorters=S.porters.filter(function(p){return isSand(Math.round(p.x),Math.round(p.y));});
+  /* jeden przebieg po tragarzach zamiast filter()+forEach co tick:
+     potrzebny jest tylko pierwszy na popielisku, ich liczba i
+     najbliższy cel polowania — bez tablicy alokowanej 60-180×/s */
+  var sandCount=0, firstSand=null, huntTarget=null, huntDist=1e9;
+  for(var spi=0;spi<S.porters.length;spi++){
+    var spp=S.porters[spi];
+    if(!isSand(Math.round(spp.x),Math.round(spp.y))) continue;
+    sandCount++; if(!firstSand) firstSand=spp;
+    var spd=dist(w.x,w.y,spp.x,spp.y);
+    if(spd<huntDist){ huntDist=spd; huntTarget=spp; }
+  }
   if(w.state==='sleep'||w.state==='stir'){
     /* progi zatrzaskujemy na poziomie osiągniętym przed zanikiem:
        dokładnie 70/85/100% nie może zniknąć w tym samym ticku,
@@ -35,7 +45,7 @@ function updateWorm(dt){
        zapamiętać, że telegraf ma skończyć się polowaniem */
     S.noise=clamp(S.noise,0,100);
     var noisePeak=S.noise;
-    S.noise=Math.max(0,S.noise-((sandPorters.length?0.35:1.75)+(bldFx().noiseDecay||0)+((S.mods&&S.mods.wormCalm)||0))*dt);
+    S.noise=Math.max(0,S.noise-((sandCount?0.35:1.75)+(bldFx().noiseDecay||0)+((S.mods&&S.mods.wormCalm)||0))*dt);
     if(noisePeak>=55&&!S.flags.noiseWarn55){
       S.flags.noiseWarn55=true;
       log('◉ Hałas '+Math.round(noisePeak)+'% — ryjowiec nasłuchuje. Przy 70% popielisko zacznie drżeć, przy 100% zapoluje.',true);
@@ -50,7 +60,7 @@ function updateWorm(dt){
     if(noisePeak>=100) w.huntPending=true;
     if(noisePeak>=70&&w.state==='sleep'){
       w.state='stir'; w.timer=0;
-      var t0=sandPorters[0]||{x:20,y:8};
+      var t0=firstSand||{x:20,y:8};
       /* ryjowiec budzi się pod popieliskiem PRZY zbieraczach (pierścień
          6-8 pól), nie na wschodniej krawędzi planszy 48x34 — inaczej
          polowanie kończyło się, zanim bestia doszła do ludzi */
@@ -69,7 +79,7 @@ function updateWorm(dt){
     }
     if(w.state==='stir'){
       w.timer+=dt;
-      var tt=sandPorters[0];
+      var tt=firstSand;
       if(tt){ w.tx=tt.x; w.ty=tt.y; }
       var d0=dist(w.x,w.y,w.tx,w.ty);
       var stirSp=d0>2.2?wormSteer(w,w.tx,w.ty,0.55,0.7,dt):0;
@@ -90,15 +100,16 @@ function updateWorm(dt){
     return;
   }
   w.timer+=dt;
-  var target=null,bd=1e9;
-  sandPorters.forEach(function(p){ var d=dist(w.x,w.y,p.x,p.y); if(d<bd){bd=d;target=p;} });
+  var target=huntTarget,bd=huntDist;
   if(w.state==='hunt'&&target){ w.tx=target.x; w.ty=target.y; }
   if(w.state==='hunt'&&(!target||w.timer>34)){ w.state='leave'; log('Ryjowiec stracił trop i odchodzi pod popielisko.'); }
   if(w.state==='leave'){
     /* odchodzi ku najbliższej krawędzi popieliska, nie przez całą mapę */
-    var edges=[[-2,w.y],[GW+1,w.y],[w.x,-2],[w.x,GH+1]];
-    edges.sort(function(a,b){return dist(w.x,w.y,a[0],a[1])-dist(w.x,w.y,b[0],b[1]);});
-    w.tx=edges[0][0]; w.ty=edges[0][1];
+    var dL=w.x+2, dR=GW+1-w.x, dU=w.y+2, dD=GH+1-w.y;
+    if(dL<=dR&&dL<=dU&&dL<=dD){ w.tx=-2; w.ty=w.y; }
+    else if(dR<=dU&&dR<=dD){ w.tx=GW+1; w.ty=w.y; }
+    else if(dU<=dD){ w.tx=w.x; w.ty=-2; }
+    else { w.tx=w.x; w.ty=GH+1; }
   }
   /* polowanie falami: rozpęd, ślizg i ponowny rozpęd jak wielkie zwierzę */
   var sp=w.state==='hunt'?1.22+0.38*Math.max(0,Math.sin(w.timer*1.15)):2.1;
@@ -112,7 +123,7 @@ function updateWorm(dt){
     S.stats.eaten++; S.lastHurtT=S.t;
     puff(target.x,target.y,16,'#ff8a5a',1.6);
     log('Ryjowiec pożarł tragarza! Domy przyślą następcę za chwilę.',true);
-    if(buildingsOf('house').length) S.respawn.push(16);
+    S.respawn.push(16);
     S.noise=35; w.state='leave';
   }
   if(w.state==='leave'&&(w.x<-0.2||w.x>GW-0.8||w.y<-0.2||w.y>GH-0.8||w.timer>20)){ w.state='sleep'; w.trail=[]; w.vx=0; w.vy=0; if(S.noise>45)S.noise=45; }
@@ -122,9 +133,30 @@ function updateWorm(dt){
    Banici z popielisk podchodzą do składu, kradną żaropył albo wodę
    i uciekają na wschód. Wieża rycerza strzela w zasięgu;
    ranny banita porzuca łup i ucieka. Najazd jest zapowiadany. */
+/* Każdy najazd — z harmonogramu, rywala, dyrektora endless, bramy
+   czy odmowy myta — ogłasza się tak samo: baner kryzysu prowadzi
+   stuknięciem do składu (punkt obrony, zawsze odkryty), a kamera
+   ataku zna miejsce banitów, gdy są w zasięgu wzroku. Dawniej
+   najazdy spoza harmonogramu spawnowały się po cichu albo baner
+   prowadził do miejsca poprzedniego ataku. Liczy też statystyki. */
+function announceRaiders(spawned,txt){
+  if(!spawned||!spawned.length) return;
+  S.stats.raids++;
+  var wh=firstBuilding('warehouse');
+  var wx=wh?wh.x+0.5:9, wy=wh?wh.y+0.5:8;
+  var lead=spawned[0];
+  var seen=(typeof fogExplored!=='function'||fogExplored(lead.x,lead.y));
+  S.warnBanner={txt:txt,at:[wx,wy],until:S.t+12};
+  S.lastAttack=seen?[lead.x,lead.y]:[wx,wy];
+  sfx('horn',wx,wy,0.9); haptic([25,35,25]);
+}
 function updateRaids(dt){
-  if(S.over||!S.raidsOn) return;
-  if(!S.raidWarned&&S.t>=S.nextRaidT-12){
+  if(S.over) return;
+  /* harmonogram tylko przy włączonych najazdach, ale banici już
+     obecni na planszy (rywal, zapis, dyrektor) zawsze się ruszają,
+     a wieże strzelają — inaczej w trybie spokojnym z rywalem
+     banita stał zamrożony w miejscu na zawsze, z banerem kryzysu */
+  if(S.raidsOn&&!S.raidWarned&&S.t>=S.nextRaidT-12){
     S.raidWarned=true;
     var whWarn=firstBuilding('warehouse');
     var wx=whWarn?whWarn.x+0.5:9, wy=whWarn?whWarn.y+0.5:8;
@@ -132,14 +164,15 @@ function updateRaids(dt){
     S.lastAttack=[wx,wy];
     log('Zwiadowcy donoszą: banici z popielisk zbliżają się do składów!',true); sfx('horn',wx,wy,1);
   }
-  if(S.t>=S.nextRaidT){
-    S.raidWarned=false; S.raidCount++; S.stats.raids++;
+  if(S.raidsOn&&S.t>=S.nextRaidT){
+    S.raidWarned=false; S.raidCount++;
     var count=clamp(1+Math.floor(S.spice/45)-(S.raidWeaken||0),1,
       3+(S.endless?Math.min(3,Math.floor(S.endless.stage/2)):0)); /* ♾ dalej = liczniejsze najazdy */
     S.raidWeaken=0;
-    for(var i=0;i<count;i++) spawnRaider(i);
+    var spawned=[];
+    for(var i=0;i<count;i++) spawned.push(spawnRaider(i));
     sfx('alarm',GW-3,8,1);
-    var wh0=firstBuilding('warehouse'); if(wh0) S.lastAttack=[wh0.x+0.5,wh0.y+0.5];
+    announceRaiders(spawned,'⚠ BANICI ('+count+') idą po składy — przycisk ⚔ Do broni wysyła wojsko jednym stuknięciem');
     log('BANICI! Idą po składy'+(buildingsOf('tower').length?' — wieża do boju!':' — nie masz wieży rycerza!'),true); narrate('attack');
     S.nextRaidT=S.t+110+((S.mods&&S.mods.raidGap)||0);
   }
@@ -168,7 +201,9 @@ function updateRaids(dt){
       if(r.attrT>=7){ r.attrT=0; log('Banita słabnie w granicach lenna — wyniszczenie robi swoje.'); hurtRaider(r,1,null); if(S.raiders.indexOf(r)<0) continue; }
     }
     if(r.state==='approach'&&r.hp<r.maxhp&&!r.broke){
-      var nearSoldiers=S.soldiers.filter(function(so){return dist(so.x,so.y,r.x,r.y)<2.3;}).length;
+      var nearSoldiers=0;
+      for(var nsi=0;nsi<S.soldiers.length;nsi++)
+        if(dist(S.soldiers[nsi].x,S.soldiers[nsi].y,r.x,r.y)<2.3) nearSoldiers++;
       if(nearSoldiers>=3){ r.broke=true; log('Morale banity pękło — otoczony przez wojsko, ucieka!'); raiderFlee(r); }
     }
     if(r.state==='approach'){
@@ -190,6 +225,33 @@ function updateRaids(dt){
           S.raiders.splice(ri,1);
           if(r.loot) log('Banita uciekł z łupem na popieliska.',true);
         } else raiderFlee(r); /* ścieżka urwała się w środku mapy: wyznacz nową */
+      }
+    }
+    /* bezpiecznik zaklinowania banity: narożnik między budynkami albo
+       trasa przecięta nową budową nie mogą zostawić banity na zawsze
+       w miejscu z banerem „BANICI W KOLONII”. Po 5 s bez ruchu
+       przeliczamy trasę; druga porażka kończy najazd ucieczką,
+       a uciekający bez drogi znika w popiele (łup wraca do składu). */
+    if(S.raiders.indexOf(r)>=0){
+      if((r.speedCur||0)<0.08) r.stuckT=(r.stuckT||0)+dt; else r.stuckT=0;
+      if(r.stuckT>5){
+        r.stuckT=0; r.repaths=(r.repaths||0)+1;
+        if(r.repaths>=2){
+          if(r.state==='approach'){ log('Banita zgubił drogę do składu i zawraca na popieliska.'); raiderFlee(r); r.repaths=0; }
+          else {
+            if(r.loot==='spice') S.spice+=r.amount;
+            if(r.loot==='water') S.water=Math.min(waterCap(),S.water+r.amount);
+            if(r.loot==='food') S.food=Math.min(foodCap(),S.food+r.amount);
+            S.raiders.splice(S.raiders.indexOf(r),1);
+            log('Banita zniknął w popiele bez drogi ucieczki'+(r.loot?' — łup wrócił do składu':'')+'.');
+          }
+        } else if(r.state==='approach'){
+          var tw2=(r.targetWh&&S.buildings.indexOf(r.targetWh)>=0)?r.targetWh:firstBuilding('warehouse');
+          var rp=tw2?bfs(r.x,r.y,anyWalk,function(x,yy){
+            return adjacentTiles(tw2.x,tw2.y).some(function(t){return t[0]===x&&t[1]===yy;});
+          }):null;
+          if(rp&&rp.length>1) setPath(r,rp); else raiderFlee(r);
+        } else raiderFlee(r);
       }
     }
   }
@@ -235,10 +297,21 @@ function spawnRaider(i){
   var w=whs.length?whs[Math.floor(simRandom()*whs.length)]:null;
   var cx=w?w.x+0.5:9, cy=w?w.y+0.5:8;
   var best=null;
+  /* każdy banita z najazdu startuje z innego miejsca pierścienia:
+     dawniej wszyscy wybierali ten sam pierwszy kandydat i najazd
+     wyglądał jak jedna postać, aż separacja ich rozsunęła */
+  var ang0=[0,0.6,-0.6,1.1,-1.1,1.5][(i||0)%6]; /* rozrzut w łuku wschodnim, nie za plecami kolonii */
   for(var a=0;a<24&&!best;a++){
-    var ang=(a/24)*Math.PI*2+simRandom()*0.3, rad=9+(a%4);
+    /* kandydaci zostają w łuku wschodnim: obrót o pełne koło przy
+       odrzuconym polu stawiał banitę za plecami kolonii (zachód) */
+    var ang=clamp(ang0+((a%5)-2)*0.28+simRandom()*0.15,-1.55,1.55),
+        rad=9+((a+(i||0))%4);
     var sx=Math.round(cx+Math.cos(ang)*rad), sy=Math.round(cy+Math.sin(ang)*rad*0.8);
     if(!inMap(sx,sy)||buildingAt(sx,sy)) continue;
+    var crowded=false;
+    for(var ci=0;ci<S.raiders.length;ci++)
+      if(dist(S.raiders[ci].x,S.raiders[ci].y,sx,sy)<1.6){ crowded=true; break; }
+    if(crowded) continue;
     if(w){
       var path=bfs(sx,sy,anyWalk,function(x,yy){
         return adjacentTiles(w.x,w.y).some(function(t){return t[0]===x&&t[1]===yy;});
@@ -332,7 +405,12 @@ function soldierGoTo(s,tx,ty){
   var t=nearestFreeTile(tx,ty);
   var path=bfs(s.x,s.y,anyWalk,function(x,y){return x===t[0]&&y===t[1];});
   if(path){ setPath(s,path); return true; }
-  s.path=[[t[0],t[1]]]; return false;
+  /* cel odcięty budynkami (np. stuknięcie w mgłę za pierścieniem
+     domów): idź najbliżej, jak się da, zamiast pchać się w mur
+     w nieskończoność po prostej przez budynki */
+  var near=bfs(s.x,s.y,anyWalk,function(x,y){return dist(x,y,tx,ty)<=2.2;});
+  if(near&&near.length>1){ setPath(s,near); return true; }
+  s.path=[]; return false;
 }
 function formationOffsets(n,formation){
   var offs=[],i;
@@ -527,18 +605,37 @@ function updateMilitary(dt){
     } else if(S.militaryMode==='patrol'){ dest=patrolPts[s.patrolIdx%patrolPts.length]; s.state='patrol'; }
     else if(S.militaryMode==='attack'){ dest=[14,9]; s.state='attack'; }
     else { dest=[rally[0]+((i%3)-1)*1.1,rally[1]+Math.floor(i/3)*0.9]; s.state=S.militaryMode; }
-    if(dest&&dist(s.x,s.y,dest[0],dest[1])>0.55){
+    if(dest&&dist(s.x,s.y,dest[0],dest[1])>0.55&&!(s.order&&s.order.arrived&&!s.path.length)){
       if(!s.path.length&&s.repathT<=0){ s.repathT=1.2; soldierGoTo(s,dest[0],dest[1]); }
+      /* bezpiecznik zaklinowania żołnierza (jak u tragarzy): 5 s bez
+         ruchu mimo trasy = przelicz drogę, druga porażka = trzymaj
+         pozycję tu, gdzie stoi, zamiast pchać się w mur bez końca */
+      if(s.path.length&&(s.speedCur||0)<0.08) s.stuckT=(s.stuckT||0)+dt; else s.stuckT=0;
+      if(s.stuckT>5){
+        s.stuckT=0; s.repaths=(s.repaths||0)+1;
+        if(s.repaths>=2||!soldierGoTo(s,dest[0],dest[1])){
+          s.repaths=0; s.path=[];
+          if(s.order&&(s.order.kind==='move'||s.order.kind==='attackmove'||s.order.kind==='retreat')){
+            s.order={kind:'hold',x:s.x,y:s.y}; s.anchor=[s.x,s.y];
+            log((s.hero?'★ Kasztelan':def2.name+' '+s.name)+' nie ma drogi do celu — trzyma pozycję tutaj.',true);
+          }
+        }
+      }
       if(followPath(s,dt,def2.speed*hungerMul*(nearHero(s)?1.10:1)*(1+(bldFx().soldier||0)))){
+        s.repaths=0;
+        if(s.order&&(s.order.kind==='move'||s.order.kind==='attackmove'||s.order.kind==='retreat')&&
+           dist(s.x,s.y,dest[0],dest[1])>1.5)
+          log((s.hero?'★ Kasztelan':def2.name+' '+s.name)+' nie ma drogi do celu — trzyma pozycję tutaj.',true);
         if(s.order&&s.order.kind==='patrol') s.order.leg=s.order.leg===0?1:0;
-        else if(s.order&&(s.order.kind==='move'||s.order.kind==='retreat')){ if(s.orderQueue&&s.orderQueue.length){ var nq=s.orderQueue.shift(); s.order={kind:'move',x:nq[0],y:nq[1]}; s.anchor=[nq[0],nq[1]]; s.path=[]; s.repathT=0; } else s.order={kind:'hold',x:dest[0],y:dest[1]}; }
+        else if(s.order&&(s.order.kind==='move'||s.order.kind==='retreat')){ if(s.orderQueue&&s.orderQueue.length){ var nq=s.orderQueue.shift(); s.order={kind:'move',x:nq[0],y:nq[1]}; s.anchor=[nq[0],nq[1]]; s.path=[]; s.repathT=0; } else s.order={kind:'hold',x:s.x,y:s.y}; }
+        else if(s.order&&s.order.kind==='attackmove'){ s.order.arrived=true; }
         else if(!s.order&&S.militaryMode==='patrol') s.patrolIdx++;
       }
       if(isSand(Math.round(s.x),Math.round(s.y))) S.noise=Math.min(100,S.noise+0.22*S.noiseMul*dt);
     } else {
       s.path=[];
       if(s.order&&s.order.kind==='patrol'&&s.repathT<=0){ s.order.leg=s.order.leg===0?1:0; s.repathT=1.6; }
-      else if(s.order&&(s.order.kind==='move'||s.order.kind==='retreat')){ if(s.orderQueue&&s.orderQueue.length){ var nq2=s.orderQueue.shift(); s.order={kind:'move',x:nq2[0],y:nq2[1]}; s.anchor=[nq2[0],nq2[1]]; s.path=[]; s.repathT=0; } else s.order={kind:'hold',x:s.x,y:s.y}; }
+      else if(s.order&&(s.order.kind==='move'||s.order.kind==='retreat')){ if(s.orderQueue&&s.orderQueue.length){ var nq2=s.orderQueue.shift(); s.order={kind:'move',x:nq2[0],y:nq2[1]}; s.anchor=[nq2[0],nq2[1]]; s.path=[]; s.repathT=0; } else { if(dist(s.x,s.y,s.order.x,s.order.y)>1.5) log((s.hero?'★ Kasztelan':def2.name+' '+s.name)+' nie ma drogi do celu — trzyma pozycję tutaj.',true); s.order={kind:'hold',x:s.x,y:s.y}; } }
       else if(!s.order&&S.militaryMode==='patrol'&&s.repathT<=0){ s.patrolIdx++; s.repathT=2.5; }
       settleUnit(s,dt);
     }
@@ -583,11 +680,18 @@ function rivalAction(kind,byAI){
   /* danina z przycisku nie omija ekonomii w kółko: cooldown 45 s
      i rosnący koszt każdego kolejnego użycia */
   if(kind==='tribute'&&((r.tributeCd||0)>0||(r.convoyT||0)>0)) return false;
+  /* spokojny rozwój znaczy „bez banitów” także dla rywala: akcja
+     nie kosztuje wpływu, a gracz 2 dostaje powód w dzienniku */
+  if(kind==='raid'&&!S.raidsOn){
+    if(!byAI) log('Spokojny rozwój: banici nie przychodzą w tym trybie — najazd rywala niedostępny.',true);
+    return false;
+  }
   r.influence-=cost;
   var who=byAI?'Rywal':'Gracz 2';
   if(kind==='raid'){
-    var n=S.spice>=30?2:1;
-    for(var i=0;i<n;i++) spawnRaider(i);
+    var n=S.spice>=30?2:1, spawnedR=[];
+    for(var i=0;i<n;i++) spawnedR.push(spawnRaider(i));
+    announceRaiders(spawnedR,'⚠ '+who+' wysyła banitów ('+n+') na twoje składy — ⚔ Do broni!');
     log(who+' wysyła banitów na twoje składy!',true); narrate('attack');
   } else if(kind==='stir'){
     S.noise=clamp(S.noise+38,0,100);
@@ -735,13 +839,40 @@ function soldierInCover(s){
 function territoryRadius(b){
   return b.type==='warehouse'?4.4:(b.type==='tower'?3.6:(b.type==='barracks'?3.4:(b.type==='house'?2.4:0)));
 }
-function inTerritory(x,y){
-  for(var i=0;i<S.buildings.length;i++){
-    var b=S.buildings[i], r=territoryRadius(b);
-    if(b.built&&r&&dist(x,y,b.x+0.5,b.y+0.5)<r) return true;
-  }
-  return false;
-}
+/* cache budynków terytorium (środek + r² + referencja) w domknięciu:
+   inTerritory wołane dla każdego tragarza i banity co tick skanowało
+   wszystkie budynki z łańcuchem porównań typów. Lista odbudowuje się
+   tylko po zmianie budynków (identyczność tablicy / _bldVersion /
+   długość — jak siatka kolizji w 09-units.js; nowa gra i wczytanie
+   zapisu podmieniają tablicę, postawienie/rozebranie podbija wersję).
+   Wynik identyczny: te same środki, promienie i porównanie kwadratów,
+   a `built` sprawdzane na żywo na referencji budynku. Domknięcie,
+   nie zmienne globalne: harness Node pokazał, że cache w globalach
+   był wolniejszy od starego skanu, a w zmiennych lokalnych ~13×
+   szybszy (200 tys. wywołań, późna gra; kierunek, nie telefon). */
+var inTerritory=(function(){
+  var cacheFor=null,cacheVer=-1,cacheLen=-1,list=[];
+  return function(x,y){
+    if(cacheFor!==S.buildings||cacheVer!==_bldVersion||
+       cacheLen!==S.buildings.length){
+      cacheFor=S.buildings; cacheVer=_bldVersion;
+      cacheLen=S.buildings.length; list.length=0;
+      for(var i=0;i<S.buildings.length;i++){
+        var b=S.buildings[i];
+        var r=b.type==='warehouse'?4.4:(b.type==='tower'?3.6:
+          (b.type==='barracks'?3.4:(b.type==='house'?2.4:0)));
+        if(r) list.push([b.x+0.5,b.y+0.5,r*r,b]);
+      }
+    }
+    for(var j=0;j<list.length;j++){
+      var e=list[j];
+      if(!e[3].built) continue;
+      var dx=x-e[0], dy=y-e[1];
+      if(dx*dx+dy*dy<e[2]) return true;
+    }
+    return false;
+  };
+})();
 function drawTerritoryVector(){
   S.buildings.forEach(function(b){
     var r=territoryRadius(b);
@@ -783,12 +914,18 @@ function toggleAlarm(){
   }
 }
 function centerCam(x,y){
+  /* cel liczony dla docelowego kąta kamery, nie bieżącego w połowie
+     sprężyny obrotu — inaczej alarm/cel lądował obok środka kadru,
+     a kotwica obrotu dokładała własny przesuw (jak przy camFit) */
+  var savedAngle=cam.angle; cam.angle=cam.tAngle;
   var c=iso(x,y);
+  cam.angle=savedAngle;
   var safe=(typeof camSafeRect==='function')?camSafeRect():
     {x:0,y:0,w:STAGE_W,h:STAGE_H};
   cam.ttx=safe.x+safe.w/2-c[0]*cam.tz;
   cam.tty=safe.y+safe.h/2-c[1]*cam.tz;
   clampCam();
+  if(typeof camLockTarget==='function') camLockTarget();
 }
 function findIdlePorter(){
   var idle=S.porters.filter(function(p){return p.phase==='idle'&&!p.job;});
@@ -814,7 +951,53 @@ function jumpToAttack(){
     return;
   }
   alarmFocus(at[0],at[1]);
+  /* baner kryzysu zasobów prowadzi do działania, nie tylko kamery:
+     brak oranżerii/wieży rosy uzbraja narzędzie budowy od razu,
+     bo chip celu jest wtedy schowany pod banerem alarmu */
+  if(S.food<=0&&!buildingsOf('greenhouse').length&&
+     !S.queue.some(function(q){return q.kind==='building'&&q.type==='greenhouse';})&&
+     typeof setTool==='function'){
+    setTool('greenhouse');
+    hintFlash('🍞 Postaw oranżerię przy drodze — duch budynku pokazuje dobre miejsce.');
+    return;
+  }
+  if(S.water<=0&&!buildingsOf('wind').length&&
+     !S.queue.some(function(q){return q.kind==='building'&&q.type==='wind';})&&
+     typeof setTool==='function'){
+    setTool('wind');
+    hintFlash('💧 Postaw wieżę rosy przy drodze — duch budynku pokazuje dobre miejsce.');
+    return;
+  }
   hintFlash('⚠ Kamera pokazuje miejsce ataku albo alarmu.');
+}
+/* Obrona jednym stuknięciem (przycisk ⚔ Do broni w pasku akcji):
+   dawniej obrona na telefonie to stuknięcie banera (kamera), otwarcie
+   paneli, zakładka Wojsko, „Zaznacz wszystkich”, rozkaz Atakuj
+   i stuknięcie celu — 6 stuknięć, gdy banici już kradną. Teraz jedno
+   stuknięcie wysyła całe wojsko rozkazem Atakuj na banitę najbliżej
+   składu i prowadzi kamerę do składu. Bez wojska przycisk mówi
+   wprost, co zbudować, zamiast milczeć. */
+function defendColony(){
+  if(!S||S.over||!S.started) return false;
+  if(!S.raiders.length){ jumpToAttack(); return false; }
+  var wh=firstBuilding('warehouse');
+  var wx=wh?wh.x+0.5:9, wy=wh?wh.y+0.5:8;
+  var target=null,bd=1e9;
+  for(var i=0;i<S.raiders.length;i++){
+    var d=dist(wx,wy,S.raiders[i].x,S.raiders[i].y);
+    if(d<bd){ bd=d; target=S.raiders[i]; }
+  }
+  alarmFocus(wx,wy);
+  if(!S.soldiers.length){
+    hintFlash('⚠ Brak wojska! Zbuduj wieżę rycerza albo koszary przy drodze — dzwon alarmowy schowa tragarzy.');
+    return false;
+  }
+  /* bez zaznaczania oddziału: pasek rozkazów ukryłby pasek akcji
+     z dzwonem alarmowym, a obrona ma zostać przy mapie */
+  orderSoldiers(S.soldiers.slice(),'attackmove',target.x,target.y);
+  hintFlash('⚔ Do broni! Całe wojsko ('+S.soldiers.length+') atakuje banitów przy składzie.');
+  log('⚔ Do broni! Wojsko rusza na banitów przy składzie.',true);
+  return true;
 }
 /* kamienie milowe daniny: tylko informacja w dzienniku, bez
    przerywania gry wyborem edyktu ani buffem złotego wieku */

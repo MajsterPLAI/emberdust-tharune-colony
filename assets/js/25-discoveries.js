@@ -177,15 +177,34 @@ function weaponChain(){
 function discoveryFx(){
   var fx={};
   if(!S) return fx;
-  (S.discoveries||[]).forEach(function(id){
-    var d=discoveryById(id); if(!d) return;
-    Object.keys(d.fx).forEach(function(k){ fx[k]=(fx[k]||0)+d.fx[k]; });
-  });
-  if(weaponChain().full)
+  /* wołane z bldFx() przy każdym przeliczeniu efektów (co 0,5 s):
+     pętle for i cache'owane klucze fx zamiast forEach/Object.keys,
+     kolejność dodawania bez zmian (pages26) */
+  var disc=S.discoveries||[];
+  for(var i=0;i<disc.length;i++){
+    var d=discoveryById(disc[i]); if(!d) continue;
+    var keys=d._fxKeys||(d._fxKeys=Object.keys(d.fx));
+    for(var j=0;j<keys.length;j++){ var k=keys[j]; fx[k]=(fx[k]||0)+d.fx[k]; }
+  }
+  /* pełny łańcuch broni jednym skanem budynków: weaponChain()
+     buduje listę etapów z nazwami pod UI, a tu liczy się tylko
+     .full — ten sam warunek, bez alokacji co przeliczenie */
+  var hasQ=false,hasR=false,hasK=false,hasZ=false,hasB=false;
+  var blds=S.buildings||[];
+  for(var wi=0;wi<blds.length;wi++){
+    var wb=blds[wi]; if(!wb.built) continue;
+    if(wb.type==='quarry') hasQ=true;
+    else if(wb.type==='refinery') hasR=true;
+    else if(wb.type==='kuznia'||wb.type==='cegielnia') hasK=true;
+    else if(wb.type==='zbrojownia') hasZ=true;
+    else if(wb.type==='barracks') hasB=true;
+  }
+  if(hasQ&&hasR&&hasK&&hasZ&&hasB)
     fx.train=(fx.train||0)+0.10;
   if(S.biome&&BIOMES[S.biome]){
-    var bf=BIOMES[S.biome].fx;
-    Object.keys(bf).forEach(function(k){ fx[k]=(fx[k]||0)+bf[k]; });
+    var bm=BIOMES[S.biome], bf=bm.fx;
+    var bkeys=bm._fxKeys||(bm._fxKeys=Object.keys(bf));
+    for(var bi=0;bi<bkeys.length;bi++){ var bk=bkeys[bi]; fx[bk]=(fx[bk]||0)+bf[bk]; }
   }
   return fx;
 }

@@ -186,28 +186,39 @@ function refreshBuildCatalog(){
 }
 /* suma efektów nowych budynków (tylko podłączone drogą), z limitami */
 var _fxCache=null,_fxAt=-9,_fxCount=-1,_fxFor=null;
+/* limity efektów jako płaska lista par raz, nie obiekt + Object.keys
+   przy każdym przeliczeniu (co 0,5 s gry, profil pages26) */
+var _fxCaps=[['work',0.25],['porter',0.35],['builder',0.35],['soldier',0.30],
+  ['train',0.60],['prod',0.30],['morale',18],['tower',1.6],['noiseDecay',0.9],
+  ['drinkSave',0.35],['eatSave',0.35],['raiderSlow',0.25]];
 function bldFx(){
   if(!S||!S.buildings) return {};
   if(_fxCache&&_fxFor===S&&S.t-_fxAt<0.5&&_fxCount===S.buildings.length) return _fxCache;
-  var fx={};
-  S.buildings.forEach(function(b){
-    if(!b.built) return;
-    var d=DEFS[b.type]; if(!d||!d.fx) return;
-    if(!buildingConnected(b)) return;
-    Object.keys(d.fx).forEach(function(k){ fx[k]=(fx[k]||0)+d.fx[k]; });
-  });
+  var fx={}, blds=S.buildings;
+  /* pętle for i cache'owane listy kluczy fx zamiast forEach +
+     Object.keys na budynek: kolejność dodawania ta sama, więc
+     sumy identyczne co do bitu, tylko bez alokacji co przeliczenie */
+  for(var i=0;i<blds.length;i++){
+    var b=blds[i];
+    if(!b.built) continue;
+    var d=DEFS[b.type]; if(!d||!d.fx) continue;
+    if(!buildingConnected(b)) continue;
+    var keys=d._fxKeys||(d._fxKeys=Object.keys(d.fx));
+    for(var j=0;j<keys.length;j++){ var k=keys[j]; fx[k]=(fx[k]||0)+d.fx[k]; }
+  }
   if(typeof discoveryFx==='function'){
-    var dfx=discoveryFx();
-    Object.keys(dfx).forEach(function(k){ fx[k]=(fx[k]||0)+dfx[k]; });
+    var dfx=discoveryFx(), dkeys=Object.keys(dfx);
+    for(var di=0;di<dkeys.length;di++){ var dk=dkeys[di]; fx[dk]=(fx[dk]||0)+dfx[dk]; }
   }
   if(typeof gateSynergy==='function'){
-    var gfx=gateSynergy().fx;
-    Object.keys(gfx).forEach(function(k){ fx[k]=(fx[k]||0)+gfx[k]; });
+    var gfx=gateSynergy().fx, gkeys=Object.keys(gfx);
+    for(var gi=0;gi<gkeys.length;gi++){ var gk=gkeys[gi]; fx[gk]=(fx[gk]||0)+gfx[gk]; }
     if(S.gateGuardT>0) fx.raiderSlow=(fx.raiderSlow||0)+0.08;
   }
-  var caps={work:0.25,porter:0.35,builder:0.35,soldier:0.30,train:0.60,prod:0.30,
-            morale:18,tower:1.6,noiseDecay:0.9,drinkSave:0.35,eatSave:0.35,raiderSlow:0.25};
-  Object.keys(caps).forEach(function(k){ if(fx[k]>caps[k])fx[k]=caps[k]; });
+  for(var ci=0;ci<_fxCaps.length;ci++){
+    var ck=_fxCaps[ci][0];
+    if(fx[ck]>_fxCaps[ci][1]) fx[ck]=_fxCaps[ci][1];
+  }
   _fxCache=fx; _fxAt=S.t; _fxCount=S.buildings.length; _fxFor=S;
   return fx;
 }
