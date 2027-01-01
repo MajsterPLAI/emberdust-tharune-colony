@@ -512,8 +512,9 @@ body.ctrl-open #ctrls #btnCtrlMenu{display:none!important}
     font-size:21px;border-radius:14px}
   #btnMoreStart{display:block;flex:none;width:100%;min-height:44px;margin-top:7px;
     font-size:13px;padding:7px 8px}
-  /* po wyborze karty trybu zapis nie znika: wraca jako drugi przycisk
-     pod wielkim Graj, zamiast je nadpisywać (test tel. 31.12) */
+  /* pages29: w wolnej grze/Endless wielki przycisk startuje nową
+     grę, a zapis tego trybu wraca jako drugi przycisk pod nim;
+     w kampanii wielki przycisk sam kontynuuje zapis kampanii */
   body.start-save-secondary:not(.start-more) #btnContinue{display:block!important;
     flex:none;width:100%;min-height:46px;margin-top:7px;font-size:14px;
     line-height:1.25;padding:7px 8px}

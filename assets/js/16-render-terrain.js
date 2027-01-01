@@ -746,6 +746,14 @@ function drawCliffsVector(){
       ctx.closePath(); ctx.fill();
     }
   }
+  /* skan krawędzi tylko w kadrze (+ margines na segment i osypisko):
+     podczas obrotu kamery klify rysują się wektorowo co klatkę, a na
+     mapie endless 104×74 pełny skan to ~15 tys. testów krawędzi na
+     klatkę, choć telefon widzi ułamek planszy. Przy wypieku warstwy
+     granice widoku są rozciągnięte na całą planszę (bakeBaseLayer),
+     więc wypiek dalej obejmuje wszystko. */
+  var cvx0=Math.max(0,Math.floor(_viewMinX)-3), cvx1=Math.min(GW-1,Math.ceil(_viewMaxX)+3);
+  var cvy0=Math.max(0,Math.floor(_viewMinY)-3), cvy1=Math.min(GH-1,Math.ceil(_viewMaxY)+3);
   [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d,di){
     /* tylna krawędź zależy tylko od kierunku i kąta kamery */
     if(viewDepth(d[0]*0.5,d[1]*0.5)<viewDepth(0,0)-0.01) return;
@@ -755,12 +763,12 @@ function drawCliffsVector(){
       return inMap(nx,ny)&&!rock[ny][nx];
     }
     if(d[0]!==0){
-      for(x=0;x<GW;x++){
-        y=0;
-        while(y<GH){
+      for(x=cvx0;x<=cvx1;x++){
+        y=cvy0;
+        while(y<=cvy1){
           if(!isEdge(x,y)){ y++; continue; }
           var y0=y;
-          while(y<GH&&isEdge(x,y)&&y-y0<4) y++;
+          while(y<=cvy1&&isEdge(x,y)&&y-y0<4) y++;
           var y1=y-1, X=x+d[0]*0.5;
           var A=iso(X,d[0]>0?y0-0.5:y1+0.5), B=iso(X,d[0]>0?y1+0.5:y0-0.5);
           drawCliffSegment(A,B,cliffH,y0,di+1,y1-y0+1);
@@ -769,12 +777,12 @@ function drawCliffsVector(){
         }
       }
     } else {
-      for(y=0;y<GH;y++){
-        x=0;
-        while(x<GW){
+      for(y=cvy0;y<=cvy1;y++){
+        x=cvx0;
+        while(x<=cvx1){
           if(!isEdge(x,y)){ x++; continue; }
           var x0=x;
-          while(x<GW&&isEdge(x,y)&&x-x0<4) x++;
+          while(x<=cvx1&&isEdge(x,y)&&x-x0<4) x++;
           var x1=x-1, Y=y+d[1]*0.5;
           var A2=iso(d[1]>0?x0-0.5:x1+0.5,Y), B2=iso(d[1]>0?x1+0.5:x0-0.5,Y);
           drawCliffSegment(A2,B2,cliffH,x0,di+1,x1-x0+1);
@@ -936,7 +944,7 @@ function spiceTileSprite(x,y,frac){
   hit={canvas:canvas,minX:minX,minY:minY,ss:ss};
   if(_spiceTileCache){
     _spiceTileCache.set(key,hit);
-    while(_spiceTileCache.size>340){
+    while(_spiceTileCache.size>560){
       var _oldKey=_spiceTileCache.keys().next().value;
       var _old=_spiceTileCache.get(_oldKey);
       if(_old&&_old.canvas){ _old.canvas.width=0; _old.canvas.height=0; }

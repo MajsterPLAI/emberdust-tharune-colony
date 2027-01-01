@@ -13,6 +13,23 @@
    funkcje wołane są w czasie gry, nie przy ładowaniu. */
 "use strict";
 var fogExploredArr=null, fogVisibleArr=null, _fogVisNext=null;
+/* lista kafli dróg do stempla mgły, cache'owana do zmiany sieci:
+   Object.keys + split każdego klucza co odświeżenie mgły (320 ms)
+   na późnej planszy to setki stringów tylko po to, by odczytać
+   te same współrzędne */
+var _fogRoadTiles=null,_fogRoadTilesFor=null,_fogRoadTilesVer=-1;
+function fogRoadTiles(){
+  var ver=(typeof _roadVersion!=='undefined')?_roadVersion:0;
+  if(_fogRoadTiles&&_fogRoadTilesFor===S.roads&&_fogRoadTilesVer===ver)
+    return _fogRoadTiles;
+  _fogRoadTiles=[];
+  if(S&&S.roads) Object.keys(S.roads).forEach(function(k){
+    var p=k.split(',');
+    _fogRoadTiles.push([+p[0],+p[1]]);
+  });
+  _fogRoadTilesFor=S?S.roads:null; _fogRoadTilesVer=ver;
+  return _fogRoadTiles;
+}
 var fogExploredCount=0, fogMilestone=0, fogLastUpdate=0, fogCanvas=null, fogCanvasDirty=true;
 var _fogSuppressLog=true, _fogLastDiscoveryT=-999;
 function fogIdx(x,y){ return y*GW+x; }
@@ -123,9 +140,8 @@ function resetFog(){
      odkryty szerzej niż zasięg wzroku: osada stoi na znanej ziemi,
      a nie zawiesza się nad czarną mgłą z oderwanymi klifami.
      Budować nadal można tylko na odkrytej skale. */
-  if(S&&S.roads) Object.keys(S.roads).forEach(function(k){
-    var p=k.split(',');
-    fogStamp(fogExploredArr,+p[0],+p[1],3.0,1);
+  if(S&&S.roads) fogRoadTiles().forEach(function(p){
+    fogStamp(fogExploredArr,p[0],p[1],3.0,1);
   });
   if(S&&S.buildings) S.buildings.forEach(function(b){
     fogStamp(fogExploredArr,b.x+0.5,b.y+0.5,fogBuildingSight(b)+2.0,1);
@@ -173,9 +189,8 @@ function updateFog(force){
     fogStamp(_fogVisNext,so.x,so.y,so.hero?6:5,1);
   }
   /* własna sieć dróg jest znana ziemiom lenna */
-  if(S.roads) Object.keys(S.roads).forEach(function(k){
-    var p=k.split(',');
-    fogStamp(_fogVisNext,+p[0],+p[1],1.6,1);
+  if(S.roads) fogRoadTiles().forEach(function(p){
+    fogStamp(_fogVisNext,p[0],p[1],1.6,1);
   });
   var changed=fogCanvasDirty, discoveredSpice=null;
   for(i=0;i<GW*GH;i++){
@@ -374,9 +389,8 @@ function deriveFogFromState(){
   /* zapis sprzed mgły wojny: znana jest ziemia wokół osady, dróg
      i ludzi, reszta większej planszy czeka na zwiad */
   resetFog();
-  if(S&&S.roads) Object.keys(S.roads).forEach(function(k){
-    var p=k.split(',');
-    fogStamp(fogExploredArr,+p[0],+p[1],3.0,1);
+  if(S&&S.roads) fogRoadTiles().forEach(function(p){
+    fogStamp(fogExploredArr,p[0],p[1],3.0,1);
   });
   if(S) S.buildings.forEach(function(b){
     fogStamp(fogExploredArr,b.x+0.5,b.y+0.5,fogBuildingSight(b)+2,1);

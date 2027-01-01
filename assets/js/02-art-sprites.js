@@ -91,7 +91,7 @@ function spriteReady(name){
    ekranie (ta sama grafika, wysoka jakość skalowania); przy dużym
    zoomie wraca oryginał. Cache ma limit i czyści się przy zmianie
    kubełków zooma, więc nie rośnie bez końca. */
-var _scaledSpriteCache=(typeof Map!=='undefined')?new Map():null; /* LRU 110, bez czyszczenia całości */
+var _scaledSpriteCache=(typeof Map!=='undefined')?new Map():null; /* LRU 200, bez czyszczenia całości */
 function scaledSprite(name,img,destW,destH){
   if(!PERF_MOBILE||!img||!img.naturalWidth) return img;
   var zoom=(typeof cam!=='undefined'&&cam&&cam.zoom)||1;
@@ -113,7 +113,7 @@ function scaledSprite(name,img,destW,destH){
   g.drawImage(img,0,0,bw,bh);
   if(_scaledSpriteCache){
     _scaledSpriteCache.set(key,c);
-    while(_scaledSpriteCache.size>110){
+    while(_scaledSpriteCache.size>200){
       var _ok=_scaledSpriteCache.keys().next().value;
       var _oc=_scaledSpriteCache.get(_ok);
       if(_oc){ _oc.width=0; _oc.height=0; }

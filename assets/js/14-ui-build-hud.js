@@ -830,11 +830,17 @@ function refreshLogisticsExtras(){
   }
   var pi=document.getElementById('perfInfo');
   if(pi){
-    setHudText(pi,'Wydajność: '+Math.round(PERF_STATS.fps||0)+' FPS · rysowanie '+
-      (PERF_STATS.drawMs||0).toFixed(1)+' ms · mgła '+(PERF_STATS.fogMs||0).toFixed(2)+
-      ' ms/wypiek · canvas '+cv.width+'×'+cv.height+
-      ' · profil '+(PERF_MOBILE?'telefon (DPR ≤2,25 przy zbliżeniu, bez filtrów)':'pełny')+
-      '. Jeśli gra przycina, zgłoś te liczby.');
+    /* przed startem gry pętla stoi pod menu i FPS nie ma pomiaru:
+       „0 FPS” wyglądało jak zawieszona gra, choć mapa pod menu
+       rysuje się celowo raz na ~0,9 s */
+    if(!PERF_STATS.frames||!S.started)
+      setHudText(pi,'Wydajność: pomiar po starcie gry.');
+    else
+      setHudText(pi,'Wydajność: '+Math.round(PERF_STATS.fps||0)+' FPS · rysowanie '+
+        (PERF_STATS.drawMs||0).toFixed(1)+' ms · mgła '+(PERF_STATS.fogMs||0).toFixed(2)+
+        ' ms/wypiek · canvas '+cv.width+'×'+cv.height+
+        ' · profil '+(PERF_MOBILE?'telefon (DPR ≤2,25 przy zbliżeniu, bez filtrów)':'pełny')+
+        '. Jeśli gra przycina, zgłoś te liczby.');
   }
 }
 function setHudText(elm,txt){ if(elm&&elm._ht!==txt){ elm._ht=txt; elm.textContent=txt; } }
@@ -1190,11 +1196,22 @@ function updateHUD(){
       var mi2=ordered[oi], mp=objParts(mission.obj[mi2]);
       if(objState(mission,'m'+mi2,mp)!=='done'){
         if(mp.kind==='spice'&&diagnosis){ nextGoal=diagnosis; break; }
-        var queuedN=mp.kind==='build'?S.queue.filter(function(q){
-          return q.kind==='building'&&q.type===mp.type;}).length:0;
+        var queuedItems=mp.kind==='build'?S.queue.filter(function(q){
+          return q.kind==='building'&&q.type===mp.type;}):[];
+        var queuedN=queuedItems.length;
+        /* cel już zamówiony w liczbie wystarczającej do zaliczenia
+           nie może dalej uzbrajać narzędzia: chip „huta w budowie”
+           i ★ w docku zapraszały do postawienia drugiej huty, zamiast
+           prowadzić do następnego kroku (oranżeria). Stuknięcie chipa
+           pokazuje wtedy plac budowy, a dock poleca kolejny budynek.
+           Gdy kolejka nie domyka celu (np. 1 z 2 chat), narzędzie
+           zostaje aktywne do domówienia brakującej sztuki. */
+        var queuedDone=mp.kind==='build'&&objValue(mp)+queuedN>=mp.n;
         nextGoal={txt:'🎯 '+objLabel(mp)+' ('+(queuedN?'w budowie ⏳':objProgressTxt(mp))+')',
-          tool:mp.kind==='build'?mp.type:null,
-          at:whG?[whG.x+0.5,whG.y+0.5]:null};
+          tool:(mp.kind==='build'&&!queuedDone)?mp.type:null,
+          at:(queuedDone&&queuedItems.length)
+            ?[queuedItems[0].x+0.5,queuedItems[0].y+0.5]
+            :(whG?[whG.x+0.5,whG.y+0.5]:null)};
         break;
       }
     }
@@ -1227,22 +1244,30 @@ function updateHUD(){
         :{txt:'🍞 Głód — praca '+Math.round(workFactor()*100)+
           '%, wojsko wolniejsze, brak leczenia. Zbuduj oranżerię przy drodze',
           tool:'greenhouse',crisis:true};
+    } else if(!hasGh&&((hasRef&&(S.food<34||foodEtaMin<2.5))||
+        S.food<24||foodEtaMin<1.75)){
+      /* wczesne ostrzeżenie z testu misji 2: chip kazał stawiać chaty,
+         a dopiero przy żywności <10 mówił o oranżerii, gdy morale już
+         leciało. Zapasy liczymy w minutach przy obecnej liczbie ludzi.
+         pages30: ostrzeżenie nie wymaga już postawionej huty — gracz,
+         który w pierwszej minucie zignorował prowadzony krok i zwiedza
+         mapę, przy żywności 12/80 nadal widział tylko cel huty, bez
+         słowa o głodzie za ~1 min. Bez huty próg jest niższy (24 /
+         1,75 min), żeby startowy chip huty nie znikał od razu, ale
+         ostrzeżenie zdążyło przed zerem z zapasem na budowę oranżerii.
+         Przeżycie przebija też wyścig z rywalem poniżej. */
+      nextGoal={txt:'🌾 Żywność skończy się '+fmtEta(foodEtaMin)+
+        ' — zbuduj oranżerię przed kolejnymi chatami, bo więcej ludzi szybciej zjada zapasy',
+        tool:'greenhouse',crisis:true};
+    } else if(hasGh&&!hasBakery&&people>=8&&(S.food<20||foodEtaMin<1.5)){
+      nextGoal={txt:'🍞 Żywność skończy się '+fmtEta(foodEtaMin)+
+        ' przy '+people+' ludziach — zbuduj piekarnię, kłosy dadzą podwójną żywność',
+        tool:'bakery',crisis:true};
     } else if(S.opponent!=='none'&&!S.rival.raceLocked&&
         S.rival.spice>=S.goal*0.75&&S.rival.spice>S.spice){
       nextGoal={txt:'♞ Rywal prowadzi: '+Math.floor(S.rival.spice)+'/'+S.goal+
         ' przeciw twoim '+S.spice+' — przyspiesz hutę, tragarzy i priorytet daniny',
         at:refB?[refB.x+0.5,refB.y+0.5]:null,crisis:true};
-    } else if(hasRef&&!hasGh&&(S.food<34||foodEtaMin<2.5)){
-      /* wczesne ostrzeżenie z testu misji 2: chip kazał stawiać chaty,
-         a dopiero przy żywności <10 mówił o oranżerii, gdy morale już
-         leciało. Zapasy liczymy w minutach przy obecnej liczbie ludzi. */
-      nextGoal={txt:'🌾 Żywność skończy się '+fmtEta(foodEtaMin)+
-        ' — zbuduj oranżerię przed kolejnymi chatami, bo więcej ludzi szybciej zjada zapasy',
-        tool:'greenhouse',crisis:true};
-    } else if(hasRef&&hasGh&&!hasBakery&&people>=8&&(S.food<20||foodEtaMin<1.5)){
-      nextGoal={txt:'🍞 Żywność skończy się '+fmtEta(foodEtaMin)+
-        ' przy '+people+' ludziach — zbuduj piekarnię, kłosy dadzą podwójną żywność',
-        tool:'bakery',crisis:true};
     } else if(diagnosis&&diagnosis.severe){
       nextGoal=Object.assign({},diagnosis,{crisis:true});
     } else if(disc) nextGoal={txt:'⛓ '+DEFS[disc.type].name+' bez drogi — dociągnij drogę do składu',

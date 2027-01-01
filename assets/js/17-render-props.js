@@ -87,12 +87,14 @@ function buildPropCache(){
 /* limit LRU: kąt kamery po skręcie dwoma palcami jest dowolny,
    więc bez limitu każdy nowy kąt zostawiał komplet canvasów
    kompozytów w pamięci telefonu na całą sesję. Kąt kwantyzujemy
-   do ~1,4° (cień propa nie różni się widocznie), a cache trzyma
-   maks. 36 wpisów: 9 rodzajów × 2 odbicia × 2 kąty. */
+   do ~5°: przy ~1,4° płynny obrót planszy wypiekał komplet
+   kompozytów propów niemal co klatkę (cień drzewa o 5° nie
+   różni się widocznie), a cache trzyma maks. 54 wpisy:
+   9 rodzajów × 2 odbicia × 3 kąty. */
 var _propCompCache=(typeof Map!=='undefined')?new Map():null;
-var PROP_COMP_MAX=36;
+var PROP_COMP_MAX=54;
 function propComposite(p){
-  var angQ=Math.round(cam.angle/0.025)*0.025;
+  var angQ=Math.round(cam.angle/0.09)*0.09;
   /* ss z zooma: prop rysowany w skali TW/44, więc potrzeba
      (TW/44)*zoom*DPR; dawniej stałe 1,5 rozmywało drzewa przy zbliżeniu */
   var ssB=Math.min(3.5,Math.max(1.5,Math.round((TW/44)*cam.zoom*DPR*2)/2));

@@ -320,7 +320,8 @@ function drawIdleIcon(key,x,y,r){
    i rysowane jednym drawImage zamiast czterech warstw co klatkę.
    Błysk po zbudowaniu i obrót kamery wracają do ścieżki na żywo. */
 var _buildingFullCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
-var _buildingFullOrder=[]; /* LRU: przy wysokim ss trzymamy maks. 16 kompozytów */
+var _buildingFullOrder=[]; /* LRU kompozytów: budżet pikselowy (niżej) */
+var _buildingFullPx=0;
 function drawBuildingFull(b){
   var cx=b.x+0.5, cy=b.y+0.5, c=iso(cx,cy);
   var ent=entranceTile(b);
@@ -385,17 +386,40 @@ function drawBuildingFull(b){
       ctx.restore();
       ctx.drawImage(haloSprite(),c[0]-TW*1.35,c[1]-TW*1.30,TW*2.7,TW*1.9);
     }finally{ ctx=realCtx; }
-    hit={key:key,canvas:canvas,minX:minX,minY:minY,ss:ss};
+    hit={key:key,canvas:canvas,minX:minX,minY:minY,ss:ss,
+      px:canvas.width*canvas.height};
     if(_buildingFullCache){
+      var prevHit=_buildingFullCache.get(b);
+      if(prevHit&&prevHit.px) _buildingFullPx-=prevHit.px;
       _buildingFullCache.set(b,hit);
+      _buildingFullPx+=hit.px;
       var oi=_buildingFullOrder.indexOf(b);
       if(oi>=0) _buildingFullOrder.splice(oi,1);
       _buildingFullOrder.push(b);
-      while(_buildingFullOrder.length>16){
+      /* Budżet pikselowy zamiast sztywnego limitu 16 sztuk: późna
+         osada przy oddaleniu ma 60+ budynków w kadrze i limit 16
+         wypiekał kompozyty od nowa co klatkę (LRU bez trafień) —
+         rysowanie szło w setki ms i telefon przycinał najmocniej
+         właśnie w spoczynku. Kompozyt na telefonie to ~20–150 tys.
+         px zależnie od zooma i TW, więc budżet 14 Mpx trzyma całą
+         widoczną osadę, a na dużym ekranie przy zbliżeniu (kompozyt
+         ~0,4 Mpx) nadal ogranicza pamięć. Trafienie też odświeża
+         kolejność LRU (niżej), inaczej widoczne budynki wypadały
+         z cache'u w kolejności rysowania. */
+      while(_buildingFullPx>14000000&&_buildingFullOrder.length>16){
         var ob=_buildingFullOrder.shift(), oh=_buildingFullCache.get(ob);
-        if(oh&&oh.canvas){ oh.canvas.width=0; oh.canvas.height=0; }
+        if(oh){
+          if(oh.px) _buildingFullPx-=oh.px;
+          if(oh.canvas){ oh.canvas.width=0; oh.canvas.height=0; }
+        }
         _buildingFullCache.delete(ob);
       }
+    }
+  } else if(_buildingFullCache){
+    var hi=_buildingFullOrder.indexOf(b);
+    if(hi>=0&&hi<_buildingFullOrder.length-1){
+      _buildingFullOrder.splice(hi,1);
+      _buildingFullOrder.push(b);
     }
   }
   ctx.drawImage(hit.canvas,hit.minX,hit.minY,hit.canvas.width/hit.ss,hit.canvas.height/hit.ss);

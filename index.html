@@ -7,16 +7,23 @@
 <link rel="icon" href="data:,">
 <title>Żaropył — Lenno Tharune</title>
 <script>
-/* ?lang=en / ?lang=pl w linku ustawia język startu gry (np. link
-   z GitHub Pages dla graczy EN). Tytuł i lang dokumentu ustawiamy
-   przed pierwszym malowaniem, żeby EN od razu nazywało się
-   Emberdust: Tharune Colony, a PL jak dotąd Żaropył — Lenno
-   Tharune. Moduł 22-i18n czyta ten sam parametr i zapisuje wybór. */
+/* Język startu rozstrzygamy przed pierwszym malowaniem: ?lang=en/pl
+   w linku (np. link z GitHub Pages dla graczy EN) wygrywa z wyborem
+   zapisanym na urządzeniu, tak jak w module 22-i18n. Tytuł i lang
+   dokumentu ustawiamy od razu, żeby EN od pierwszego kadru nazywało
+   się Emberdust: Tharune Colony, a PL jak dotąd Żaropył — Lenno
+   Tharune; statyczny ekran startowy tłumaczy skrypt zaraz za nim. */
+window.__startLang='pl';
 (function(){
   try{
     var q=new URLSearchParams(window.location.search).get('lang');
     q=q&&q.toLowerCase();
+    if(q!=='en'&&q!=='pl'){
+      q=null;
+      try{ q=localStorage.getItem('zaropyl-lang'); }catch(e){}
+    }
     if(q==='en'||q==='pl'){
+      window.__startLang=q;
       document.documentElement.lang=q;
       document.title=q==='en'?'Emberdust: Tharune Colony':'Żaropył — Lenno Tharune';
     }
@@ -36,11 +43,11 @@
 <link rel="preload" as="image" href="assets/tex-rock.webp">
 <link rel="preload" as="image" href="assets/tex-sand.webp">
 <link rel="preload" as="image" href="assets/tex-road.webp">
-<link rel="stylesheet" href="assets/css/01-base.css?v=20270101-pages28">
-<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20270101-pages28">
-<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20270101-pages28">
-<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20270101-pages28">
-<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20270101-pages28">
+<link rel="stylesheet" href="assets/css/01-base.css?v=20270101-pages31">
+<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20270101-pages31">
+<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20270101-pages31">
+<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20270101-pages31">
+<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20270101-pages31">
 </head>
 <body>
 <div id="app">
@@ -322,6 +329,79 @@
     </div>
   </div>
 </div>
+
+<script>
+/* EN od pierwszego malowania: statyczny ekran startowy (i tytuł
+   intro) jest w HTML po polsku, a moduł 22-i18n ładuje się dopiero
+   na końcu body — bez tego skryptu gracz EN widział polskie menu
+   do czasu wykonania JS. Podmieniamy tylko znane napisy startowe
+   na te same tłumaczenia co słownik modułu 22 i zachowujemy polskie
+   oryginały w __preI18n*, żeby moduł 22 mógł wrócić do PL po
+   przełączeniu języka. PL nie rusza niczego. */
+(function(){
+  if(window.__startLang!=='en') return;
+  var EN={
+    'EN':'PL','ŻAROPYŁ':'EMBERDUST','Lenno Tharune':'Tharune Colony',
+    'Lenno Tharune · feudalne lenno gwiezdne':'Tharune Colony · a feudal star-fief',
+    'Senior żąda daniny pomarańczowego':'The overlord demands a tribute of orange',
+    'żaropyłu':'emberdust','Woda':'Water','i':'and','żywność':'food',
+    'trzymają ludzi przy życiu, a pod popiołem śpi ryjowiec — słyszy każdy krok na popielisku.':'keep people alive, and beneath the ash sleeps the burrower — it hears every step on the ashlands.',
+    'Zbuduj hutę przy drodze.':'Build a smelter by the road.',
+    'Tragarze sami przyniosą żaropył z popieliska do składu.':'Porters will bring emberdust from the ashlands to the store themselves.',
+    '🏰 Budujesz na':'🏰 You build on','skale':'rock','· zbierasz na':'· you gather on',
+    'popielisku':'ashlands','· łączysz':'· you connect with','drogami':'roads',
+    '▶  Kontynuuj zapis':'▶  Continue saved game','✕  Wróć do gry':'✕  Back to the game',
+    '⚔ Kampania':'⚔ Campaign','misje i historia':'missions and story',
+    'mapa rośnie bez końca':'the map grows endlessly','🗺 Wolna gra':'🗺 Free play',
+    'plansza i przeciwnik':'board and opponent','▶  Graj':'▶  Play',
+    '⚙ Więcej opcji: misje, plansze, seed, przeciwnik':'⚙ More options: missions, boards, seed, opponent',
+    '🗺 Wolna gra · plansze':'🗺 Free play · boards','Misje kampanii':'Campaign missions',
+    '🌳 Drzewo decyzji ▸':'🌳 Decision tree ▸',
+    '♾ Bez końca (endless) i multiplayer':'♾ Endless and multiplayer',
+    'Klasyczna plansza':'Classic board','jedna danina kończy grę':'one tribute ends the game',
+    'mapa rośnie chunkami, etapy daniny bez końca':'the map grows in chunks, tribute stages never end',
+    'Po każdym etapie daniny mapa rośnie o nowy chunk (wschód / południe) z seeda: nowe skały, bogatsze złoża, frakcja i zagrożenia. Dyrektor zdarzeń SI reaguje na twój styl gry i co jakiś czas stawia decyzję z konsekwencją (panel Więcej → Rywal), a rywal rośnie w siłę z odległością. Przegrywasz tylko, gdy lenno wyschnie.':'After each tribute stage the map grows by a new chunk (east / south) from the seed: new rocks, richer deposits, a faction and threats. The AI event director reacts to your play style and from time to time poses a decision with consequences (More panel → Rival), and the rival grows stronger with distance. You lose only when the colony dries out.',
+    'Seed świata (ten sam seed = ten sam świat u znajomego)':'World seed (same seed = same world for a friend)',
+    '🎲 Losuj':'🎲 Random','Kod ducha rywala (multiplayer asynchroniczny)':'Rival ghost code (asynchronous multiplayer)',
+    'Wczytaj kod':'Load code','Co działa:':'What works:',
+    'wspólny seed i duch rywala (wyścig na wynik, bez serwera) oraz hot-seat — 2 graczy na jednym urządzeniu (przeciwnik powyżej).':'a shared seed and a rival ghost (a race for score, no server) plus hot-seat — 2 players on one device (opponent above).',
+    'Multiplayer sieciowy na żywo nie działa':'Live online multiplayer does not work',
+    'w tej statycznej wersji gry — kod gry jest przygotowany pod lockstep (komendy z playerId i deterministyczny seed), ale wymagałby serwera.':'in this static version of the game — the code is prepared for lockstep (commands with playerId and a deterministic seed), but it would need a server.',
+    'Plansza':'Board','nowe plansze odblokowuje kampania':'the campaign unlocks new boards',
+    'Tryb':'Mode','Przeciwnik':'Opponent','▶  Graj — zbuduj hutę':'▶  Play — build a smelter',
+    'Samouczek krok po kroku':'Step-by-step tutorial',
+    '▶  Intro — głos seniora':'▶  Intro — voice of the overlord',
+    '📜 Historia i postacie':'📜 Story and characters','⚖ Zasady gry':'⚖ Game rules',
+    'Przeciągaj mapę · Q/E obraca kamerę · kółko przybliża. Gra zapisuje się sama co 10 s na tym urządzeniu. Szczegóły: ⚖ Zasady.':'Drag the map · Q/E rotates the camera · wheel zooms. The game autosaves every 10 s on this device. Details: ⚖ Rules.',
+    '❚❚ Pauza':'❚❚ Pause','Pomiń intro →':'Skip intro →',
+    'Tryb gry: kampania, endless albo wolna gra':'Game mode: campaign, endless or free play',
+    'Kampania albo wolna gra':'Campaign or free play',
+    'np. tharune-7 — puste = losowy':'e.g. tharune-7 — empty = random',
+    'Wklej kod ZAR1.… od znajomego':'Paste a ZAR1.… code from a friend'
+  };
+  var texts=[],attrs=[];
+  ['ovIntro','ovStart'].forEach(function(id){
+    var root=document.getElementById(id); if(!root) return;
+    var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n;
+    while((n=walker.nextNode())){
+      var m=n.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      var core=m[2].replace(/\u00a0/g,' ');
+      if(core&&EN[core]!=null){
+        texts.push([n,n.nodeValue]);
+        n.nodeValue=m[1]+EN[core]+m[3];
+      }
+    }
+    root.querySelectorAll('[title],[aria-label],[placeholder]').forEach(function(el){
+      ['title','aria-label','placeholder'].forEach(function(attr){
+        var v=el.getAttribute(attr);
+        if(v&&EN[v]!=null){ attrs.push([el,attr,v]); el.setAttribute(attr,EN[v]); }
+      });
+    });
+  });
+  window.__preI18nText=texts;
+  window.__preI18nAttr=attrs;
+})();
+</script>
 
 <div class="overlay" id="ovPause" hidden role="dialog" aria-modal="true" aria-label="Menu gry">
   <div class="sheet" id="pauseSheet">
@@ -607,33 +687,33 @@ window.camHomeSoon=function(){
   });
 };
 </script>
-<script src="assets/js/01-core.js?v=20270101-pages28"></script>
-<script src="assets/js/02-art-sprites.js?v=20270101-pages28"></script>
-<script src="assets/js/03-art-characters.js?v=20270101-pages28"></script>
-<script src="assets/js/04-data-scenarios.js?v=20270101-pages28"></script>
-<script src="assets/js/04b-decisions.js?v=20270101-pages28"></script>
-<script src="assets/js/05-world-terrain.js?v=20270101-pages28"></script>
-<script src="assets/js/06-data-buildings.js?v=20270101-pages28"></script>
-<script src="assets/js/07-state-paths.js?v=20270101-pages28"></script>
-<script src="assets/js/08-audio.js?v=20270101-pages28"></script>
-<script src="assets/js/09-units.js?v=20270101-pages28"></script>
-<script src="assets/js/10-commands-economy.js?v=20270101-pages28"></script>
-<script src="assets/js/11-ai-combat.js?v=20270101-pages28"></script>
-<script src="assets/js/12-story-simulation.js?v=20270101-pages28"></script>
-<script src="assets/js/13-input-camera.js?v=20270101-pages28"></script>
-<script src="assets/js/14-ui-build-hud.js?v=20270101-pages28"></script>
-<script src="assets/js/15-ui-menu-save-narrator.js?v=20270101-pages28"></script>
-<script src="assets/js/16-render-terrain.js?v=20270101-pages28"></script>
-<script src="assets/js/17-render-props.js?v=20270101-pages28"></script>
-<script src="assets/js/18-render-walls.js?v=20270101-pages28"></script>
-<script src="assets/js/19-render-buildings.js?v=20270101-pages28"></script>
-<script src="assets/js/20-render-draw.js?v=20270101-pages28"></script>
-<script src="assets/js/20b-fog-exploration.js?v=20270101-pages28"></script>
-<script src="assets/js/21-main-loop.js?v=20270101-pages28"></script>
-<script src="assets/js/22-i18n.js?v=20270101-pages28"></script>
-<script src="assets/js/23-endless-multiplayer.js?v=20270101-pages28"></script>
-<script src="assets/js/24-gate-synergy.js?v=20270101-pages28"></script>
-<script src="assets/js/25-discoveries.js?v=20270101-pages28"></script>
-<script src="assets/js/26-worlds-11-20.js?v=20270101-pages28"></script>
+<script src="assets/js/01-core.js?v=20270101-pages31"></script>
+<script src="assets/js/02-art-sprites.js?v=20270101-pages31"></script>
+<script src="assets/js/03-art-characters.js?v=20270101-pages31"></script>
+<script src="assets/js/04-data-scenarios.js?v=20270101-pages31"></script>
+<script src="assets/js/04b-decisions.js?v=20270101-pages31"></script>
+<script src="assets/js/05-world-terrain.js?v=20270101-pages31"></script>
+<script src="assets/js/06-data-buildings.js?v=20270101-pages31"></script>
+<script src="assets/js/07-state-paths.js?v=20270101-pages31"></script>
+<script src="assets/js/08-audio.js?v=20270101-pages31"></script>
+<script src="assets/js/09-units.js?v=20270101-pages31"></script>
+<script src="assets/js/10-commands-economy.js?v=20270101-pages31"></script>
+<script src="assets/js/11-ai-combat.js?v=20270101-pages31"></script>
+<script src="assets/js/12-story-simulation.js?v=20270101-pages31"></script>
+<script src="assets/js/13-input-camera.js?v=20270101-pages31"></script>
+<script src="assets/js/14-ui-build-hud.js?v=20270101-pages31"></script>
+<script src="assets/js/15-ui-menu-save-narrator.js?v=20270101-pages31"></script>
+<script src="assets/js/16-render-terrain.js?v=20270101-pages31"></script>
+<script src="assets/js/17-render-props.js?v=20270101-pages31"></script>
+<script src="assets/js/18-render-walls.js?v=20270101-pages31"></script>
+<script src="assets/js/19-render-buildings.js?v=20270101-pages31"></script>
+<script src="assets/js/20-render-draw.js?v=20270101-pages31"></script>
+<script src="assets/js/20b-fog-exploration.js?v=20270101-pages31"></script>
+<script src="assets/js/21-main-loop.js?v=20270101-pages31"></script>
+<script src="assets/js/22-i18n.js?v=20270101-pages31"></script>
+<script src="assets/js/23-endless-multiplayer.js?v=20270101-pages31"></script>
+<script src="assets/js/24-gate-synergy.js?v=20270101-pages31"></script>
+<script src="assets/js/25-discoveries.js?v=20270101-pages31"></script>
+<script src="assets/js/26-worlds-11-20.js?v=20270101-pages31"></script>
 </body>
 </html>

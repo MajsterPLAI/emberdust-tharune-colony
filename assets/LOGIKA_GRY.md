@@ -1222,3 +1222,40 @@ zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
   gracze/wizyty/misje/gwiazdki/bram, a wzorzec kampanii łapie
   formę po zamianie frazy; brak liczby z licznika wizyt („—”)
   też się tłumaczy. Balans, sprite'y i lektor bez zmian.
+- **Wielki przycisk startu i sloty zapisu (pages29):** etykieta i
+  działanie wielkiego przycisku menu wynikają wyłącznie z wybranej
+  zakładki/trybu i zapisu tego trybu: kampania z zapisem kampanii
+  kontynuuje go („Kontynuuj zapis kampanii”), wolna gra i Endless
+  zawsze startują nową grę swojego trybu, a ich kontynuacja jest
+  drugim przyciskiem tylko w tej zakładce. Autosave ma osobny slot
+  na tryb (kampania zachowuje stary klucz `zaropyl-autosave-v4`,
+  wolna gra i Endless własne); nowa gra i koniec gry kasują tylko
+  slot swojego trybu, więc start wolnej gry nie kasuje zapisu
+  kampanii. Zapis sprzed slotów znaleziony pod kluczem kampanii
+  migruje do slotu swojego trybu. Odczyt zapisu jest cache'owany
+  per slot (surowy wpis), żeby odświeżanie menu nie parsowało
+  ~125 kB JSON przy każdej zmianie zakładki. Język startu
+  (?lang=en/pl wygrywa z zapisanym wyborem) rozstrzyga skrypt w
+  `<head>`: tytuł dokumentu i statyczny ekran startowy EN są
+  angielskie od pierwszego malowania, a polskie oryginały węzłów
+  przejmuje moduł 22, więc powrót do PL działa bez regresji.
+  Balans, sprite'y i lektor bez zmian.
+- **Pierwsza minuta i wczesne ostrzeżenia (pages30):** audyt
+  390×844 potwierdził, że menu (mapa bohaterem), chip pierwszego
+  kroku („Zbuduj hutę…”, nie sama danina), duch budynku i cele
+  dotyku ≥44 px działają, ale znalazł dwie luki. (1) Ostrzeżenie
+  o żywności wymagało postawionej huty: gracz ignorujący
+  prowadzony krok widział przy żywności 12/80 nadal tylko cel
+  huty, bez słowa o głodzie za ~1 min. Teraz chip ostrzega
+  o końcu żywności z ETA i prowadzi do oranżerii także bez huty
+  (próg 24 / 1,75 min, żeby startowy chip huty nie znikał od
+  razu; z hutą jak dotąd 34 / 2,5 min), a ostrzeżenia
+  o żywności przebijają wyścig z rywalem. Woda bez zmian:
+  baner poniżej 30, chip kryzysowy poniżej 24 z diagnozą pętli.
+  (2) Cel budowy już zamówiony w wystarczającej liczbie nie
+  uzbraja dalej narzędzia: po „✓ Postaw” chip „huta w budowie”
+  i ★ w docku nie zapraszają do drugiej huty — stuknięcie chipa
+  pokazuje plac budowy, a dock poleca następny budynek
+  (oranżerię). Gdy kolejka nie domyka celu (np. 1 z 2 chat),
+  narzędzie zostaje do domówienia brakującej sztuki. Balans,
+  sprite'y, lektor, sloty zapisu i liczniki EN bez zmian.
