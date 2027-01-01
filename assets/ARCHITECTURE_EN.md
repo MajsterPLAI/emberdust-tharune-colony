@@ -140,3 +140,57 @@ unchanged. When publishing to GitHub Pages upload ALL changed
 files (index.html, modules 02, 15, 16, 17, 18, 19, 20, 20b, 21,
 22 and both ARCHITECTURE*.md), not just the index — mixed module
 versions bring the bare board back.
+
+Update 2026-12-31 (bare board on GitHub Pages DESPITE the
+pages6/7 deployment — the real cause): comparing the repo
+(MajsterPLAI/emberdust-tharune-colony, main tree + files served
+by Pages) with the local files showed the textures are NOT
+missing: `tex-cliff/rock/sand/road.webp`, every `prop-*.webp`
+and the people sprites are in the repo byte-identical to the
+local ones, the `assets/…` paths are correct, and the Pages
+`index.html` was already pages7 (not cache). The deployment
+was MIXED instead: a new index and new render modules 16–21,
+but 14 files in an older version (including `01-core.js`
+2312 B instead of 3330 B and `13-input-camera.js` 40192 B
+instead of 56444 B; plus 04, 04b, 06, 07, 11, 12, 14, CSS
+02/03/05 and both LOGIKA/LOGIC docs) and 18 files missing
+from the repo (`spr-zbrojownia.webp`, 9× endless/alarm
+`narrator-en-*.mp3`, and 8 PL/EN .md files). The old
+`01-core.js` has no `renderSS`/`sharpCtx`/`dprBoost`, so the
+new `draw()` (module 20) threw on `sharpCtx(ctx)` before the
+first layer, the terrain never baked (`renderSS` in module
+16), and the emergency board painted bare `#a06a3c`/`#d9b47e`
+diamonds with building sprites and people as dots — exactly
+the phone screenshot. The old module 13 also lacks
+`camHomeSoon`, called unguarded in module 15. Fix:
+`index.html` defines fallback `renderSS`, `sharpCtx`,
+`dprBoost`/`dprBoostBlockedUntil` and `camHomeSoon` before
+the modules (current modules 01/13 overwrite them with
+identical logic), so a mixed file version no longer wipes
+the board; all CSS/JS links carry `?v=20261231-pages8`.
+Test: a local mixed-version simulation (12 JS/CSS files
+swapped for the ones actually published on Pages) — the board
+paints with textures, plants, people and fog at phone width,
+no console errors. Sprites and the narrator are unchanged.
+**When publishing pages8 upload ALL files and verify the repo
+against the local tree (file list and sizes must match),
+especially the 14 older and 18 missing files above — a
+"deployment succeeded" status alone does not prove the repo
+holds the same version as local.**
+
+## Module 26: worlds of missions 11–20 (2026-12-31)
+
+`assets/js/26-worlds-11-20.js` (loaded after module 25, version
+`?v=20261231-pages13`): world riddles in the Gate card
+(`#puzzleBox`, `S.puzzle` state in the autosave), board climate
+events (tick from module 12 `storyTick()` every 0.8 s), the unique
+unit button in `#trainBtns`, narrator line registration
+`world-m11..m20`/`puzzleSolved`/`greatBurrower` in
+`NARRATOR_LINES`, world intro films (`assets/intro-m11..m20.mp4`,
+one file per mission; PL/EN subtitles and narrator, pause/skip,
+briefing after the film; replay button in mission details), EN
+translation registration for the new content in `EN_DICT`. Mission,
+board and unit data: module 04; buildings and tool availability:
+module 06 (`WORLD_TOOLS`); m11–m20 decisions/events and finale
+epilogues: module 04b; biomes and inheritance: module 25; flora:
+17; riddle/film styles: `assets/css/04-campaign-map.css`.

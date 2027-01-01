@@ -1,0 +1,705 @@
+# Emberdust — phone-view test report (390×844)
+
+Date: 31 December 2026. Environment: artifact audit browser probe
+(phone viewport 390×844, touch), not a physical phone. Painted building
+and character sprites and the narrator voice unchanged. Nothing was
+published externally. Per the "diagnosis first, then 'now change it'"
+rule, no game code was changed in this run.
+
+## Tested — results
+
+- Start screen (Campaign / Endless / Free game), mission 1 start in one
+  tap, painted board visible immediately, no black screen. OK.
+- Campaign mission 1: guided hut placement (cost deducted), goal banner
+  advanced to the greenhouse, porters delivered tribute 20/40 then
+  40/40, mission won in 2:18 with 2 stars, mission 2 unlocked. OK.
+- Mission goal banner tap starts guided placement. OK.
+- ☰ menu: resume, mode switch, restart, save & exit, speed, sound,
+  music, narrator, language, panels, chronicle, rules. OK.
+- Save + Continue after reload restored mission 2 state. OK.
+- Camera panel: rotate left/right works, whole-map view works, zoom
+  buttons present. Pinch and two-finger twist not testable by probe.
+- Fog of war: own settlement bright above fog, 18–20% explored. OK.
+- Decision tree visible in campaign menu (10 missions, branches,
+  4 faction reputations). Post-mission castellan decision exists but
+  see Bug 1.
+- Free game and Endless both start with guided placement. OK.
+- Console: zero errors/warnings in all steps (only external request:
+  Google Fonts, blocked in audit by design).
+
+## Bugs / notes (reproduction)
+
+1. **Important:** finish mission 1 on a phone → tap the immediately
+   visible "▶ Next mission". The castellan decision panel renders
+   below the fold on the win screen, and starting the next mission
+   calls `clearPendingDecision()`, permanently discarding the unmade
+   decision (no reputation/mods). Reloading rescues it via a modal;
+   the natural button destroys it. Fix idea: move the decision panel
+   above the end-screen buttons or gate "Next mission" until chosen.
+2. "Whole map" view: board fills only ~1/4 of phone width; zoom fit
+   ignores the 390 px viewport.
+3. Default phone framing: board diamond occupies the top ~55% of the
+   382×686 canvas; bottom ~35% is black void.
+4. Placement mode stays active after placing; a second tap builds a
+   second hut and charges again (RTS-typical, surprising in guided
+   mission goals).
+5. A11y: 🔊 and 🎙 buttons in the ☰ menu have no accessible name.
+
+## Performance / memory (code analysis + observation)
+
+- Phone profile: DPR cap 1.75 (boost to 2.25 zoomed in, blocked after
+  stutters), no per-character `ctx.filter`, particle cap 56, HUD
+  every 0.25 s, autosave every 15 s.
+- Terrain bake 48×34 at TS=40 on phones ≈ 2000×1440 (~11.5 MB per
+  RGBA layer); intermediate layers freed, road patches instead of
+  full rebakes, 140 ms bake throttle, Endless lowers TS as the map
+  grows so bake memory stays constant.
+- LRU-capped caches (props, ember tiles 340, shards 512, building
+  aprons in a WeakMap); old background/atmosphere layers freed.
+- Per-frame allocations pooled (`_savedPool`, `_moversList`), depth
+  sort in place, HUD/minimap not redrawn every frame. No obvious leak.
+- Assets total 8.9 MB: WebP art 3.9 MB, narrator MP3 3.8 MB
+  (PL intro 1.1 MB + EN intro 1.2 MB), JS/CSS/HTML 1.2 MB.
+  51–52 images seen at start, 0 broken.
+- Canvas context-loss and return-from-background recovery handled.
+
+## Not tested
+
+Physical phone (real FPS, heat, pinch/twist gestures, audio by ear,
+Muse webview, GitHub Pages); long play (raids, worm, combat,
+missions 3–10, other worlds, Endless chunk growth, async multiplayer
+ZAR1, hot-seat); in-mission event decision modal (did not trigger).
+
+## Fix status (31 December 2026, after the report)
+
+- **Bug 1 — fixed:** the castellan decision panel (`#endDecision`)
+  moved to the top of the mission-end sheet (under the title, before
+  the epilogue and chart) and the sheet opens scrolled to the top, so
+  on 390×844 the options are visible without blind scrolling.
+  Next-mission buttons appear only after choosing; "Repeat mission",
+  "Next mission" and starting a new game from the menu never silently
+  discard an unmade decision — the first tap arms a warning, the
+  second deliberately skips it, and the panel/modal offer an explicit
+  "Skip this decision" with confirmation. Exiting to the menu shows
+  the decision as a modal over the campaign menu.
+  Root cause of the visible button: `.bigbtn{display:block}`
+  overrode the `hidden` attribute, so the legacy "▶ Next mission"
+  showed despite `hidden=true` — fixed with
+  `.bigbtn[hidden]{display:none}`.
+- **Note 4 — fixed:** placement mode ends after a building is placed
+  (bar disappears, a second tap selects an object); cancelling with
+  "✕ Done" also ends the mode with a message. Road/demolish painting
+  unchanged.
+- **Note 5 (a11y) — fixed:** the 🔊 and 🎙 buttons in the ☰ menu have
+  PL/EN `aria-label`s (same names as in the HUD).
+- Notes 2–3 (whole-map framing / black void) unchanged in this round.
+- Saves unchanged: `zaropyl-autosave-v4` / `zaropyl-campaign-v1`;
+  performance limits and caches unchanged. Nothing published externally.
+
+## Campaign-test fix round (31 December 2026)
+
+Probe test at 390×844, campaign from mission 1 to the start of mission 3:
+
+- **Mission 2 softlock — fixed.** Cause: porters gather only from
+  discovered deposits, and at the start of mission 2 (also 6 and 10) no
+  discovered deposit was reachable by road — the smelter stood idle at
+  0/60 tribute. The terrain generator now guarantees an ashland pocket
+  with a deposit just past the end of the eastern road (discovered from
+  the start) on every board; simulation of m1–m10: at least 113
+  reachable raw material at start everywhere. In game, tribute grew
+  after placing the smelter (25/60 after ~40 s) and mission 2 was
+  completed. Safety net: when a connected smelter has no reachable
+  discovered deposit, the goal chip and the smelter's idle reason say
+  plainly to scout with the castellan or extend a road, instead of
+  staying silent.
+- **Auto-spot / occupied tile — fixed.** People no longer block a
+  building order (they step out from under the finished building), so a
+  suggested spot no longer becomes "occupied" by a porter or a bandit
+  in the fog. Suggested-spot rings are validated live, and building
+  inheritance bumps the road version (connectivity cache). Rules text
+  corrected.
+- **Contradictory hints — unified.** The dock ★ respects the tutorial
+  step and the current goal chip's tool; reasons tell the truth ("the
+  colony has no greenhouse yet" ≠ "food is low"). The mission task
+  panel shows the same next step as the chip (smelter prerequisite,
+  crises). In mission 2 the chip and dock both pointed at the cistern.
+- **Skipped decision — fixed.** Event triggers are based on tribute
+  progress: m1 at 15 emberdust (previously 150 s — a fast player
+  finished before the event), m3/m5/m8 gained a progress trigger. In
+  the test, the m1 event ("A wanderer from the ashlands") and m2 event
+  ("Drought in the valley") appeared before mission end and paused play.
+- **Hitboxes — silhouettes.** Selection, orders, demolition and the
+  tooltip go by the painted sprite's silhouette first (building roof,
+  character), then by tile; a bandit only when visible in fog. Sprites
+  unchanged. A tap in the middle of the board selected the castellan
+  with the order bar.
+- **EN localisation — completed.** A critical missing comma in
+  `EN_PATTERNS` crashed translation of every non-dictionary string. A
+  programmatic audit of all strings added ~450 translations
+  (decisions, events, discoveries, endless/multiplayer, rules, aria)
+  and patterns for dynamic messages. Menu, HUD (EMBERDUST/SUBJECTS),
+  chip and placement bar verified live in EN.
+- **HUD — misalignments fixed.** Resource labels fit their columns
+  (no icons on phone, PL and EN), the goal chip leaves a column for
+  the camera buttons also in placement mode, and mission-end buttons
+  sit in normal flow without covering the goals.
+- Test run: mission 1 completed (event + "Reserve for the people"
+  decision), mission 2 completed (smelter, cistern, cottages, event,
+  "Song of silence" decision), mission 3 started, EN switched in game.
+  No console errors. Still no physical phone: real FPS, heat,
+  pinch/twist gestures and audio by ear remain to check on a device;
+  missions 4–10, worlds, Endless and multiplayer were out of this
+  round. Sprites and narrator unchanged; nothing published externally.
+
+## Pages10 round — EN campaign after the bug notes (2026-12-31)
+
+Phone viewport 390×844, EN version, touch controls: mission 1
+finished in 3:26 (2/3 stars, tribute 40/40), castellan decision
+visible without scrolling, one mission-2 button, mission-2
+briefing with goals. Mission 2: smelter → cistern → greenhouse
+→ cottage, finished in 4:01 (3/3 stars, tribute 100/50, food
+49/80, morale 94%, max noise 12%), with no tribute stall and no
+food crisis. Smelter/greenhouse ghosts stood clear of existing
+masses, the bar stated the auto-road and porter route plainly,
+and the chip diagnosed the tribute stage. After mission 2, the
+mission-3 briefing and whole-map camera in a ±45° frame. No
+console errors, no horizontal scrolling. Still to check on a
+physical phone: FPS, heat, pinch/twist and audio by ear.
+
+## Round pages11 (31 Dec 2026, ~14:20 CET)
+
+Phone view 390×844: mission 1 (smelter placed from the bar, water
+84→68, stone 34→31, greenhouse goal), whole map via compass, free
+game from the menu. No console errors. Note 3 closed: unexplored
+fog is warm ash with drifts and sparks (alpha 255, terrain still
+hidden), settlement framing lower and closer (zoom 2.8, centre
+53%). Performance: terrain, fog and baked cliffs/territory draw
+only the in-frame slice; the atmosphere vignette drops out when
+drawing exceeds 16 ms. Sprites and narrator untouched; a physical
+phone still needs checking.
+
+
+## Round pages12 — campaign 3–10 priorities (31 Dec 2026)
+
+Phone view 390×844 in audit/probe: the menu shows the full settlement
+core width without cropping the dew tower; mission 1 start shows the
+settlement, smelter ghost and a suggested-spot ring between the goal
+chip and placement bar; the compass shows the whole map inside the
+safe frame. No console errors or horizontal scrolling. Source/Node
+tests: syntax of all JS modules and assembled EN auto-road, rival,
+water, hunger and noise messages. Full missions 3–10 were not played
+through in this round; a physical phone, FPS/heat, pinch/twist and
+audio by ear still need device checks. Painted sprites and narrator
+unchanged; nothing was published externally.
+Player/visit counter (Abacus, no account) added to the menu; the
+audit blocks external network so the stats line hides silently —
+to confirm on the public link.
+
+## Pages15 round — from-scratch play notes (31 Dec 2026)
+
+Playing from scratch on the GitHub Pages build (missions 1–2 finished)
+produced a bug list; fixed in this round, sprites and narrator
+untouched:
+
+- **Build click** — the ghost followed the cursor under the panel and
+  landed in fog, so the first "Build" click only rescued the ghost
+  and the red error message lingered. Moving the cursor onto the
+  placement bar now restores the last good tile and clears the error
+  flash at once — one click builds.
+- **Campaign reset / next mission** — decision effects now count only
+  from missions before the current one, so an old save no longer
+  leaks into a mission-1 replay. "Next mission" is the direct
+  successor of the finished mission (not the campaign frontier —
+  replaying mission 1 used to offer mission 11), the menu offers the
+  campaign frontier, and "🌳 New campaign from scratch" sits on top
+  of the campaign panel and also clears the autosave and world
+  inheritance. A decision made earlier is labelled as such.
+- **Tribute numbers** — header, mission goal, menu and summary show
+  the same effective tribute (previously 50 in the header, 40 in the
+  goal). Starting food no longer exceeds capacity (no more 92/80),
+  and goal progress tells the truth (57/40, not a capped 40/40).
+- **Portrait layout** — duplicate Campaign/Free-play tabs removed
+  (mode cards remain), mission-end buttons sit before the chart and
+  stats, and in tablet portrait the canvas ends at the map so the
+  dock and panels enter the screen without empty space.
+- **Mission tension** — digging and ashland footsteps are much louder
+  (previously 2% max, the burrower was decoration); mission 1–2 stars
+  are harder (7 minutes; silence 45%; granaries 55). Chronicle
+  chapters no longer pop back to back, and the decision modal states
+  plainly: one click chooses and applies the effects.
+
+## Round pages16 — phone thermal tier (2026-12-31, background work)
+
+Probe test at 390×844: campaign mission 1 (refinery via the
+"✓ Place" bar, 2× speed, tribute 15/40 after ~40 s with the
+"Wanderer from the ashlands" decision event before mission end,
+goal chip moved on to the greenhouse), then ☰ menu → Free play →
+guided refinery placement. No console errors, no horizontal
+scrolling. Painted sprites and narrator unchanged; nothing was
+published externally.
+
+- **Thermal tier (`PERF_TIER`)** — when phone drawing stays above
+  14 ms for ~1.5 s (not a single heavy terrain-bake frame), the
+  game drops only decoration: the full-screen atmosphere vignette,
+  half the particles (cap 56→28) and half the HUD refreshes
+  (0.25→0.5 s). Full quality returns after ~3 s of drawing below
+  9 ms; a previously lowered DPR never goes back up. Before, the
+  vignette dropped only above 16 ms and HUD/particles had no
+  lighter mode — a phone that heated up once kept full load for
+  the rest of the session.
+- Removed a dead reference to a non-existent box-select button
+  (`btnBoxSel`); box selection remains Shift+drag.
+- Asset version raised to `pages16` in every CSS/JS link (guard
+  against mixed file versions from phone cache).
+- Still to verify on a physical phone: real FPS, heat, pinch/twist
+  and audio by ear; missions 3–20 and Endless growth were outside
+  this round.
+
+## Round pages17–18 — compass, allocations and campaign 1–20 PL/EN playthrough (2026-12-31, background work)
+
+Probe test at 390×844: campaign mission 1 (refinery via the
+"✓ Place" bar, tribute 15/40 after ~45 s, the "Wanderer from the
+ashlands" event before mission end, choice applied with one tap),
+then ☰ menu → Free play (guided refinery placement, goal chip
+warned about food before the crisis). No console errors, no
+horizontal scrolling. Painted sprites and narrator unchanged;
+nothing was published externally.
+
+- **Compass / whole map — fixed.** Tapping the compass right after
+  a UI change (placing a building, goal chip changing height)
+  framed the board using the safe-rect cache from before the
+  change (350 ms), so the board landed small in the middle of
+  empty backdrop and only a second tap showed the whole map.
+  `camFit()` now clears that cache, as `camHome()` already did.
+  Note: in the probe the first frame after the 45° rotation is still
+  narrower than after a second tap — to diagnose further on device.
+- **Fewer allocations on the phone.** The entity and build-queue
+  loops in `draw()` no longer create a closure (IIFE) per entity
+  per frame — layer error handling was extracted to `layerError()`,
+  error isolation unchanged. The state-key list in `draw()`, the
+  simulation tick groups (`stepSim`) and the interpolation
+  snapshot groups (`snapshotMovers`) are reused arrays instead of
+  new ones 60–180×/s; less GC work in the middle of drawing.
+- Asset version raised to `pages18` in every CSS/JS link (guard
+  against mixed file versions from phone cache).
+- Still to verify on a physical phone: real FPS, heat, pinch/twist
+  and audio by ear; missions 3–20 and Endless growth were outside
+  this round.
+
+- **Campaign 1–20 PL/EN playthrough (Node harness + probe).** All
+  20 missions: start, guided refinery placement and 240 s of
+  simulation — tribute flows in every mission, no softlock, no
+  errors; completing objectives → end screen → post-mission
+  decision → choice works for 1–19, finale m20 has no decision.
+  In-mission events m1–m20 trigger and apply effects; puzzles
+  m11–m20: a wrong answer does not advance the step, correct
+  answers solve and count toward the objective; world buildings
+  have valid spots and place successfully, world units are
+  available in the barracks. Unlock graph, maps, modes, characters,
+  sprites, world intro videos and PL/EN narrator are complete.
+- **EN — playthrough gaps fixed:** post-m5 decision ("Warsztaty
+  seniora" + description), post-m8 (temple description), post-m9
+  (full text and Overlord/Talu reputation labels), m4/m8 events
+  (option descriptions) and the Overlord's fountain, Porters'
+  workshop and Overlord's monument buildings showed Polish text or
+  half-translated pattern output. After the fix, the string audit
+  of campaign/decisions/events/puzzles/buildings finds no Polish
+  diacritics left in the EN version.
+
+## Round pages19 — compass after rotation, long game, anti-annoyances (2026-12-31, background work)
+
+Compass diagnosis in numbers (Node harness, 390×844 phone
+geometry): the rotation anchor in `updateCam()` added its own
+shift to the `camFit()` target, so the first compass tap after
+rotating landed 74–121 px off (board clipped at the side) and
+only the second tap — angle already settled — framed it exactly.
+Fix: a programmatic camera target (`camFit`, `centerCam`) is
+locked against the anchor until the springs settle; manual
+rotate/pan/zoom clears the lock itself. The fit picks an angle
+from the nearest cardinal orientation and ±45° from it (after a
+180° rotation the board no longer spins back to north); on a zoom
+tie the angle closer to the current one wins. Harness: rotation
+0°→45°→…→360°, fit#1 == fit#2 to the pixel (angle, zoom, bbox),
+manual rotation still holds the centre. Probe 390×844: mission 1,
+smelter from the "✓ Build" bar (water 84→68, stone 34→31),
+rotate ⟳ by 45° and to 90°, compass framed the whole map at once
+every time, framing after the 1st and 2nd tap identical, own
+buildings bright above the fog, no black board. Save → reload →
+"Continue saved game" restored the mission with the smelter and
+the greenhouse goal; free play and switching to EN in game
+(HUD/chip/bar in English) OK. No console errors, no horizontal
+scrolling; artifact audit pass.
+
+Long game in the Node harness (economy bot, 1/60 step): free
+play standard+AI won at 606 s (5 raids, burrower stir/hunt),
+Endless seed tharune-7 for 900 s + 300 s after loading the save
+(stage 2, chunk 48→62 tiles, 10 raids, 65 kB save, load
+identical), campaign m1 finished at 151 s. Capped arrays hold
+(history 240, parts ≤57, floats ≤6, commandLog, pulses); no
+leaks or economy soft-locks — water/food crises carry ETA
+warnings in the HUD (the bot deliberately overbuilt houses:
+food at 0 for ~3 min, the game played on). Tick cost grew late:
+60 s of simulation 2.7 s → 9–10 s in Node (vm); CPU profile:
+`resolveBuildingCollision` 36%, `followPath` 21%,
+`advanceGait` 8%, `inTerritory` 4%.
+
+Anti-annoyances (no balance, sprite or narrator changes):
+- picking a building: `ghostCandidates` 165→~11 ms, warehouse
+  45→~11 ms (auto-road distance field 5.4→0.35 ms, candidate
+  validation on the shared field, full BFS only when the route
+  crosses the footprint); candidates, auto-road routes and
+  road-to-tile routes identical before/after (comparison
+  snapshot);
+- plan-state fingerprint cached on versions (0.55→0.003 ms),
+  plan cache as a dictionary, placement-ring validation only on
+  state change (not every frame);
+- late-Endless tick ~25% cheaper (60 s of simulation 9.5→7.4 s
+  in the harness): collisions with early rejection, `followPath`
+  geometry in reused buffers, avoidance without concatenating
+  the people list, separation on a reused list, `cargoMass`
+  without a dictionary object; simulated state after 300 s
+  identical in unit positions and economy.
+- Asset version `pages19` in every CSS/JS link.
+- Still to check on Mar's physical phone: real FPS and heating
+  (the Node harness inflates call costs), pinch/twist gestures,
+  audio and narrator by ear. Nothing published externally.
+- 390×844 probe (pages20): menu with the map as hero and painted
+  sprites (no black board), mission 1 start with goal chip and
+  smelter ghost, placing the smelter (`✓ Build`, build queue),
+  camera rotation buttons, reload → `▶ Continue save` back in game,
+  EN in game (pause menu and HUD in English), importing code
+  `ZAR1.tharune-7.lenno.standard.none.1.50.300` in Endless options
+  and starting with the ghost; 0 console errors, no horizontal
+  scrolling. A raid and the `⚔ To arms` button were not forced in
+  the probe (first raid comes minutes into a game) — one-tap
+  defence is verified by the Node harness, not by a phone frame.
+  The ghost chip was added after the probe, because the tribute
+  note was hidden by the `.res .sub` CSS.
+- Asset version `pages20` in every CSS/JS link.
+- Still to check on Mar's physical phone: real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear, GitHub Pages.
+  Nothing published externally.
+
+## Round pages21 — late-game and camera performance (2027-01-01, background work)
+
+No balance, sprite or narrator changes; nothing published externally.
+
+- **Building-collision grid (`09-units.js`).** `resolveBuildingCollision`
+  was the hottest late-game simulation function (36% of CPU in the
+  pages19 harness profile) because every character scanned every
+  building each tick. Buildings now go into 4×4-tile cells widened
+  by the push-out range (rebuilt only when the building list
+  changes: `_bldVersion`/length/new game, Endless chunks included);
+  a character checks only its own cell, candidate order matching
+  `S.buildings`. Comparison harness (random dense towns, characters
+  inside footprints and on edges, 8 ticks of drift): position/
+  velocity/lean difference vs the full scan = 0. Node benchmark:
+  60k calls with 56 buildings 13.9 → 2.8 ms (~5×; the harness
+  inflates call costs, the direction is what matters).
+- **Allocation-free camera per frame (`13-input-camera.js`).**
+  `zoomMin()`, called every frame by the zoom spring, computed
+  three board bounding boxes with corner arrays; `wholeMapFitZoom`
+  now caches on a key (rotation quadrant, board size, safe rect —
+  a chip/bar change invalidates the key) and `mapBBoxAt` computes
+  the bbox analytically from the isometric projection, without
+  swapping `cam.angle`. Agreement with the old corner computation:
+  max error 4.6e-13 for angles every 5° and boards 48×34…76×58
+  (harness). Whole-map framing and camera bounds unchanged.
+- **Main loop (`21-main-loop.js`).** Overlay elements cached
+  (previously `getElementById` ×9 plus an array and a closure every
+  frame); the interpolation snapshot is skipped while paused/after
+  game over, where alpha=1 and the list was unused.
+- Asset version `pages21` in every CSS/JS link.
+- Still to check on Mar's physical phone: real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear.
+
+## Round pages22 — followPath/advanceGait/inTerritory (2027-01-01, background work)
+
+No balance, sprite or narrator changes; nothing published externally.
+
+- **CPU profile after pages21** (Node harness, economy bot, free play
+  standard+AI 0–600 s, self-time): `followPath` 26.6%, `advanceGait`
+  6.7%, `inTerritory` 2.4%. Out of this round's scope, next candidate:
+  `collisionCandidates` 11.4% (the pages21 grid; the vm harness
+  inflates global-variable costs, direction is what matters).
+- **`followPath` (`09-units.js`).** Route geometry is computed only
+  up to the point past which further waypoints cannot affect the
+  tick: the turn profile looks 2.6 tiles ahead, the steering point
+  ≤0.8, and braking to the goal stops limiting speed once
+  vStop(remaining)≥vmax (threshold + 0.25-tile margin; above it
+  min(vmax,vStop)=vmax regardless of the exact remaining route).
+  Long porter routes no longer cost full geometry every tick. Plus
+  inlined `dist`/`clamp`, body springs expanded inline (same
+  formulas, no string-keyed calls), avoidance with box rejection and
+  local body coordinates.
+- **`advanceGait` (`09-units.js`).** `cargoMass` once per call,
+  inlined `clamp`, `exp(-dt*9)` cached per dt (identical value).
+- **`inTerritory` (`11-ai-combat.js`).** Territory-building cache
+  (centre + r²) in a closure, rebuilt only when buildings change
+  (array identity/`_bldVersion`/length); `built` checked live. A
+  globals-based cache was slower than the old scan in the harness —
+  replaced by the closure. Microbenchmark (late game, 200k calls):
+  1322 → 95 ms (~14×, harness), 0 mismatches vs the old code.
+- **State identity:** simulation digest (unit positions/velocities/
+  phases/cargo, buildings, resources, stats) after 420 and 600 s of
+  free play bit-identical before/after. Late-game window 420–600 s
+  of simulation: 14.3 → 11.9 s in the harness (~17% cheaper; harness
+  numbers, not phone numbers).
+- **Long harness simulation:** campaign m1 won in 145 s, m2 in 140 s
+  (bot, objectives done), free play standard+AI won in 656 s
+  (5 raids), Endless seed tharune-7: stage 2 and a 48→62-tile chunk,
+  49 kB save → load digest identical, further 300 s without a
+  soft-lock (the bot eventually dried the fief out — bot economy
+  failure, not a hang). Free-play save/load at 420 s also digest
+  identical with the same outcome after another 180 s.
+- **390×844 probe:** menu with the map as hero and painted sprites,
+  mission 1 (goal chip, smelter ghost, `✓ Build`: water 84→76 after
+  a barrel delivery, stone 34→31, "under construction" chip), camera
+  rotation ×2, compass framing the whole map immediately with an
+  identical frame on the 2nd tap, own buildings/people bright above
+  the fog, reload → "Continue save" back into the mission with the
+  smelter built and the greenhouse goal, EN in game (menu, HUD, chip,
+  bar), free play and Endless starting with the smelter ghost.
+  Mission 2 was not probed in this round (a fresh campaign profile
+  locked it; the harness is no substitute for the probe) — the
+  mission 2 probe was closed separately in "Pages22 close-out"
+  below. 0 console errors, no horizontal scrolling
+  (audit: 0 px overflow), artifact audit pass.
+- Asset version `pages22` in all 33 CSS/JS links.
+- Still to check on Mar's physical phone: real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear.
+
+## Pages22 close-out — mission 2 probe (2027-01-01, background work)
+
+390×844 probe, campaign mission 2 "Dew Valley". The probe profile was
+unlocked without changing player-facing game logic: the audit probe
+cannot inject localStorage, so mission 1 was completed inside the
+probe itself (smelter, greenhouse, "Wanderer from the ashlands"
+event, tribute 40/40 in 2:30, 2 stars, "Reserve for the people"
+decision) — the probe's campaign save holds a completed mission 1,
+like the planned test profile. Mission 2 started from the campaign
+menu ("More options" → mission 2 briefing → "▶ Start mission"): map
+as hero with painted sprites, no black board, goal chip "Build an
+emberdust smelter by the road", smelter ghost with ring and the
+"✓ Build / ⟳ Other / ✕ Done" bar (16 water, 3 stone, 4-tile porter
+route; start: water 96/140, tribute 0/50, food 68/80, stone 40 —
+decision effect). After "✓ Build" the cost was charged (stone
+40→37, water 96→88 after a barrel delivery), the chip moved to the
+mission-2 objective "Build a cistern (0/1)", and tribute started
+flowing (5/50). Camera rotation ⟳ by 45° works, the compass frames
+the whole map at once (second tap, same frame), own buildings and
+people bright above the fog of war. Zero console errors in every
+step, no horizontal scrolling (audit: 0 px overflow).
+
+- **UI bug found by the probe — fixed.** In the expanded campaign
+  menu options (`body.start-more`) the campaign panel was flexible
+  (`flex:1; min-height:0; overflow:hidden`), so the mission 2 card
+  with the "Campaign missions / Decision tree" row and "New campaign
+  from scratch" did not fit its allotted height: the briefing
+  buttons "▶ Start mission" and the tutorial spilled under the mode
+  cards and were partly covered (text clipped). Minimal fix in
+  `05-mobile-final.css`: in `start-more` the campaign panel and
+  mission card take their natural height (`flex:none`), the whole
+  sheet scrolls, and the mission list keeps its own 46dvh cap and
+  scroll. Probe repeated after the fix: mission 2 briefing in full
+  (main and optional objectives, buttons clear of the mode cards,
+  no overlap), mission 2 start, smelter ghost and "✓ Build",
+  cistern chip, camera rotation and compass/whole map — all as
+  above, zero console errors.
+- Asset version raised to `pages23` in all 33 CSS/JS links (UI fix;
+  guard against mixed file versions from phone cache).
+- No balance, sprite or narrator changes; nothing published
+  externally.
+- **Mar's physical phone still unconfirmed:** real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear, and webview /
+  GitHub Pages behaviour still need a device check.
+
+## Round pages24 — collisionCandidates in a closure (2027-01-01, background work)
+
+No balance, sprite or narrator changes; nothing published externally.
+
+- **Profile confirmed before the change** (Node harness, economy
+  bot, free play standard+AI 0–600 s, self-time): `followPath`
+  24.2%, `collisionCandidates` 10.0% (previous pages22 profile:
+  11.4%).
+- **`collisionCandidates` (`09-units.js`).** The building-collision
+  grid state moved from globals (`_coll*`) into a closure — the
+  same trick as the `inTerritory` cache in pages22. The function
+  runs for every character every tick (movement + body separation)
+  and its actual work is one cell lookup; the rest was a dozen-plus
+  global-variable reads per call. Only `S`, `GW`, `GH` and
+  `_bldVersion` stay global, read once into locals. The 4×4 grid,
+  cell ranges and candidate order are unchanged.
+- **Equivalence:** comparative test vs the full scan (dense random
+  settlements of 56 buildings, characters inside bodies/on edges/
+  off-map, 8 drift ticks): position/velocity/lean difference = 0.
+  Free-play simulation digest (unit positions/velocities/phases/
+  cargo, buildings, resources, stats) after 420 and 600 s
+  bit-identical before/after.
+- **Harness numbers (not phone numbers; the vm inflates global
+  costs, direction is what matters):** microbenchmark 550k calls
+  with 56 buildings: `collisionCandidates` 2037 → 556 ms (~3.7×),
+  whole `resolveBuildingCollision` 2259 → 823 ms (~2.7×). Profile
+  after: `collisionCandidates` 10.0% → 2.9% self-time. Late-game
+  window 420–600 s: 6.6 → 6.0 s in the harness.
+- **Long harness simulation:** campaign m1 won in 144 s (40/40),
+  m2 in 137 s (50/50); free play standard+AI 900 s without a hang
+  (29 buildings, 18 porters, 21 raids, tribute 70/100 — the bot did
+  not close the race); Endless seed tharune-7: 27 kB save at 150 s
+  → load digest identical, stage 2 and a 48→62-tile chunk (stage
+  tribute forced in the harness), post-chunk 31 kB save → load
+  digest identical, further 180 s without a soft-lock. Free-play
+  save at 420 s (46 kB) also digest-identical after load. Note: in
+  a separate Endless run without the forced stage the bot dried
+  the fief out at 235 s (bot economy failure, not a hang).
+- **390×844 probe (emulator, NOT Mar's physical phone):** menu
+  with the map as hero and painted sprites; mission 1 (fresh probe
+  profile — mission 3 locked, so mission 1 was probed; campaign
+  m1/m2 are covered by the harness): goal chip, smelter ghost,
+  `✓ Build` (water 84→68, stone 34→31, foundation, "under
+  construction" chip, smelter built, tribute flowing 5→15/40),
+  camera rotation button, compass framing the whole map at once
+  with the same frame on the 2nd tap, own buildings/people bright
+  above the fog, ☰ menu and back, reload → "Continue save" back
+  into the mission with the smelter built and the greenhouse chip,
+  EN in game (menu, HUD, chip, build bar), free play and Endless
+  starting with the smelter ghost. The "Wanderer from the
+  ashlands" event modal (EN) appeared during the probe and works.
+  Zero console errors in every step, no horizontal scrolling
+  (audit: 0 px overflow), artifact audit pass. No UI bug found
+  this round.
+- Asset version `pages24` in all 33 CSS/JS links.
+- Still to check on Mar's physical phone: real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear, the GitHub
+  Pages black board. Nothing published externally.
+
+## Round pages25 — projection and fog allocations (2027-01-01, background work)
+
+No balance, sprite or narrator changes; nothing published externally.
+
+- **Isometric projection without arrays (`13-input-camera.js`).**
+  `viewDepth` and `iso` computed u/v through `rotUV`, i.e. two
+  arrays per call, and drawing calls them for every entity,
+  prop and tile every frame. Now u/v are locals, and the new
+  `isoInto(x,y,out)` writes into a caller-owned reused point.
+  Same formulas — comparative test of old vs new formulas over
+  angles every ~6.5° and a point grid: 0 bit differences.
+  Node microbenchmark (harness numbers, not phone numbers):
+  `iso` 2M calls 73→33 ms, `inView` 76→42 ms.
+- **Culling, fog and tile occupancy (`20-render-draw.js`,
+  `20b-fog-exploration.js`).** `inView` and fog rectangles use
+  `isoInto` with reused points; the fog-on-sprite test no
+  longer builds a corner array, two `.map` calls and
+  `Math.max.apply` per building per frame, and fog sample rows
+  are a constant array. Occupied tiles are a `Set` of numeric
+  keys (y*256+x) instead of 'x,y' string keys built for every
+  building tile every frame, and props check roads through
+  the `isRoad` grid (Uint8Array) instead of `S.roads['x,y']`.
+  Body separation (`09-units.js`) reuses its group array
+  instead of allocating it every simulation tick.
+- **Node harness (economy bot, 1/60 step):** campaign m1 won
+  in 131 s (40/40), free play standard+AI 600 s without a
+  hang (tribute 80/100, 5 raids, 25 stolen), autosave after
+  300 s of free play 22.4 kB → load digest identical.
+  Simulation digest (people positions/velocities/phases/
+  cargo, buildings, resources, stats) after mission 1 and
+  after 300/600 s of free play bit-identical before/after.
+- **390×844 probe (emulator, NOT Mar's physical phone):** menu
+  with the map as hero and painted sprites, mission 1 (goal
+  chip, smelter ghost, `✓ Build`: water 84→68, stone 34→31,
+  "under construction" chip), compass framing the whole map
+  at once, own buildings/people bright above the fog, ☰ menu
+  → free play starts with the smelter ghost, reload →
+  "Continue save" back into the game. Zero console errors,
+  no horizontal scrolling (audit: 0 px overflow), artifact
+  audit pass.
+- Asset version `pages25` in all 33 CSS/JS links.
+- Still to check on Mar's physical phone: real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear, the GitHub
+  Pages black board. Nothing published externally.
+
+## Round pages26 — menu map previews and effect recomputes (2027-01-01, background work)
+
+No balance, sprite or narrator changes; nothing published externally.
+
+- **Map previews (`15-ui-menu-save-narrator.js`).** Every
+  `buildSelectors()` regenerated the terrain of all 20 boards
+  (`genTerrain` ×20) and set `terrainDirty` — several times at
+  page load (modules 15/25/26), on every option click and after
+  a mission, even on the campaign tab where the board grid is
+  hidden. Now a preview is rendered once per board into a
+  128×92 canvas and copied with `drawImage`; on the campaign tab
+  it is not drawn at all, and the first free-play open generates
+  previews progressively (6 immediately, the rest in chunks
+  between frames; the queue pauses once the game starts).
+  Node harness: `buildSelectors` on the campaign tab
+  1160 → 48 ms, repeat free-play open 1146 → 31 ms (vm harness
+  numbers, not phone numbers; direction is what matters).
+- **`isRock`/`isSand` (`05-world-terrain.js`)** — board bounds
+  inline instead of calling `inMap` (profile: `inMap` ~4% of
+  simulation self-time); bit-identical result.
+- **Effect recomputes (`06`, `24`, `25`).** `bldFx`,
+  `gateSynergy` and `discoveryFx` (recomputed every 0.5 s of
+  game time) no longer run `forEach`/`some`/`Object.keys` per
+  building: for loops, cached fx key lists and a flat caps
+  list; the full weapon chain is one building scan instead of
+  building the UI stage list. Addition order unchanged — sums
+  identical.
+- **Node harness (economy bot, 1/60 step):** campaign m1 won
+  in 159 s (40/40), m2 in 153 s (50/50), free play standard+AI
+  won in 503 s (100/100, 16 raids), Endless seed tharune-7
+  300 s without a hang, autosave 35 kB → load digest identical.
+  Simulation digest after m1, m2 and free play bit-identical
+  before/after.
+- Asset version `pages26` in all 33 CSS/JS links.
+- Still to check on Mar's physical phone: real FPS and heating,
+  pinch/twist gestures, audio and narrator by ear, the GitHub
+  Pages black board. Nothing published externally.
+- **Probe 390×844 (emulator, NOT Mar's physical phone):** menu
+  with the map as hero and painted sprites, Free play card →
+  "More options" shows the board grid with terrain previews,
+  free play start with the refinery ghost, `✓ Place`
+  (building material 34→31, refinery under construction 39%,
+  chip moved on to the greenhouse). Zero console errors, no
+  horizontal scrolling (audit: overflow 0 px), artifact audit
+  pass.
+
+## Round pages27 (2027-01-01, emulator/harness — NOT Mar's physical phone)
+
+The five defects from the campaign 1–20 test were checked in code
+and in the running game before fixing; only existing ones were fixed:
+
+- (a) The tooltip survived closing the ☰ menu, changing tools and
+  opening the drawer — fixed (hides on touching another element,
+  opening the menu/drawer/build sheet, and changing tools).
+- (b) A decision reacted twice to a double tap (reputation +2
+  instead of +1) — fixed (idempotent decision, options disable
+  after choosing).
+- (c) The mission 11 riddle sat ~1800 px below the drawer edge
+  (panel at the end of the Gate card) — fixed (top of the card,
+  shortcut expands the drawer and scrolls to the riddle; at
+  390×844 the panel is 232–588 px inside the 107–782 px drawer,
+  all answers visible, horizontal overflow 0 px).
+- (d) Contradictory build preview — did not exist: ghost, message
+  and `✓ Place` agreed on the tile (12,10) and on validity, also
+  after camera rotation and after water dropped below cost (bar:
+  `bad` state, button "⟳ Find a good spot"); the building was
+  placed exactly on the ghost tile.
+- (e) Mission restart and Continue worked (fresh start: t=0,
+  3 buildings, autosave cleared; Continue loaded the mission 11
+  save with water 47), but "Play" in free play with the same
+  configuration resumed the old game (t=123, water 33) — fixed
+  (always a new game: t=0, water 84).
+
+Simulation harness (economy bot, 1/60 step): campaign m1 won in
+183 s (40/40), m2 in 230 s (55/55 with decisions), free play
+standard+AI 300 s without a hang (emberdust 10/100, 15 buildings),
+autosave → load digest identical (529 chars). Probe 390×844: menu
+with the map as hero, mission 1 start, refinery ghost, camera
+rotation without changing the ghost tile, `✓ Place` builds on the
+ghost tile, ☰ menu opened and closed, mission 11 riddle fully on
+screen, reload and Continue. Zero console errors (apart from
+offline fonts in the sandbox), overflow 0 px. Asset version
+`pages27` in all 33 CSS/JS links. FPS, heating, gestures and audio
+on Mar's physical phone still unconfirmed. Nothing published
+externally.

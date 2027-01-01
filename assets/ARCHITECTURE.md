@@ -180,3 +180,56 @@ Sprite'y i lektor bez zmian. Przy publikacji na GitHub Pages
 wgraj WSZYSTKIE zmienione pliki (index.html, moduły 02, 15, 16,
 17, 18, 19, 20, 20b, 21, 22 i oba ARCHITECTURE*.md), nie tylko
 index — mieszane wersje modułów wracają do gołej planszy.
+
+Aktualizacja 31.12.2026 (goła plansza na GitHub Pages MIMO
+wdrożenia pages6/7 — prawdziwa przyczyna): porównanie repo
+(MajsterPLAI/emberdust-tharune-colony, drzewo main + pliki
+z Pages) z lokalnymi wykazało, że tekstury NIE brakują:
+`tex-cliff/rock/sand/road.webp`, wszystkie `prop-*.webp`
+i sprite'y ludzi są w repo i bajt w bajt identyczne
+z lokalnymi, ścieżki `assets/…` są poprawne, a `index.html`
+z Pages był już w wersji pages7 (nie cache). Wdrożenie było
+natomiast MIESZANE: nowy index i nowe moduły renderu 16–21,
+ale 14 plików w starszej wersji (m.in. `01-core.js` 2312 B
+zamiast 3330 B i `13-input-camera.js` 40192 B zamiast
+56444 B; ponadto 04, 04b, 06, 07, 11, 12, 14, CSS 02/03/05
+i oba LOGIKA/LOGIC) oraz 18 plików brakujących w repo
+(`spr-zbrojownia.webp`, 9× `narrator-en-*.mp3` endless/alarmów
+i 8 plików .md PL/EN). Stary `01-core.js` nie ma
+`renderSS`/`sharpCtx`/`dprBoost`, więc nowy `draw()` (moduł 20)
+padał na `sharpCtx(ctx)` przed pierwszą warstwą, teren nigdy
+się nie wypiekał (`renderSS` w module 16), a plansza awaryjna
+malowała gołe romby `#a06a3c`/`#d9b47e` ze sprite'ami budynków
+i kropkami ludzi — dokładnie kadr z telefonu. Stary moduł 13
+nie ma też `camHomeSoon`, wołanego bez osłony w module 15.
+Naprawa: `index.html` definiuje zapasowe `renderSS`,
+`sharpCtx`, `dprBoost`/`dprBoostBlockedUntil` i `camHomeSoon`
+przed modułami (aktualne moduły 01/13 nadpisują je identyczną
+logiką), więc mieszana wersja plików nie kasuje już planszy;
+wszystkie linki CSS/JS mają wersję `?v=20261231-pages8`.
+Test: lokalna symulacja mieszanej wersji (12 plików JS/CSS
+podmienionych na te faktycznie opublikowane na Pages) —
+plansza maluje się z teksturami, roślinami, ludzikami i mgłą
+na widoku telefonu, bez błędów konsoli. Sprite'y i lektor
+bez zmian. **Przy publikacji pages8 wgraj WSZYSTKIE pliki
+i zweryfikuj repo względem lokalnych (lista plików i rozmiarów
+musi się zgadzać), zwłaszcza 14 plików starszych i 18
+brakujących wymienionych wyżej — samo „wdrożenie sukces”
+nie dowodzi, że w repo jest ta sama wersja co lokalnie.**
+
+## Moduł 26: światy misji 11–20 (31.12.2026)
+
+`assets/js/26-worlds-11-20.js` (ładowany po module 25, wersja
+`?v=20261231-pages13`): zagadki światów w karcie Bramy
+(`#puzzleBox`, stan `S.puzzle` w autosave), zdarzenia klimatyczne
+plansz (tick z `storyTick()` modułu 12 co 0,8 s), przycisk
+unikalnej jednostki w `#trainBtns`, rejestracja kwestii lektora
+`world-m11..m20`/`puzzleSolved`/`greatBurrower` w
+`NARRATOR_LINES`, filmiki intro światów (`assets/intro-m11..m20.mp4`,
+osobny plik na misję; napisy i lektor PL/EN, pauza/pomiń, odprawa
+po filmiku; przycisk ponownego odtworzenia w szczegółach misji),
+rejestracja tłumaczeń EN nowych treści w `EN_DICT`. Dane misji,
+plansz i jednostek: moduł 04; budynki i dostępność narzędzi:
+moduł 06 (`WORLD_TOOLS`); decyzje/wydarzenia m11–m20 i epilogi
+finału: moduł 04b; biomy i dziedziczenie: moduł 25; flora: 17;
+style zagadki/filmiku: `assets/css/04-campaign-map.css`.

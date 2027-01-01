@@ -75,11 +75,11 @@ danina + cele misji = wygrana;  brak wody 45 s albo rywal pierwszy = porażka
 
 | Zasób | Skąd | Dokąd / na co | Limit |
 |---|---|---|---|
-| Woda | wieża rosy: beczka **8 co 10 s** (bufor 2 beczki); dodatki dają stały dopływ | picie ludzi, koszt budowy, oranżeria (1/skrzynię), ekspedycja | 80 + 60/skład + 90/cysterna (+ dodatki); start 140 |
+| Woda | wieża rosy: beczka **8 co 10 s** (bufor 3 beczki); dodatki dają stały dopływ | picie ludzi, koszt budowy, oranżeria (1/skrzynię), ekspedycja | 80 + 60/skład + 90/cysterna (+ dodatki); start 140 |
 | Żywność | oranżeria: skrzynia **7 co 14 s** (bufor 2); przez piekarnię: 1 skrzynia kłosów → **2 skrzynie po 7** | jedzenie ludzi, szkolenie wojska (3–4/os.), ekspedycja | 80 (+ spichlerz/wędzarnia) |
 | Budulec (kamień) | kamieniołom: blok **4 co 16 s** (bufor 2) | koszt budowy budynków | bez limitu; zlecenia transportu gasną przy ≥ 80 |
 | Żaropył surowy | złoże na popielisku: tragarz zbiera **5** w 3,4 s kopania | huta | bufor huty: zamówienia do ~16 w potoku |
-| Żaropył gotowy (danina) | huta: **5 surowca → 5 gotowego w 7,5 s** (bufor 15) | skład kupiecki = postęp misji | bez limitu |
+| Żaropył gotowy (danina) | huta: **5 surowca → 5 gotowego w 7,5 s** (bufor 15) | skład kupiecki = postęp misji | limit = cel daniny; dostawy gotowej daniny gasną po osiągnięciu celu |
 
 Wszystkie ilości w transporcie są „paczkami” tragarza: woda 8, żywność 7,
 kłosy 1 skrzynia, budulec 4, surowiec 5, danina 5. Produkcja budynku działa
@@ -112,9 +112,9 @@ oznacza, że budynek bez odbioru tragarzy szybko staje.
 Gracz wybiera priorytet: równowaga / woda / żywność / danina. Bazowa
 kolejność zleceń tragarzy (niżej = wcześniej): danina 30, surowiec 35,
 żywność 40, kłosy 45, woda 50, budulec 60. Wybrany priorytet obniża swoją
-grupę o 22. Kryzysy same wskakują na górę: woda < 14: −45, woda < 26: −18;
+grupę o 22. Kryzysy same wskakują na górę: woda < 14: −45, woda < 26: −32, woda < 42: −18;
 żywność < 8: −40, żywność < 16: −16; budulec < 6: −25. Dodatkowo działa
-anty-głodzenie łańcucha: przy ≥ 3 wolnych tragarzach jedno zlecenie daniny
+anty-głodzenie łańcucha: przy ≥ 2 wolnych tragarzach jedno zlecenie daniny
 i jedno surowca wchodzą na początek kolejki niezależnie od priorytetów.
 
 ## 4. Budynki
@@ -382,6 +382,23 @@ logistyki, dzwonem alarmowym i liczbą chat.
   kafle jako nieodkryte.
 - Budować, kłaść drogi i zbierać żaropył można tylko na odkrytej ziemi,
   więc zwiad kasztelanem/wojskiem jest częścią ekonomii, nie ozdobą.
+  Gwarancja startu (naprawa softlocka misji 2/6/10, 2026-12-31):
+  generator terenu zawsze kładzie kieszeń popieliska ze złożem tuż za
+  końcem wschodniej drogi, odkrytą od startu, więc pierwsza huta ma
+  surowiec bez zwiadu; tragarze idący po niego odsłaniają kolejne pola.
+  Gdy mimo to połączona huta nie ma osiągalnego odkrytego złoża (np. po
+  rozbiórce dróg), chip celu i przyczyna przestoju huty mówią wprost
+  o zwiadzie albo dociągnięciu drogi — gra nie milknie w softlocku.
+- Podpowiedzi mają jedno źródło prawdy: chip celu, panel zadań i ★
+  w docku pokazują ten sam następny krok (samouczek ma pierwszeństwo),
+  a powody rekomendacji rozróżniają brak budynku od niskiego zapasu.
+  Ludzie nie blokują zamówienia budynku — po budowie ustępują spod
+  bryły, więc auto-spot nie staje się „zajęty” przez tragarza.
+- Wybór obiektu idzie po sylwetce malowanego sprite'a (dach, postać),
+  nie tylko po kaflu pod palcem; banita wybieralny tylko w zasięgu
+  wzroku. Wydarzenia decyzyjne w misjach odpalają się od postępu
+  daniny, nie samego czasu/hałasu, więc szybka ani cicha gra ich
+  nie omija.
 
 ### Plansze (wolna gra; kampania nadpisuje cel i tryb)
 
@@ -453,9 +470,30 @@ i `MISSION_EVENTS`):
   modalu wydarzenia w trakcie misji wraca do tego samego wyboru po
   „Kontynuuj” (także dla starych autosave z `eventShown=true`), a
   reload na ekranie końca misji przed decyzją po misji pokazuje ten
-  sam wybór nad ekranem startowym. Świadomy start nowej gry/misji
-  kasuje oczekiwanie. Na telefonie drzewo decyzji otwiera się jako
-  osobny pełny arkusz z przycisku przy liście misji.
+  sam wybór nad ekranem startowym. Na telefonie drzewo decyzji
+  otwiera się jako osobny pełny arkusz z przycisku przy liście misji.
+- **Decyzja po misji jest widoczna przed przejściem dalej**
+  (naprawa BUG 1 z raportu testu telefonu, 2026-12-31): panel decyzji
+  (`#endDecision`) stoi na górze ekranu końca misji, pod tytułem
+  i przed epilogiem/wykresem, a arkusz zawsze otwiera się od góry —
+  na 390×844 opcje widać bez przewijania w ciemno. Przyciski
+  następnej misji pojawiają się dopiero po wyborze, a „Powtórz
+  misję” / start nowej gry z menu nie kasują niepodjętej decyzji po
+  cichu: pierwsze stuknięcie uzbraja ostrzeżenie, drugie świadomie
+  pomija decyzję (bez reputacji i modów); w panelu i w modalu po
+  przeładowaniu jest też osobne „Pomiń decyzję” z potwierdzeniem.
+  Wyjście do menu pokazuje decyzję jako modal nad menu kampanii.
+  (Legacy przycisk „Następna misja” był widoczny mimo `hidden`, bo
+  `.bigbtn{display:block}` przebijało atrybut — naprawione regułą
+  `.bigbtn[hidden]{display:none}`.)
+  Zapis bez zmian: `zaropyl-campaign-v1` / `zaropyl-autosave-v4`.
+- **Tryb stawiania kończy się po postawieniu budynku** (UWAGA 4
+  z raportu): po „✓ Postaw” (też stuknięcie dobrego pola i puszczenie
+  przeciąganego ducha) pasek stawiania znika i drugie stuknięcie mapy
+  wybiera obiekt zamiast stawiać kopię; anulowanie „✕ Zakończ” też
+  kończy tryb z komunikatem. Droga i rozbiórka (malowanie) zostają
+  aktywne. Przyciski 🔊/🎙 w menu ☰ mają nazwy dostępne
+  (`aria-label` PL/EN, UWAGA 5 z raportu).
 
 Gwiazdki: 1 za ukończenie + po 1 za każdy cel dodatkowy (maks. 3,
 zapisywany najlepszy wynik). Postęp, gwiazdki, decyzje i reputacja
@@ -471,7 +509,7 @@ grze, a cel misji 9 (150) równa się daninie planszy Korona Aurona.
 | 1 | Nadanie lenna (lenno, spokojny) | 40 | huta, oranżeria | ≤10 min; 2 chaty |
 
 Misja 1 startuje z +20 żywności ponad planszę (56), żeby realizacja celów po kolei (huta → oranżeria) nie kończyła się kryzysem głodu przed pierwszą oranżerią.
-| 2 | Dolina rosy (dolina, spokojny) | 60 | cysterna, 2 chaty | hałas <70%; 40 żywności |
+| 2 | Dolina rosy (dolina, spokojny) | 50 | cysterna, oranżeria, 2 chaty | hałas <70%; 40 żywności |
 | 3 | Popielne równiny (solne, standard) | 80 | piekarnia, kamieniołom | ≤13 min; nic nie ukradziono |
 | 4 | Wyspy popielisk (wyspy, standard) | 90 | 2 składy, wieża | ≥55 pól drogi; ≥8 tragarzy |
 | 5 | Granica seniora (granica, standard) | 120 | 3 chaty, koszary | ≤20 min; hałas <85% |
@@ -836,3 +874,331 @@ o przetrwanie, a nie tylko o tempo daniny.
 - **Publikacja pages8:** wgrać wszystkie pliki i porównać
   repo z lokalnymi (nazwy + rozmiary), zwłaszcza 14 starszych
   i 18 brakujących; dopiero zgodna lista dowodzi wdrożenia.
+
+### Naprawy po teście kampanii EN (31.12.2026, pages10)
+
+- **EN bez mieszania w połowie zdania:** tłumacz najpierw zastępuje
+  znane frazy ze słownika wewnątrz dłuższych komunikatów (cel
+  z postępem `(0/1)`, status `(w budowie ⏳)`, decyzja
+  „tytuł — opis”), potem wzorce dynamiczne, znów frazy i dopiero
+  pojedyncze terminy. Warianty bez emoji obsługują chip celu,
+  który ikonę pokazuje osobno. Dopisano komunikaty diagnostyki,
+  odprawy, paska stawiania, statystyk końca misji i gwiazdek;
+  atrybut `alt` portretów też jest tłumaczony.
+- **Duch budynku:** kandydaci preferują co najmniej pole luzu od
+  budynków i placów budowy oraz większą odległość od brył, bo
+  malowany sprite jest szerszy niż plac 2×2. Fallback nie startuje
+  na budynku. Stuknięcie złego pola mówi prawdziwy powód
+  („Tu nie postawisz — miejsce zajęte…”), przycisk na złym polu
+  nazywa się „Znajdź dobre miejsce”, a auto-droga jest opisana
+  wprost: „Droga dociągnie się sama: N pól”, „Postaw z drogą”,
+  „trasa tragarzy: N pól”. Znak ✓ nad duchem zgadza się z paskiem
+  także przy auto-drodze.
+- **Diagnostyka daniny:** jedna funkcja `tributeDiagnosis()` zasila
+  chip, panel zadań i rekomendację docka. Rozróżnia brak huty,
+  kolejkę budowy, brak drogi, brak osiągalnego złoża (chip uzbraja
+  zwiad kasztelana), alarm, hałas/ryjowca, surowiec w drodze,
+  przerób, gotowy żaropył bez tragarza, brak wolnych tragarzy
+  i płynącą daninę z prognozą. Nie każe budować kolejnej huty,
+  gdy wąskim gardłem jest inny etap.
+- **Balans misji 2:** danina 60→50, oranżeria jest celem głównym
+  przed chatami, start +12 żywności, odprawa mówi o złożu przy
+  końcu wschodniej drogi. Chip ostrzega o żywności na podstawie
+  czasu do wyczerpania zapasów, zanim morale spadnie: oranżeria
+  przed chatami, piekarnia przy większej populacji.
+- **Kamera całej mapy:** `camFit()` porównuje północ i ±45°
+  i wybiera kadr z największym zoomem przy całej planszy;
+  na pionowym telefonie obrót o 45° daje wyraźnie większy romb
+  planszy, igła kompasu pokazuje obrót. Bbox planszy jest ciasny.
+- **Ekran zwycięstwa i przejścia:** usunięto legacy przycisk
+  „Następna misja” z HTML/JS; jedyną drogą dalej są przyciski
+  konkretnych misji po decyzji. Stary przycisk poprzedniej misji
+  jest czyszczony przed decyzją. Przyciski końca są w normalnym
+  przepływie, statystyki się zawijają, HUD odświeża się przed
+  overlayem, pusta gwiazdka to ☆ z aria-label „2 z 3 gwiazdek”,
+  a tytuł misji nie dubluje nazwy planszy. Przejście z ekranu
+  zwycięstwa pokazuje odprawę nowej misji (brief, cele główne
+  i dodatkowe) w pauzie; tooltip i narzędzie z poprzedniej misji
+  nie przechodzą na nową planszę poza zamierzonym duchem huty.
+- **Czytelność:** drogi mają ciemniejszą aureolę i mocniejsze
+  koleiny, podwórka budynków są mniejsze i cichsze. Przyciski
+  budowy i szybki dock mają znaki cechowe (huta 🔥, kamieniołom
+  ▦ itd.) w kolorze budynku. Malowane sprite'y i lektor bez zmian.
+- **Test kampanii EN (390×844):** misja 1 ukończona w 3:26 czasu
+  gry, 2/3 gwiazdki, danina 40/40; decyzja widoczna na górze,
+  jeden przycisk misji 2, odprawa misji 2. Misja 2 ukończona
+  w 4:01, 3/3 gwiazdki, danina 100/50, żywność 49/80, morale
+  94%, maks. hałas 12%; kolejność huta → cysterna → oranżeria →
+  chata bez zastoju daniny i bez kryzysu żywności. Potem odprawa
+  misji 3 i kamera całej mapy. Bez błędów konsoli i poziomego
+  przewijania. Fizyczny telefon, FPS/nagrzewanie, pinch/twist
+  i audio na ucho nadal wymagają sprawdzenia na urządzeniu.
+
+### Runda pages11 — mgła popieliska i mniej overdraw (31.12.2026)
+
+- **Test (390×844, dotyk):** kampania misja 1 (prowadzone stawianie
+  huty, koszt pobrany, cel przeszedł na oranżerię), kamera całej mapy
+  kompasem, wolna gra ze startu menu (duch huty i pasek stawiania).
+  Bez błędów konsoli. Znalezione: dolna trzecia część kadru osady
+  i widok całej mapy tonęły w czystej czerni mgły (UWAGA 3 raportu
+  telefonu), choć pod spodem jest malowana dolina.
+- **Mgła żarowa:** nieodkryte kafle nadal mają alfę 255 (teren
+  i wrogowie niewidoczni), ale kolor to ciepły popiół z pasmami
+  dryfu i rzadkimi iskrami żaropyłu, liczony tylko przy wypieku
+  warstwy mgły; pamięć terenu cieplejsza. Zero kosztu co klatkę.
+- **Kadr osady na telefonie:** `camHome()` zoom 2,7→2,8 i środek
+  osady na 53% wysokości canvasu (dachy rosną w górę od podstawy),
+  więc pod osadą zostaje mniej pustej mgły, a u góry horyzont.
+- **Mniej overdraw:** wypiek terenu, warstwa mgły oraz wypieczone
+  klify/terytorium rysują tylko wycinek w kadrze zamiast całej
+  bitmapy planszy; winieta atmosfery znika na telefonie, gdy
+  rysowanie przekracza 16 ms (EMA), zamiast dokładać pełnoekranową
+  warstwę do przycinek. Wygląd bez zmian, sprite'y i lektor bez zmian.
+- **Wersja linków:** `?v=20261231-pages11` we wszystkich CSS/JS.
+  Nadal do sprawdzenia na fizycznym telefonie: FPS, nagrzewanie,
+  pinch/twist i audio na ucho. Nic nie publikowano na zewnątrz.
+
+
+### Runda pages12 — priorytety testu kampanii 3–10 (31.12.2026)
+
+- **Sugerowane miejsca i auto-droga są walidowane naprawdę.** Pierścienie,
+  duch, przycisk „Inne” i przyciąganie palca używają tylko miejsc, dla
+  których istnieje plan auto-drogi liczony z wyłączeniem placu 2×2
+  przyszłego budynku (maks. 18 nowych pól). Miejsce, którego teoretyczna
+  droga szła przez własny plac, nie jest już sugerowane. Pierścienie
+  odświeżają się po zmianie kolejki, dróg, budynków, mgły, zasobów
+  i kadru. Skład jest walidowany inaczej: musi mieć co najmniej dwa
+  drogowe wyjścia na odkrytą skałę, a kandydatury premiują pobliskie
+  popielisko/złoża i odległość od istniejącego składu. Stuknięcie
+  odciętego miejsca nie stawia budynku po cichu — wymaga świadomego
+  ✓ Postaw. Stuknięcie drogi najpierw waliduje i planuje trasę, kolejkuje
+  ją od sieci do celu i przy braku trasy nie zostawia samotnego pola.
+- **Kamera portretowa liczy widoczny prostokąt planszy.** Chip celu,
+  kompas, chip odkryć oraz paski stawiania/rozkazów ograniczają kadr
+  według rzeczywistego położenia. Menu dopasowuje szerokość rdzenia
+  osady (wieża rosy nie jest ucinana), start misji kadruje bbox osady,
+  cała mapa mieści się między nakładkami, dolny limit zoomu wynika
+  z dopasowania całej mapy, a zmiana rozmiaru/orientacji zachowuje
+  środek świata i pozorny rozmiar pola.
+- **Limit daniny i wyścig rywala.** Danina gracza zatrzymuje się na celu
+  (koniec historycznego 100/50), gotowe dostawy gasną, a HUD stale
+  pokazuje rywala, prowadzenie i karawanę. Ostrzeżenia rywala przy
+  50/75/90%. Gdy gracz pierwszy osiągnie cel, postęp i karawana rywala
+  zamarzają do dokończenia pozostałych celów; kradzież poniżej celu
+  wznawia wyścig. HUD mówi wtedy, że danina jest gotowa, ale banici
+  nadal mogą ją ukraść.
+- **Pętla wody misji 7.** Misja 7 startuje z +12 wody (88 przed
+  modyfikatorami kampanii), bufor wieży rosy ma 3 beczki, beczki wchodzą
+  do kolejki tragarzy wcześniej (<42/<26/<14), a rezerwa łańcucha daniny
+  działa już przy 2 wolnych tragarzach. Chip diagnozuje brak wieży,
+  wieżę bez drogi, beczki bez tragarza, pełny bufor, prawie pełne
+  zbiorniki i spadający zapas. Oranżeria kosztuje 1 wody/skrzynię
+  w kodzie, HUD i EN.
+- **Głód i hałas mają jawne konsekwencje.** Głód zgłasza się raz
+  (koniec spamu co 26 s), chip/HUD pokazują tempo pracy, wolniejsze
+  wojsko i brak leczenia; szkolenie ×0,72, ataki żołnierzy wolniejsze
+  o współczynnik 0,85, a powrót żywności ≥12 domyka komunikat.
+  Hałas jest ograniczony do 100%; przy 85% obecni zbieracze surowca
+  wracają na skałę, zbiór wraca przy ≤55%, HUD pokazuje progi 55/70/85%.
+- **EN:** poprawiono karawanę rywala +4 (nie +6), podlewanie oranżerii
+  1 wody oraz komunikaty auto-drogi, składu, rywala, wody, głodu
+  i hałasu; test złożonych komunikatów w Node nie zostawia polskich
+  wstawek w sprawdzonych zdaniach. Sprite'y i lektor bez zmian.
+  Wersja linków: `?v=20261231-pages12`.
+- **Licznik graczy/wizyt:** menu pokazuje „👥 Gracze: N · wizyty: M”
+  z darmowego licznika Abacus (bez konta i cookies; gracz liczony raz
+  na przeglądarkę flagą localStorage, wizyta przy każdym otwarciu).
+  Wysyłana jest wyłącznie nazwa licznika; brak sieci = brak linii.
+
+## 12. Akty IV–VI: misje 11–20, światy, zagadki (31.12.2026)
+
+Kampania ma 20 misji. Po misji 10 graf idzie dalej gałęziami:
+Akt IV — m11 Cisza lodu i m12 Kuźnia głębi równolegle, potem
+m13 Morze Rosy; Akt V — m14 Pustynia burz i m15 Kopalnie głębin
+równolegle, potem m16 Miasto Gildii (wyścig z Kazimirem);
+Akt VI — m17 Oblężenie twierdzy i m18 Ogrody Talu równolegle,
+potem m19 Wojna frakcji; finał światów m20 Tron światów nad
+gniazdem wielkiego ryjowca. Każda misja ma własną planszę 48×34,
+daninę 110–170 i cztery cele główne: daninę, unikalny budynek
+świata, unikalną jednostkę świata (koszary, panel Wojsko) oraz
+zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
+
+- **Unikalne budynki** (katalog budowy, kategoria podstawowe,
+  dostępne w swojej misji, na swojej planszy i po ukończeniu
+  misji): lodowa cysterna (zapas wody), lawowa kuźnia (tempo
+  szkolenia), port łodzi (tragarze i żywność), burzowy młyn
+  (żywność), kopalnia głębinowa (budulec), bank Gildii (budulec
+  i morale), twierdza (obrona), wrota zieleni (morale i cisza),
+  arena frakcji (morale i szkolenie), tron światów (morale
+  i produkcja). Wszystkie mają malowane sprite'y
+  `spr-<typ>.webp` w stylu dotychczasowych grafik.
+- **Unikalne jednostki** (przycisk w panelu Wojsko, malowane
+  sprite'y): lodowy zwiadowca, lawowy górnik, żeglarz tragarz,
+  burzowy jeździec, kopacz głębin, kupiec strażnik, tarczownik,
+  druid zieleni (dystans), chorąży frakcji, pogromca ryjowca
+  (obrażenia ×2). Koszary szkolą maks. 3 żołnierzy na budynek,
+  więc cele 3 tarczowników/pogromców mieszczą się w jednych
+  koszarach, o ile nie zajmą ich inne jednostki.
+- **Zagadki światów** (panel Więcej → Brama, skrót z karty celu):
+  3 kroki logiki z podpowiedzią w pytaniu — glyphy wrót, zawory
+  lawy (arytmetyka żaru), mapa pływów, droga karawany (odsłania
+  ukryte złoże), stemple chodnika, szyfr kroniki Gildii, sygnały
+  oblężenia, tony ogrodu, sztandary frakcji, cztery glyphy tronu.
+  Zła odpowiedź: hałas +6, morale −2, próba tego samego kroku od
+  nowa. Rozwiązanie: nagroda świata (zapasy/cisza/morale) i cel
+  misji. Stan zagadki zapisuje się w autosave.
+- **Zdarzenia światów:** co ok. 75 s (pierwsze po 90 s) plansza
+  zgłasza klimat — mróz, wstrząs głębi, przypływ, burza, zawał,
+  kontrakt, fala oblężenia, zapach ogrodów, spór frakcji, oddech
+  wielkiego ryjowca. Bez unikalnego budynku kosztują zapasy albo
+  hałas; z budynkiem zamieniają się w korzyść. Małe liczby, bez
+  softlocka.
+- **Filmiki intro światów:** każda misja 11–20 ma osobny plik
+  `assets/intro-m11.mp4` … `intro-m20.mp4` (9 s, malowany budynek
+  i jednostka świata, pierścień bramy, najazd kamery), odtwarzany
+  przy starcie misji z kwestią lektora PL/EN i napisami; pauza
+  i pominięcie, potem odprawa misji. Ponowne odtworzenie:
+  przycisk w szczegółach misji w menu kampanii.
+- **Lektor:** 24 nowe nagrania tym samym głosem Boomy Mountain
+  i tą samą obróbką co reszta: `narrator-v3-world-m11..m20.mp3`,
+  `narrator-v3-puzzle.mp3`, `narrator-v3-great-burrower.mp3`
+  oraz odpowiedniki `narrator-en-*`. Istniejące nagrania bez zmian.
+- **Decyzje i wydarzenia:** decyzje po m10–m19 (po m19 wybór
+  sztandaru frakcji) i wydarzenia w trakcie m11–m20 działają
+  przez istniejący system reputacji i modyfikatorów. Epilog m20
+  zależy od dominującej frakcji (`EPILOGUES_WORLDS`).
+- **Test kampanii 11–20 (31.12.2026):** headless Chrome, każda
+  misja startowana po kolei z odblokowaną kampanią: filmik
+  z właściwym plikiem MP4, zła odpowiedź zagadki (+6 hałasu),
+  rozwiązanie zagadki, dostępność budynku w katalogu, przycisk
+  jednostki, wyszkolenie wymaganej liczby, danina i wygrana,
+  decyzja po misji odblokowująca kolejną gałąź; m20 ukończona.
+  Bez błędów konsoli gry (tylko zewnętrzne fonty/licznik offline).
+  Wersja linków: `?v=20261231-pages13`.
+- **Zakres decyzji (pages15):** modyfikatory decyzji (`campMods`)
+  liczą się tylko z misji przed bieżącą — powtórka wczesnej misji
+  przy zaawansowanym zapisie ma bazową daninę i zapasy, a „następna
+  misja” to bezpośredni następca ukończonej. Nowa kampania od zera
+  czyści też autosave i dziedziczenie światów. Kopanie hałasuje
+  2,6/s, kroki na popielisku 0,6/s, zanik przy zbieraczach 0,35/s.
+- **Anty-irytacje i wydajność (pages19):** bez zmian balansu,
+  sprite'ów i lektora. Wybór budynku nie przycina już telefonu:
+  pole odległości auto-drogi to płaska tablica typowana z siatkami
+  drogowości liczonymi raz (5,4→0,35 ms w harnessie Node),
+  walidacja kandydatów ducha idzie na wspólnym polu (pełny BFS
+  tylko, gdy trasa przecina footprint), `ghostCandidates`
+  165→~11 ms, skład 45→~11 ms — kandydaci i trasy identyczne
+  jak przed zmianą. Odcisk stanu planu cache'owany na wersjach
+  dróg/budynków/kolejki/mgły (0,55→0,003 ms), cache planów to
+  słownik (pierścienie miejsc nie mielą jednego wpisu), walidacja
+  pierścieni tylko przy zmianie stanu. Późna gra: kolizje
+  z budynkami z wczesnym odrzucaniem (36% CPU symulacji w profilu),
+  geometria `followPath` w reużywanych buforach, omijanie bez
+  concat listy ludzi, `cargoMass` bez obiektu-słownika — tick
+  późnego Endless ~25% tańszy w harnessie, stan symulacji po
+  300 s identyczny co do pozycji i ekonomii.
+- **Najazdy, ryjowiec i duch rywala (pages20):** bez zmian balansu,
+  sprite'ów i lektora. Naprawione przyczyny, nie objawy:
+  - w trybie spokojnym najazd rywala spawnował banitę, którego
+    `updateRaids` nigdy nie ruszało (wczesny powrót przy
+    `!raidsOn`) — banita stał w miejscu bez końca. Teraz harmonogram
+    działa tylko przy włączonych najazdach, ale istniejący banici
+    i wieże zawsze się aktualizują, a najazd rywala w trybie
+    spokojnym jest blokowany bez kosztu wpływu (przycisk hot-seat
+    wyłączony, komunikat w dzienniku).
+  - najazdy spoza harmonogramu (rywal, dyrektor Endless, brama,
+    odmowa myta) nie miały banera albo baner wskazywał stary punkt
+    ataku. Wspólne `announceRaiders()` pokazuje liczbę banitów,
+    prowadzi stuknięciem do składu, ustawia `lastAttack` na lidera
+    (gdy odkryty) albo skład, gra róg i liczy statystykę najazdów.
+  - banici jednego najazdu startowali z tego samego pola; teraz
+    rozrzut w łuku wschodnim (kandydaci nie obracają się już na
+    zachód za plecy kolonii) i unikanie sąsiadów <1,6 pola.
+  - watchdog zaklinowania: banita 5 s bez ruchu przelicza trasę,
+    druga porażka kończy podejście ucieczką; uciekający bez drogi
+    znika w popiele, łup wraca do składu. Żołnierz bez drogi idzie
+    najbliżej celu, jak się da, potem trzyma pozycję z komunikatem
+    „nie ma drogi do celu” zamiast pchać się w mur.
+  - obrona jednym stuknięciem: w trakcie najazdu przycisk w pasku
+    akcji zmienia się na czerwone `⚔ Do broni` i wysyła całe wojsko
+    rozkazem ataku na banitę najbliżej składu (wcześniej ok. 6
+    stuknięć przez panele). Bez wojska mówi wprost, co zbudować.
+    Klawisz `V` nadal tylko prowadzi kamerę.
+  - kryzys jednym rzutem oka: trwały baner braku żywności (praca %,
+    wojsko wolniejsze, brak leczenia), drugi kryzys dokleja się do
+    pierwszego (`· 🍞 głód`, `· 💧 brak wody`); stuknięcie banera
+    zasobów uzbraja narzędzie oranżerii/wieży rosy, gdy ich brak.
+  - ryjowiec: `updateWorm` bez `filter/forEach` co tick (jeden
+    przebieg), pożarty tragarz zawsze ma następcę po 16 s — z chaty,
+    a bez chaty ze składu (wcześniej rozbiórka chaty kasowała go
+    po cichu).
+  - duch rywala ZAR1: ścisła walidacja kodu (etap 1–99, żaropył
+    ≤100000, czas ≤604800 s, liczby całkowite — `5x` odrzucane),
+    seed sanityzowany do alfabetu kodu, duch działa tylko przy tym
+    samym seedzie/planszy/trybie/przeciwniku; wyścig widoczny jako
+    chip `👻 duch N · …` na mapie (podpis zasobu `.sub` jest ukryty
+    w CSS, więc wcześniejszy dopisek przy daninie był niewidoczny),
+    panel Endless pokazuje tempo ducha i gracza w `/min`, schowany
+    panel nie buduje HTML co sekundę. Zapis sanityzuje pola ducha.
+  - EN: nowe banery, przycisk obrony, chip ducha i placeholdery
+    seed/kodu tłumaczą się bez polskich wstawek (wzorce akceptują
+    tekst po etapie fraz, np. `⚔ To arms`).
+  - Testy harness Node (ms porównawcze, nie telefoniczne): wolna
+    gra standard+AI wygrana w 672 s (danina 100/100, 18 najazdów,
+    37 spawnów, skradzione 25, powalonych 19, maks. bezruch banity
+    4 s, ryjowiec sleep/stir/hunt/leave, hałas maks. 100%); Endless
+    `tharune-7` z duchem 1200 s (etap 3, danina 155/210, eksport
+    `ZAR1.tharune-7.lenno.standard.ai.3.155.1200`, duch 210),
+    zapis 56 910 B → wczytanie zgodne co do czasu/daniny/etapu/
+    tragarzy/budynków/mapy 62×44/ducha, dalsze 300 s do śmierci
+    kolonii z pragnienia i głodu (bot nie odbudował zapasów);
+    kampania m1 ukończona w 137 s (40/40); Endless `worm-3`
+    wyzwanie 900 s (etap 3, 190/230, 10 najazdów, 24 spawny,
+    maks. bezruch 1,7 s). Limity tablic trzymane (parts ≤58,
+    floats ≤4, pulses ≤5, projectiles ≤2, history ≤240).
+- **Kolizje budynków w domknięciu (pages24):** bez zmian balansu,
+  sprite'ów i lektora. Stan siatki `collisionCandidates` przeniesiony
+  ze zmiennych globalnych do domknięcia (jak cache `inTerritory`
+  pages22): funkcja wołana dla każdego ludzika co tick robi jeden
+  odczyt komórki, a kosztowały ją odczyty globali. Siatka, zakresy
+  i kolejność kandydatów bez zmian — test porównawczy vs pełny skan
+  różnica 0, digest symulacji po 420/600 s identyczny co do bitu.
+  Harness Node: 550 tys. wywołań 2037→556 ms, profil 10,0%→2,9%
+  self-time (liczby harnessu, nie telefoniczne).
+- **Rzut i mgła bez alokacji (pages25):** `viewDepth`/`iso` liczą
+  u/v w zmiennych lokalnych zamiast dwóch tablic z `rotUV` na
+  wywołanie, `isoInto` pisze do reużywanego punktu (`inView`,
+  prostokąty i test mgły na sylwetce), zajęte kafle to `Set`
+  kluczy liczbowych, propy sprawdzają drogę siatką `isRoad`,
+  a separacja ciał reużywa tablicę grup. Te same wzory i ta sama
+  kolejność bytów — digest symulacji harnessu (m1, wolna gra
+  300/600 s) identyczny co do bitu, wygląd i balans bez zmian.
+- **Podglądy map i efekty bez regeneracji (pages26):** podgląd
+  planszy w menu rysuje się raz na scenariusz do canvasu 128×92
+  (cache + `drawImage`), w zakładce kampanii wcale, a pierwsze
+  otwarcie wolnej gry generuje je progresywnie w porcjach —
+  `buildSelectors()` nie woła już `genTerrain` ×20 przy ładowaniu
+  i każdym kliku opcji. `isRock`/`isSand` mają granice planszy
+  inline (bez `inMap`), a `bldFx`/`gateSynergy`/`discoveryFx`
+  przeliczają się pętlami for z cache'owanymi kluczami fx.
+  Digest symulacji harnessu (m1, m2, wolna gra) identyczny co
+  do bitu, balans i wygląd bez zmian.
+- **Paczka anty-irytacji (pages27):** dymek (tooltip) znika przy
+  dotknięciu dowolnego elementu poza planszą, otwarciu menu ☰,
+  szuflady paneli, arkusza budowy i zmianie narzędzia — nie wraca
+  już po zamknięciu menu. Decyzja kasztelana jest idempotentna:
+  `applyDecision` odmawia ponownego zastosowania tej samej
+  decyzji, a przyciski opcji gasną po pierwszym stuknięciu, więc
+  dwuklik nie dokłada reputacji ani skutków drugi raz. Zagadka
+  świata (misje 11–20) stoi na górze karty Bramy, a skrót
+  „🧩 Zagadka świata” rozwija szufladę i przewija panel zagadki
+  pod jej nagłówek — cała treść i odpowiedzi mieszczą się na
+  widoku telefonu bez poziomego przewijania. „Graj” w wolnej
+  grze zawsze zaczyna nową grę (wcześniej ta sama konfiguracja
+  po cichu wznawiała bieżącą rozgrywkę); powrót do gry zostaje
+  pod „Wróć do gry” i „Kontynuuj zapis”. Podgląd budowy
+  (duch, komunikat, `✓ Postaw`) zweryfikowano bez zmian kodu:
+  wszystkie trzy czytają to samo `placeLock` i `placementInfo`,
+  obrót kamery nie zmienia pola ducha, a pasek odświeża się
+  z HUD co najwyżej co 0,5 s. Balans, cele, daniny, sprite'y
+  i lektor bez zmian.

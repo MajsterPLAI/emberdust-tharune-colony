@@ -1,0 +1,78 @@
+# Żaropył — sterowanie i ekrany
+
+Aktualizować przy każdej zmianie wejścia, HUD lub ekranu startowego.
+Wersja EN: `CONTROLS_SCREENS_EN.md`.
+
+## Ekran startowy (telefon)
+Jeden ekran: tytuł, 3 karty trybu (Kampania / Endless / Wolna gra),
+podsumowanie wyboru, wielkie Graj, „Więcej opcji” (misje, plansze,
+seed, kod ducha, przeciwnik), Intro/Historia/Zasady. Mapa lenna
+widoczna nad szufladą. Desktop zachowuje zakładki i pełne panele.
+
+## Kamera
+Przeciąganie przesuwa (bezwładność), szczypanie przybliża, skręt
+dwoma palcami obraca planszę, **podwójne stuknięcie** przybliża do
+palca albo wraca. Q/E obraca, kółko zoom do kursora, kompas i ⌂
+cała mapa, przyciski ⟲⟳/−/+.
+
+## Budowanie
+Wybierz narzędzie: duch malowanego budynku na dobrym polu, auto-droga
+do składu rysowana przed zakupem, znak ✓/!/✗ i powód w pasku.
+Jedno stuknięcie w dobre pole stawia; przeciąganie za ducha przesuwa
+go nad palcem; ⟳ Inne pokazuje kolejne dobre miejsce; ↩ Cofnij cofa
+ostatnie zamówienie. Droga: stuknięcie wytycza trasę samo,
+przeciąganie maluje ręcznie.
+
+## Mgła i minimapa
+Czarna ziemia = nieodkryta, przyciemniona = pamięć, jasna =
+zasięg wzroku; własne budynki i ludzie zawsze na jasno. Stuknięcie
+w mgłę opisuje nieodkryty teren i podpowiada zwiad (kasztelan albo
+wojsko, rozkaz ➜ Idź). Budowanie na nieodkrytej ziemi odrzuca
+powód w pasku stawiania. Minimapa (panel Cel) pokazuje procent
+odkrycia, mgłę w trzech stanach i ramkę kamery; stuknięcie
+przenosi kamerę.
+
+## Cele dotyku i panele
+Przyciski min. 44 px, akcje i pasek stawiania 50–54 px. Panele:
+Cel / Wojsko / Więcej (Logistyka, Brama z kartami odkryć i kodeksem,
+Rywal, Kronika, Zasady). Lektor 🎙 i język EN/PL w sterowaniu.
+
+Aktualizacja 31.12.2026: szczegóły misji w menu pokazują świat za
+bramą (od misji 4), a Zbrojownia z karty odkrycia pojawia się
+w katalogu budowy z oznaczeniem ✦.
+
+Aktualizacja 31.12.2026 (test na telefonie): wybór karty trybu
+(Kampania/Endless/Wolna gra) zawsze wygrywa z zapisem — wielki
+przycisk gra wybrany tryb, a „Kontynuuj zapis” pokazuje się jako
+drugi przycisk; bez wyboru karty wielki przycisk kontynuuje zapis.
+Znacznik kolejki budowy ⏳ jest w środku przycisku Buduj.
+
+Aktualizacja 31.12.2026 (ostrość i kamera): budynki, podwórka, propy i kryształy wypiekają się z supersamplingiem rosnącym z zoomem (ss do 3,5), DPR telefonu 1,75, a przy zbliżeniu (zoom ≥1,5) boost do 2,25 — malowane sprite'y bez zmian, tylko render w wyższej rozdzielczości; przy przycinkach adaptacja schodzi z DPR jak dotąd. Przyciski kamery schowane pod jednym ⌖ (rozwija ⟲⟳−⌂+, zwija się po 5 s). Nad wolnym tragarzem ikona potrzeby zamiast dymka myśli: 🧺 czeka na robotę, 💧/🍞 brak wody/żywności.
+
+Aktualizacja 31.12.2026 (menu w grze): przycisk ☰ Menu jest zawsze
+widoczny w pasku gry (telefon: obok pauzy i tempa; desktop: w rzędzie
+sterowania), a Esc otwiera je z klawiatury. Menu pauzuje grę i daje:
+wróć do gry, zmianę trybu (Kampania/Endless/Wolna gra — menu główne
+z wybranym trybem, bieżąca gra czeka pod „Wróć do gry”), restart
+misji (dwustopniowe potwierdzenie), zapis i wyjście do menu głównego
+(autosave + „Kontynuuj zapis”) oraz ustawienia: tempo 1×/2×/3×,
+efekty, suwak muzyki, lektor i język, a także panele, kronikę i zasady.
+
+Aktualizacja 31.12.2026 (start na osadzie + język z linku): po
+stuknięciu Graj (misja, wolna gra, endless, kontynuacja zapisu,
+restart) kamera pokazuje osadę — kadr ustawia się od razu i
+powtarza po ułożeniu layoutu, dopóki gracz nie ruszy kamery;
+plansza nie zostaje czarna/pusta przy żywym HUD (repaint po
+resize i po odzyskaniu kontekstu canvasu). Link z `?lang=en`
+startuje po angielsku jako **Emberdust: Tharune Colony**, link
+z `?lang=pl` po polsku jako **Żaropył — Lenno Tharune**; wybór
+z linku zapisuje się na urządzeniu.
+
+Aktualizacja 31.12.2026 (kompas, pages19): stuknięcie kompasu
+(⌂/Home) pokazuje całą mapę w poprawnym kadrze od razu, także po
+obrocie planszy o 45°/90°/… — wcześniej kotwica obrotu przesuwała
+policzony kadr i dopiero drugie stuknięcie kadrowało idealnie.
+Fit wybiera kąt spośród najbliższej orientacji kardynalnej i ±45°
+od niej, więc po obrocie o 180° plansza nie obraca się z powrotem
+do północy. Ręczny obrót (⟲⟳, Q/E, skręt palcami) dalej trzyma
+punkt świata pod środkiem ekranu.
