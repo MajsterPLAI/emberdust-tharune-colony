@@ -365,12 +365,17 @@ function optionLock(o){
 function applyDecision(key,option){
   if(!CAMP.decisions) CAMP.decisions={};
   if(!CAMP.rep) CAMP.rep={senior:0,gildia:0,lud:0,talu:0};
+  /* jeden wybór = jeden skutek: ponowne zastosowanie tej samej
+     decyzji (dwuklik, drugie stuknięcie w ten sam przycisk)
+     nie dokłada reputacji drugi raz */
+  if(CAMP.decisions[key]) return false;
   CAMP.decisions[key]=option.id;
   if(option.rep) Object.keys(option.rep).forEach(function(f){
     CAMP.rep[f]=(CAMP.rep[f]||0)+option.rep[f];
   });
   _modsCache=null;
   campSave();
+  return true;
 }
 /* oczekująca decyzja przeżywa przeładowanie strony: modal wydarzenia
    w trakcie misji i decyzja po misji zapisują się w kampanii
@@ -470,14 +475,23 @@ function decisionOptionsHTML(key,def){
   }).join('');
 }
 function wireDecisionButtons(root,onChosen){
+  /* świeże opcje = świeży wybór (ten sam kontener wraca w kolejnych
+     misjach, więc flaga poprzedniego wyboru nie może go blokować) */
+  delete root.dataset.decisionTaken;
   root.querySelectorAll('[data-decision]').forEach(function(b){
     b.addEventListener('click',function(){
+      /* jedno stuknięcie rozstrzyga: po wyborze wszystkie opcje
+         gasną, a drugie stuknięcie (też w odłączony już węzeł
+         po przerysowaniu panelu) nie wywołuje skutków ponownie */
+      if(root.dataset.decisionTaken) return;
       var key=b.dataset.decision;
       var def=DECISIONS[key]||MISSION_EVENTS[key.replace(/^ev-/,'')];
       var o=null;
       def.options.forEach(function(x){ if(x.id===b.dataset.option) o=x; });
       if(!o||optionLock(o)) return;
-      applyDecision(key,o);
+      if(!applyDecision(key,o)) return;
+      root.dataset.decisionTaken='1';
+      root.querySelectorAll('[data-decision]').forEach(function(x){ x.disabled=true; });
       if(onChosen) onChosen(key,o);
     });
   });

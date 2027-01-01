@@ -307,7 +307,11 @@ function refreshWorldTrainBtn(){
   if(exp&&!document.getElementById('puzzleBox')){
     var div=document.createElement('div');
     div.id='puzzleBox'; div.className='puzzleBox';
-    exp.appendChild(div);
+    /* zagadka jest celem głównym misji 11-20, więc stoi na górze
+       karty Bramy (zaraz pod nagłówkiem), a nie na jej końcu za
+       ekspedycjami, odkryciami i echem — na telefonie była wtedy
+       ~1800 px pod krawędzią szuflady i wyglądała na uciętą */
+    exp.insertBefore(div,exp.children[1]||null);
   }
   var goalCard=document.querySelector('#side .card[data-panel="cel"]');
   if(goalCard&&!document.getElementById('btnPuzzleOpen')){
@@ -317,7 +321,15 @@ function refreshWorldTrainBtn(){
     btn.addEventListener('click',function(){
       if(window.__showSideTab) window.__showSideTab('wiecej','brama');
       if(window.__openSideDrawer) window.__openSideDrawer();
+      /* cała zagadka i wszystkie odpowiedzi na ekranie telefonu:
+         szuflada rozwija się do wysokiej, a panel zagadki sam
+         przewija się pod nagłówek szuflady */
+      document.body.classList.add('side-tall');
       renderPuzzle();
+      requestAnimationFrame(function(){
+        var box=document.getElementById('puzzleBox');
+        if(box&&box.scrollIntoView) box.scrollIntoView({block:'start'});
+      });
     });
     goalCard.appendChild(btn);
   }

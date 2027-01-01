@@ -81,7 +81,68 @@ function startMission(i,showBrief){
   if(showBrief&&S.started&&!S.over&&typeof showMissionBriefing==='function')
     showMissionBriefing(m);
 }
-function drawMapPreview(canvas,sc){
+/* Cache podglądów plansz: podgląd zależy tylko od scenariusza, a
+   buildSelectors() wołane jest przy ładowaniu (kilka razy, moduły
+   15/25/26), przy każdym kliku selektora i po misji — wcześniej
+   każde wywołanie regenerowało teren wszystkich 20 plansz
+   (genTerrain ×20) i ustawiało terrainDirty, nawet w zakładce
+   kampanii, gdzie siatka plansz jest ukryta. Na telefonie to był
+   zacinający się start menu i przycinka przy zmianie opcji.
+   Teraz: podgląd rysujemy raz na planszę do canvasu 128×92
+   i kopiujemy drawImage, a w zakładce kampanii w ogóle go nie
+   rysujemy (panel wolnej gry jest wtedy ukryty; po przełączeniu
+   na wolną grę buildSelectors rysuje podglądy z cache'u). */
+var _mapPreviewCache={};
+/* Pierwsze otwarcie wolnej gry generuje podglądy progresywnie:
+   kilka od razu (widoczny rząd kart), reszta w porcjach między
+   klatkami — stuknięcie karty trybu nie zamraża telefonu na
+   czas 20 generatorów terenu. Zadania dla kart usuniętych
+   z DOM (przebudowa siatki) są pomijane, a po starcie gry
+   kolejka czeka do następnego otwarcia menu. */
+var _previewJobs=[], _previewTimer=0;
+function queueMapPreview(canvas,sc,id){
+  if(id&&_mapPreviewCache[id]){
+    canvas.getContext('2d').drawImage(_mapPreviewCache[id],0,0);
+    return;
+  }
+  var g=canvas.getContext('2d');
+  g.fillStyle='#241610'; g.fillRect(0,0,canvas.width,canvas.height);
+  _previewJobs.push({canvas:canvas,sc:sc,id:id});
+}
+function schedulePreviewJobs(){
+  if(_previewTimer||!_previewJobs.length) return;
+  var run=function(){ _previewTimer=0; processPreviewJobs(4); schedulePreviewJobs(); };
+  _previewTimer=(typeof requestIdleCallback==='function')
+    ? requestIdleCallback(run,{timeout:120})
+    : setTimeout(run,30);
+}
+function processPreviewJobs(budget){
+  var start=document.getElementById('ovStart');
+  if(start&&start.hidden) return; /* gra ruszyła: podglądy poczekają */
+  while(budget>0&&_previewJobs.length){
+    var job=_previewJobs.shift();
+    if(job.canvas.isConnected===false) continue;
+    drawMapPreview(job.canvas,job.sc,job.id);
+    budget--;
+  }
+}
+function drawMapPreview(canvas,sc,id){
+  if(id&&_mapPreviewCache[id]){
+    canvas.getContext('2d').drawImage(_mapPreviewCache[id],0,0);
+    return;
+  }
+  var target=canvas;
+  if(id){
+    target=document.createElement('canvas');
+    target.width=canvas.width; target.height=canvas.height;
+  }
+  drawMapPreviewFresh(target,sc);
+  if(id){
+    _mapPreviewCache[id]=target;
+    canvas.getContext('2d').drawImage(target,0,0);
+  }
+}
+function drawMapPreviewFresh(canvas,sc){
   /* podgląd planszy z prawdziwego generatora terenu: skała, popielisko,
      złoża żaropyłu i droga startowa; stan gry wraca po rysowaniu */
   var saved={rock:rock,spiceAmt:spiceAmt,spiceMax:spiceMax,SPICE_START:SPICE_START,
@@ -270,8 +331,13 @@ function buildSelectors(){
       chosenScenario=id; chosenMission=null; buildSelectors();
     });
     grid.appendChild(card);
-    drawMapPreview(card.querySelector('canvas'),sc);
+    /* podgląd tylko, gdy panel wolnej gry jest widoczny: w zakładce
+       kampanii siatka jest ukryta, a generowanie 20 terenów przy
+       każdym buildSelectors() zacinało menu na telefonie */
+    if(startTab==='free') queueMapPreview(card.querySelector('canvas'),sc,id);
   });
+  /* pierwsze podglądy od razu, reszta progresywnie między klatkami */
+  if(startTab==='free'){ processPreviewJobs(6); schedulePreviewJobs(); }
   function row(elId,registry,chosen,setter){
     var el=document.getElementById(elId); el.innerHTML='';
     Object.keys(registry).forEach(function(id){
@@ -504,6 +570,17 @@ function loadAutosave(){
      z pustymi kartami zamiast undefined w panelu Bramy */
   if(!Array.isArray(S.discoveries)) S.discoveries=[];
   S.discoveries=S.discoveries.filter(function(id){ return typeof id==='string'; });
+  /* endless/duch z zapisu: uszkodzone pola nie mogą wysadzić panelu
+     ani tempa ducha (NaN w porównaniu postępu) */
+  if(S.endless){
+    if(!Array.isArray(S.endless.dirs)) S.endless.dirs=[];
+    if(!Array.isArray(S.endless.factions)) S.endless.factions=[];
+    if(!(S.endless.stage>=1)||!isFinite(S.endless.stage)) S.endless.stage=1;
+    if(typeof S.endless.seed!=='string'||!S.endless.seed) S.endless.seed='tharune-7';
+    var _gh=S.endless.ghost;
+    if(_gh&&(!( _gh.stage>=1)||!isFinite(_gh.spice)||!isFinite(_gh.t)||
+       _gh.spice<0||_gh.t<0)) S.endless.ghost=null;
+  }
   if(typeof S.biome!=='string') S.biome=null;
   if(typeof S.gateCharge!=='number'||!isFinite(S.gateCharge)) S.gateCharge=0;
   ['missionDone','storySeen','connRoads'].forEach(function(k){
@@ -752,6 +829,7 @@ function frontierMissionIdx(){
   return CAMPAIGN.length-1;
 }
 function openStartMenu(wasPaused){
+  if(typeof hideTooltip==='function') hideTooltip();
   /* menu proponuje front kampanii, nie ostatnio powtarzaną misję:
      po powtórce misji 1 przy zapisie na misji 11 menu znów
      proponowało misję 1 (gra od zera 31.12) */
@@ -817,6 +895,7 @@ function syncPauseMenu(){
   rb.innerHTML='↻ Zacznij od nowa';
 }
 function openPauseMenu(){
+  if(typeof hideTooltip==='function') hideTooltip();
   if(!S.started||S.over){ openStartMenu(); return; }
   pauseWasPaused=!!S.paused;
   S.paused=true;
@@ -942,7 +1021,11 @@ document.querySelectorAll('.echoPads button').forEach(function(b){
   b.addEventListener('click',function(){ echoTap(+b.dataset.echo); });
 });
 document.getElementById('btnPlay').addEventListener('click',function(){
-  chosenMission=null; startGame(false);
+  /* „Graj” w wolnej grze to zawsze nowa gra: wcześniej ta sama
+     konfiguracja po cichu wznawiała bieżącą rozgrywkę (budynki,
+     zasoby i czas przechodziły na „nowy” start). Powrót do gry
+     ma własne przyciski: „Wróć do gry” i „Kontynuuj zapis”. */
+  chosenMission=null; startGame(false,true);
 });
 document.getElementById('btnTutorial').addEventListener('click',function(){
   chosenMission=null; startGame(true);

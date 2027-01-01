@@ -231,6 +231,7 @@ function updateTooltip(p,t,pointerType){
 /* telefon: budowa zwijana do arkusza pod przyciskiem Buduj; wybór
    narzędzia sam zamyka arkusz, żeby mapa znów była cała widoczna */
 function setBuildOpen(open){
+  if(open&&typeof hideTooltip==='function') hideTooltip();
   if(open) document.body.classList.remove('side-open','side-tall');
   document.body.classList.toggle('build-open',!!open);
   var t=document.getElementById('buildToggle');
@@ -265,6 +266,7 @@ function setBuildOpen(open){
     if(edge) edge.setAttribute('aria-expanded',open?'true':'false');
   }
   function openSide(){
+    if(typeof hideTooltip==='function') hideTooltip();
     document.body.classList.add('side-open');
     document.body.classList.remove('ctrl-open','build-open');
     var bt=document.getElementById('buildToggle');
@@ -517,6 +519,8 @@ TOOL_ORDER.forEach(function(t){
   if(!HINTS[t]) HINTS[t]='<b>'+DEFS[t].name+':</b> '+DEFS[t].desc+'. Na skale przy drodze do składu.';
 });
 function setTool(tool){
+  /* zmiana narzędzia = zmiana stanu: dymek starego pola znika */
+  if(typeof hideTooltip==='function') hideTooltip();
   if(tool&&!toolAvailable(tool)){
     hintFlash('<b>'+DEFS[tool].name+'</b> nie należy do tego scenariusza — rdzeń lenna to 12 narzędzi.');
     tool=null;
@@ -712,7 +716,10 @@ function refreshGoalChip(goal){
 var el={};
 ['rWater','rWaterSub','waterFill','rSpice','rSpiceSub','spiceFill','rFood','rFoodSub','foodFill',
  'rPop','rPopSub','rNoise','rNoiseSub','noiseFill','tasks','banner','selName','selBody',
- 'resWater','resFood','resNoise','rStone','rStoneSub','logiInfo','milInfo','rivalTitle','rivalInfo','rivalFill','rivalMind','rivalBtns','goalLab'].forEach(function(id){el[id]=document.getElementById(id);});
+ 'resWater','resFood','resNoise','rStone','rStoneSub','logiInfo','milInfo','rivalTitle','rivalInfo','rivalFill','rivalMind','rivalBtns','goalLab','ghostChip'].forEach(function(id){el[id]=document.getElementById(id);});
+if(el.ghostChip) el.ghostChip.addEventListener('click',function(){
+  if(window.__openSideDrawer) window.__openSideDrawer();
+});
 var trendHist=[], prevSpiceHud=0;
 /* bilans zasobów: próbki z ostatnich ~50 s gry (nie pauzy ani menu),
    żeby HUD mówił nie tylko „ile jest”, ale „czy nadążamy i na jak długo” */
@@ -983,7 +990,21 @@ function updateHUD(){
         ? (spiceRate>0.8?(' · danina '+fmtEta((S.goal-S.spice)/spiceRate))
           : (S.flags.firstSpice?' · ⚠ dostawy stoją':''))
         : '');
-  setHudText(el.rSpiceSub,tributeReadyTxt+rivalHud);
+  /* duch rywala widoczny na mapie jako chip pod celem, nie tylko
+     w panelu Więcej → Rywal (3 stuknięcia) i nie w podpisie zasobu,
+     bo .res .sub jest ukryte w CSS — wyścig ma być czytelny w grze */
+  var ghostHud='';
+  if(S.endless&&typeof endlessGhostSpice==='function'&&S.endless.ghost){
+    var ghostNow=Math.floor(endlessGhostSpice());
+    var ghostDiff=Math.floor(S.spice)-ghostNow;
+    ghostHud='👻 duch '+ghostNow+(ghostDiff>0?' · prowadzisz o '+ghostDiff
+      :(ghostDiff<0?' · duch prowadzi o '+(-ghostDiff):' · remis z duchem'));
+  }
+  setHudText(el.rSpiceSub,tributeReadyTxt+rivalHud+(ghostHud?' · '+ghostHud:''));
+  if(el.ghostChip){
+    if(ghostHud){ setHudText(el.ghostChip,ghostHud); el.ghostChip.hidden=false; }
+    else el.ghostChip.hidden=true;
+  }
   setHudText(el.rFood,Math.floor(S.food)+'/'+foodCap()+trendArrow('food',2));
   setHudWidth(el.foodFill,clamp(S.food/foodCap()*100,0,100));
   setHudText(el.rFoodSub,S.food<=0?'⚠ głód — praca '+Math.round(workFactor()*100)+'%, wojsko wolniejsze, brak leczenia':
@@ -1014,10 +1035,18 @@ function updateHUD(){
   var whB=firstBuilding('warehouse');
   if(S.worm.state==='hunt'){ banner='⚠ RYJOWIEC POLUJE — uciekajcie na skałę!'; alarmKey='worm'; alarmAt=[S.worm.x,S.worm.y]; }
   else if(S.worm.state==='stir'){ banner='⚠ Popielisko drży od wschodu — ryjowiec się budzi · hałas '+Math.round(S.noise)+'% · ucisz zbieraczy!'; amber=true; alarmKey='wormStir'; alarmAt=[S.worm.x,S.worm.y]; }
-  else if(S.raiders.length){ banner='⚠ BANICI W KOLONII — bronią się składy!'; alarmKey='raiders'; alarmAt=[S.raiders[0].x,S.raiders[0].y]; }
+  else if(S.raiders.length){ banner='⚠ BANICI ('+S.raiders.length+') W KOLONII — ⚔ Do broni w pasku akcji!'; alarmKey='raiders';
+    alarmAt=(typeof fogExplored!=='function'||fogExplored(S.raiders[0].x,S.raiders[0].y))
+      ?[S.raiders[0].x,S.raiders[0].y]:(whB?[whB.x+0.5,whB.y+0.5]:null); }
   else if(S.water<=0&&!S.over){ banner='⚠ BRAK WODY — lenno wyschnie za '+Math.ceil(S.thirst)+' s'; alarmKey='water'; alarmAt=whB?[whB.x+0.5,whB.y+0.5]:null; }
+  else if(S.food<=0&&S.started&&!S.over){ banner='🍞 BRAK ŻYWNOŚCI — praca '+Math.round(workFactor()*100)+'%, wojsko wolniejsze, brak leczenia'; alarmKey='food';
+    var ghB=firstBuilding('greenhouse'); alarmAt=ghB?[ghB.x+0.5,ghB.y+0.5]:(whB?[whB.x+0.5,whB.y+0.5]:null); }
   else if(S.warnBanner&&S.t<S.warnBanner.until){ banner=S.warnBanner.txt; amber=true; alarmKey='warn'; alarmAt=S.warnBanner.at; }
   else if(S.alarm){ banner='🔔 Dzwon alarmowy — tragarze schowani'; amber=true; alarmAt=whB?[whB.x+0.5,whB.y+0.5]:null; }
+  /* drugi kryzys nie znika pod pierwszym: głód i brak wody dokładają
+     się do banera najazdu/ryjowca, żeby jeden rzut oka wystarczył */
+  if(banner&&alarmKey!=='food'&&S.food<=0&&S.started&&!S.over) banner+=' · 🍞 głód';
+  if(banner&&alarmKey!=='water'&&S.water<=0&&!S.over) banner+=' · 💧 brak wody';
   S.alarmTarget=alarmAt;
   if(el.banner._key!==alarmKey){
     var freshCrisis=alarmKey&&el.banner._key!==alarmKey;
@@ -1054,6 +1083,7 @@ function updateHUD(){
       var costs={raid:40,stir:30,tribute:rivalTributeCost(),feast:20};
       el.rivalBtns.querySelectorAll('button').forEach(function(b){
         b.disabled=S.rival.influence<costs[b.dataset.act]||
+          (b.dataset.act==='raid'&&!S.raidsOn)||
           (b.dataset.act==='tribute'&&((S.rival.tributeCd||0)>0||(S.rival.convoyT||0)>0));
         if(b.dataset.act==='tribute'){
           var tbTxt=(S.rival.convoyT>0)
@@ -1091,7 +1121,16 @@ function updateHUD(){
     var baHtml=S.alarm?'🔔 Odwołaj<small>alarm B</small>':'🔔 Dzwon<small>alarm B</small>';
     if(ba._html!==baHtml){ ba._html=baHtml; ba.innerHTML=baHtml; } }
   var bp2=document.getElementById('btnAttackPing');
-  if(bp2) bp2.classList.toggle('alert',S.raiders.length>0||S.worm.state==='hunt');
+  if(bp2){ bp2.classList.toggle('alert',S.raiders.length>0||S.worm.state==='hunt');
+    /* przycisk mówi, co zrobi jedno stuknięcie: w najazdzie broni,
+       przy ryjowcu pokazuje bestię, poza kryzysem wraca do ataku */
+    var bpHtml=S.raiders.length?'⚔ Do broni<small>wojsko → banici</small>'
+      :((S.worm.state==='hunt'||S.worm.state==='stir')?'◉ Ryjowiec<small>kamera V</small>'
+      :'⚠ Atak<small>kamera V</small>');
+    if(bp2._html!==bpHtml){ bp2._html=bpHtml; bp2.innerHTML=bpHtml;
+      bp2.title=S.raiders.length?'Do broni: całe wojsko atakuje banitów przy składzie (jedno stuknięcie)'
+        :'Skocz kamerą do ostatniego ataku (V)';
+      bp2.setAttribute('aria-label',S.raiders.length?'Do broni — wojsko atakuje banitów':'Skocz kamerą do ataku'); } }
   var bi=document.getElementById('btnIdle');
   if(bi){ var idleN2=S.porters.filter(function(pp){return pp.phase==='idle'&&!pp.job;}).length;
     var biHtml='🧺 Wolny'+(idleN2?' ('+idleN2+')':'')+'<small>tragarz I</small>';

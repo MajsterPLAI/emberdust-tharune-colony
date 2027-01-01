@@ -37,6 +37,14 @@ var PERF_MOBILE = (window.matchMedia&&matchMedia('(pointer:coarse)').matches)||
   (navigator.connection&&navigator.connection.saveData);
 if(PERF_MOBILE) dprCap=1.75; /* było 1,5: canvas był rozciągany przez przeglądarkę i cała plansza miękka */
 var PERF_STATS={fps:0,drawMs:0,frames:0,lastReport:0,fogBakes:0,fogMs:0};
+/* Tryb termiczny telefonu: 0 = pełna jakość, 1 = oszczędzanie.
+   Włącza się dopiero przy trwale długim rysowaniu (>14 ms, ta sama
+   granica co zejście do ~32 FPS w pętli) i zdejmuje tylko rzeczy
+   dekoracyjne: pełnoekranową winietę atmosfery, połowę cząstek
+   i połowę odświeżeń HUD. Malowane sprite'y, symulacja i lektor
+   bez zmian. Powrót do 0 przy rysowaniu <9 ms (histereza w pętli,
+   bez oscylacji); obniżony wcześniej DPR nie wraca w górę. */
+var PERF_TIER=0;
 /* Ostrość przy zbliżeniu: malowane sprite'y mają 480–640 px, czyli więcej
    niż budynek zajmuje na ekranie telefonu nawet przy dużym zoomie —
    miękkość brała się z wypieków kompozytów ograniczonych do ss=1,5

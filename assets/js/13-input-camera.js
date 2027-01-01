@@ -22,10 +22,31 @@ function rotUV(x,y){
   var dx=x-MAP_CX, dy=y-MAP_CY;
   return [dx*_rotC-dy*_rotS, dx*_rotS+dy*_rotC];
 }
-function viewDepth(x,y){ var uv=rotUV(x,y); return uv[0]+uv[1]; }
+/* viewDepth/iso liczą u/v w zmiennych lokalnych, bez tablicy
+   z rotUV: rysunek woła je dla każdego bytu, propa i kafla
+   w każdej klatce, a dwie tablice na wywołanie to dziesiątki
+   tysięcy alokacji na sekundę i praca dla GC telefonu w środku
+   rysowania. Te same wzory co rotUV, wynik co do bitu ten sam.
+   isoInto pisze do reużywanego punktu wywołującego (inView,
+   prostokąty mgły) — zero alokacji, gdy wynik nie musi żyć. */
+function viewDepth(x,y){
+  rotTrig();
+  var dx=x-MAP_CX, dy=y-MAP_CY;
+  var u=dx*_rotC-dy*_rotS, v=dx*_rotS+dy*_rotC;
+  return u+v;
+}
 function iso(x,y){
-  var uv=rotUV(x,y);
-  return [OX+(uv[0]-uv[1])*TW/2, OY+(uv[0]+uv[1])*TH/2];
+  rotTrig();
+  var dx=x-MAP_CX, dy=y-MAP_CY;
+  var u=dx*_rotC-dy*_rotS, v=dx*_rotS+dy*_rotC;
+  return [OX+(u-v)*TW/2, OY+(u+v)*TH/2];
+}
+function isoInto(x,y,out){
+  rotTrig();
+  var dx=x-MAP_CX, dy=y-MAP_CY;
+  var u=dx*_rotC-dy*_rotS, v=dx*_rotS+dy*_rotC;
+  out[0]=OX+(u-v)*TW/2; out[1]=OY+(u+v)*TH/2;
+  return out;
 }
 function screenToBase(mx,my){ return [(mx-cam.tx)/cam.zoom,(my-cam.ty)/cam.zoom]; }
 function pickTileFloat(mx,my){
@@ -88,15 +109,30 @@ function camSafeCenter(){
   var r=camSafeRect();
   return [r.x+r.w/2,r.y+r.h/2];
 }
+/* zoomMin() jest wołane co klatkę (sprężyna zooma w updateCam),
+   a wynik zależy tylko od ćwiartki obrotu, rozmiaru planszy
+   i bezpiecznego prostokąta — cache na kluczu z tych wartości
+   zdejmuje trzy bboxy i alokacje z każdej klatki telefonu.
+   Zmiana chipa/paska zmienia safe.w/h, więc klucz sam się
+   unieważnia; obrót przez granicę ćwiartki też. */
+var _fitZoomKey='',_fitZoomVal=0;
 function wholeMapFitZoom(){
-  var north=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
-  var safe=camSafeRect(), best=0;
-  [north,north+Math.PI/4,north-Math.PI/4].forEach(function(angle){
-    var bb=mapBBoxAt(angle);
+  /* baza = najbliższa orientacja kardynalna (0°/90°/180°/270°),
+     nie zawsze północ: po obrocie planszy o 180° fit ma zostać
+     w tej ćwiartce, a nie obracać planszy z powrotem o 225° */
+  var baseIdx=Math.round(cam.tAngle/(Math.PI/2));
+  var safe=camSafeRect();
+  var key=baseIdx+'|'+GW+'x'+GH+'|'+TW+'|'+TH+'|'+OX+'|'+OY+
+    '|'+safe.w+'x'+safe.h;
+  if(_fitZoomKey===key) return _fitZoomVal;
+  var base=baseIdx*(Math.PI/2), best=0;
+  for(var k=-1;k<=1;k++){
+    var bb=mapBBoxAt(base+k*Math.PI/4);
     var z=Math.min(safe.w/Math.max(1,bb.maxX-bb.minX),
       safe.h/Math.max(1,bb.maxY-bb.minY));
     if(z>best) best=z;
-  });
+  }
+  _fitZoomKey=key; _fitZoomVal=best;
   return best;
 }
 function zoomMin(){
@@ -107,20 +143,28 @@ function zoomMin(){
   return clamp(fit*0.92,0.12,0.38);
 }
 function mapBBoxAt(angle){
-  var saved=cam.angle; cam.angle=angle;
   /* ciasny bbox samej planszy (kafle -0,5..GW-0,5), nie pustej
      otoczki: przy „całej mapie” każdy procent zoomu ma znaczenie,
-     zwłaszcza na pionowym telefonie. Góra dostaje zapas na dachy. */
-  var pts=[iso(-0.5,-0.5),iso(GW-0.5,-0.5),iso(-0.5,GH-0.5),iso(GW-0.5,GH-0.5)];
-  cam.angle=saved;
-  var bb={minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9};
-  pts.forEach(function(pt){
-    if(pt[0]<bb.minX)bb.minX=pt[0]; if(pt[0]>bb.maxX)bb.maxX=pt[0];
-    if(pt[1]<bb.minY)bb.minY=pt[1]; if(pt[1]>bb.maxY)bb.maxY=pt[1];
-  });
-  bb.minX-=TW*0.55; bb.maxX+=TW*0.55;
-  bb.minY-=TW*1.15; bb.maxY+=TW*0.45;
-  return bb;
+     zwłaszcza na pionowym telefonie. Góra dostaje zapas na dachy.
+     Liczony analitycznie z rzutu izometrycznego (u−v i u+v to
+     funkcje liniowe dx/dy, ekstrema na końcach przedziałów),
+     bez tablic narożników i bez podmieniania cam.angle —
+     clampCam() woła to przy każdym ruchu kamery. Wynik zgodny
+     z dawnym liczeniem narożników co do 1e-6 (harness, kąty co
+     5°, plansze 48×34…76×58). Pivot obrotu MAP_CX/MAP_CY jest
+     stały także po chunkach endless, więc przedziały dx/dy
+     nie są symetryczne przy większej mapie. */
+  var c=Math.cos(angle), s=Math.sin(angle);
+  var dx0=-0.5-MAP_CX, dx1=GW-0.5-MAP_CX;
+  var dy0=-0.5-MAP_CY, dy1=GH-0.5-MAP_CY;
+  var a=c-s, b=-(s+c);   /* u−v = a·dx + b·dy */
+  var d=c+s, e=c-s;      /* u+v = d·dx + e·dy */
+  var pMin=(a>=0?a*dx0:a*dx1)+(b>=0?b*dy0:b*dy1);
+  var pMax=(a>=0?a*dx1:a*dx0)+(b>=0?b*dy1:b*dy0);
+  var qMin=(d>=0?d*dx0:d*dx1)+(e>=0?e*dy0:e*dy1);
+  var qMax=(d>=0?d*dx1:d*dx0)+(e>=0?e*dy1:e*dy0);
+  return {minX:OX+pMin*TW/2-TW*0.55, maxX:OX+pMax*TW/2+TW*0.55,
+          minY:OY+qMin*TH/2-TW*1.15, maxY:OY+qMax*TH/2+TW*0.45};
 }
 function clampCam(){
   cam.tz=clamp(cam.tz,zoomMin(),zoomMax());
@@ -140,22 +184,64 @@ function zoomAt(mx,my,factor){
   cam.tty=my-before[1]*cam.tz;
   clampCam();
 }
+/* Programowy cel kamery (camFit, centerCam) jest już policzony dla
+   docelowego kąta, zooma i środka. Kotwica obrotu w updateCam()
+   (punkt świata spod środka ekranu zostaje pod środkiem) służy
+   obrotowi ręcznemu (⟲⟳, Q/E, skręt palcami), gdzie cel przesuwu
+   się nie zmienia. Przy camFit zmieniają się wszystkie naraz, więc
+   kotwica dopisywała swój przesuw do ttx/tty i psuła kadr:
+   pierwsze stuknięcie kompasu po obrocie o 45° lądowało przesunięte
+   o 74–121 px (plansza węższa, przycięta z boku), a dopiero drugie
+   — gdy kąt już się ustalił i kotwica nie działała — kadrowało
+   idealnie (diagnoza liczbowa, runda pages19). Blokada trzyma cel
+   do ustalenia sprężyn; ręczny obrót/pan/zoom zmienia cel i sam
+   ją zdejmuje, więc sterowanie gracza działa jak dawniej. */
+var _camTargetLock=null;
+function camLockTarget(){
+  _camTargetLock={angle:cam.tAngle,tx:cam.ttx,ty:cam.tty,tz:cam.tz};
+}
+function camTargetLockActive(){
+  if(!_camTargetLock) return false;
+  if(Math.abs(cam.tAngle-_camTargetLock.angle)>1e-6||
+     Math.abs(cam.ttx-_camTargetLock.tx)>0.6||
+     Math.abs(cam.tty-_camTargetLock.ty)>0.6||
+     Math.abs(cam.tz-_camTargetLock.tz)>1e-6){
+    _camTargetLock=null; return false; /* gracz przejął kamerę */
+  }
+  if(Math.abs(cam.tAngle-cam.angle)<0.0004&&
+     Math.abs(cam.tz-cam.zoom)<0.0004){
+    _camTargetLock=null; return false; /* sprężyny ustalone */
+  }
+  return true;
+}
 function camFit(){
   /* Cała plansza w kadrze (⌂ / Home / kompas). Na pionowym
-     telefonie romb 48×34 ustawiony „na północ” wypełnia szerokość,
+     telefonie romb 48×34 ustawiony kardynalnie wypełnia szerokość,
      ale zajmuje tylko wąski pas wysokości i wygląda jak znaczek
-     w czarnej mgle. Dlatego wybieramy spośród północy i ±45°
-     ten kąt, który daje największy zoom przy zachowaniu CAŁEJ
-     planszy w kadrze; kompas pokazuje obrót igłą. Na szerokim
-     ekranie wygrywa północ, jak dotąd. */
-  var north=Math.round(cam.tAngle/(Math.PI*2))*Math.PI*2;
+     w czarnej mgle. Dlatego wybieramy spośród najbliższej
+     orientacji kardynalnej i ±45° od niej ten kąt, który daje
+     największy zoom przy zachowaniu CAŁEJ planszy w kadrze;
+     kompas pokazuje obrót igłą. Na szerokim ekranie wygrywa
+     orientacja kardynalna, jak dotąd północ przy starcie. */
+  /* stuknięcie kompasu tuż po zmianie UI (postawienie budynku,
+     chip celu zmienił wysokość) nie może kadrować na cache'u
+     safe-recta sprzed zmiany — plansza lądowała wtedy mała
+     w środku pustego tła i dopiero drugie stuknięcie pomagało.
+     camHome() czyści ten cache od dawna; camFit() też musi. */
+  _safeRectCache=null;
+  var base=Math.round(cam.tAngle/(Math.PI/2))*(Math.PI/2);
   var safe=camSafeRect(), best=null;
-  [north,north+Math.PI/4,north-Math.PI/4].forEach(function(angle){
+  [base,base+Math.PI/4,base-Math.PI/4].forEach(function(angle){
     var bb=mapBBoxAt(angle);
     var bw=Math.max(1,bb.maxX-bb.minX), bh=Math.max(1,bb.maxY-bb.minY);
     var z=Math.min(safe.w*0.985/bw,safe.h*0.97/bh);
-    /* północ ma małą premię: obracamy tylko, gdy zysk jest realny */
-    var score=z*(angle===north?1.04:1);
+    /* orientacja kardynalna ma małą premię: obracamy tylko, gdy
+       zysk jest realny. Przy równym zoomie (np. 45° i 135° dają
+       ten sam bbox) wygrywa kąt bliższy bieżącemu — plansza nie
+       obraca się o zbędne 90° tylko dlatego, że kandydat był
+       wcześniej na liście. */
+    var score=z*(angle===base?1.04:1)*
+      (1-0.002*Math.abs(angle-cam.tAngle)/(Math.PI/4));
     if(!best||score>best.score) best={angle:angle,bb:bb,zoom:z,score:score};
   });
   cam.tAngle=best.angle;
@@ -164,6 +250,7 @@ function camFit(){
   cam.tty=safe.y+safe.h/2-(best.bb.minY+best.bb.maxY)/2*cam.tz;
   cam.velX=0; cam.velY=0; cam.rotVel=0;
   clampCam();
+  camLockTarget(); /* kotwica obrotu nie rusza policzonego kadru */
 }
 /* start mobilny: arkusz zajmuje dół ekranu, więc kamera menu pokazuje
    osadę w widocznym pasku mapy nad arkuszem, nie pusty horyzont.
@@ -547,7 +634,8 @@ function updateCam(dt){
     (dragState.mode==='pinch'||(dragState.mode==='maybePan'&&dragState.moved));
   /* kotwica obrotu: punkt świata pod środkiem ekranu przed zmianą
      kąta ma zostać pod środkiem po obrocie (⟲⟳, kompas, Q/E) */
-  var anchorWorld=(!direct&&Math.abs(cam.tAngle-cam.angle)>0.0004)
+  var anchorWorld=(!direct&&Math.abs(cam.tAngle-cam.angle)>0.0004&&
+    !camTargetLockActive())
     ? pickTileFloat(STAGE_W/2,STAGE_H/2) : null;
   var anchorTx=cam.tx, anchorTy=cam.ty, anchorAngle=cam.angle;
   if(direct){
@@ -676,8 +764,8 @@ function ghostCandidates(tool,near){
     if(distF){
       roughAuto=1e9;
       adjacentTiles(x,y).forEach(function(t){
-        if(inMap(t[0],t[1])&&distF[t[1]][t[0]]<roughAuto)
-          roughAuto=distF[t[1]][t[0]];
+        if(inMap(t[0],t[1])&&distF[t[1]*GW+t[0]]<roughAuto)
+          roughAuto=distF[t[1]*GW+t[0]];
       });
       /* wstępny odsiew: miejsce poza zasięgiem auto-drogi nie jest
          „dobrym miejscem”, nawet jeśli sam plac 2×2 jest wolny */
@@ -738,7 +826,26 @@ function ghostCandidates(tool,near){
     var validated=[];
     for(var vi=0;vi<scored.length&&validated.length<28;vi++){
       var cand0=scored[vi];
-      var plan=planAutoRoad(cand0.x,cand0.y);
+      /* Szybka walidacja na wspólnym polu odległości: rekonstrukcja
+         trasy z wyłączeniem footprintu kandydata. Gdy się uda,
+         długość jest optymalna także przy wyłączeniu (wspólne pole
+         jest relaksacją, a trasa osiąga jego odległość bez wchodzenia
+         na footprint). Pełny BFS z wyłączeniem liczymy tylko, gdy
+         rekonstrukcja się nie uda (trasa wspólna szła przez przyszły
+         budynek) — dawniej 28 pełnych BFS przycinało wybór budynku
+         na telefonie. Wynik walidacji identyczny. */
+      var plan=null;
+      if(distF){
+        var excl=[cand0.x,cand0.y], bestT=null, bd=1e9;
+        adjacentTiles(cand0.x,cand0.y).forEach(function(t){
+          if(!roadableTile(t[0],t[1],excl)) return;
+          var td=distF[t[1]*GW+t[0]];
+          if(td<bd){ bd=td; bestT=t; }
+        });
+        if(bestT&&bd<=AUTO_ROAD_MAX)
+          plan=bd===0?[]:planFromField(distF,bestT[0],bestT[1],excl);
+      }
+      if(!plan) plan=planAutoRoad(cand0.x,cand0.y);
       if(!plan) continue;
       cand0.autoLen=plan.length;
       cand0.score+=(plan.length-cand0.roughAuto)*1.35;
@@ -870,6 +977,13 @@ function refreshHint(){
    albo długie dotknięcie — plansza zostaje czysta */
 var tipState={x:0,y:0,tile:null,since:0,shown:false,alt:false,longPress:false};
 function hideTooltip(){ document.getElementById('tooltip').hidden=true; tipState.shown=false; }
+/* dymek nie przeżywa dotknięcia innego elementu niż plansza:
+   menu ☰, szuflada, pasek budowy i przyciski kamery chowają go
+   od razu (pages27 — wcześniej wracał po zamknięciu menu).
+   Stuknięcie planszy chowa go w obsłudze canvasu poniżej. */
+document.addEventListener('pointerdown',function(e){
+  if(e.target!==cv) hideTooltip();
+},true);
 function noteHover(p,t,pointerType){
   var key=t?t[0]+','+t[1]:'';
   if(key!==tipState.key||dist(p[0],p[1],tipState.x,tipState.y)>26){
@@ -1046,8 +1160,7 @@ cv.addEventListener('pointerup',function(e){
   if(tipState.longPress){ tipState.longPress=false; return; }
   if(ds.mode==='pinch'||ds.button===2) return;
   if(ds.mode==='box'){
-    boxMode=false;
-    var bb=document.getElementById('btnBoxSel'); if(bb)bb.classList.remove('on');
+    boxMode=false; /* ramka tylko Shift+przeciąganie; przycisku ramki nie ma */
     var x0=Math.min(ds.sx,ds.cx||p[0]),x1=Math.max(ds.sx,ds.cx||p[0]);
     var y0=Math.min(ds.sy,ds.cy||p[1]),y1=Math.max(ds.sy,ds.cy||p[1]);
     if(x1-x0<10&&y1-y0<10){ /* Shift+klik: dodaj żołnierza do wyboru */
@@ -1450,7 +1563,12 @@ document.getElementById('btnStoryEventLater').addEventListener('click',function(
 document.getElementById('storyChip').addEventListener('click',openStoryEvent);
 document.getElementById('btnAlarm').addEventListener('click',toggleAlarm);
 document.getElementById('btnIdle').addEventListener('click',findIdlePorter);
-document.getElementById('btnAttackPing').addEventListener('click',jumpToAttack);
+document.getElementById('btnAttackPing').addEventListener('click',function(){
+  /* w trakcie najazdu przycisk broni jednym stuknięciem (⚔ Do broni),
+     poza najazdem prowadzi kamerę do ostatniego ataku jak dawniej */
+  if(S&&S.raiders&&S.raiders.length&&typeof defendColony==='function') defendColony();
+  else jumpToAttack();
+});
 document.getElementById('btnHeroSel').addEventListener('click',function(){
   var h=heroUnit();
   if(h){ selectSoldiers([h],false); centerCam(h.x,h.y); hintFlash('★ Ser Radomir zaznaczony.'); }

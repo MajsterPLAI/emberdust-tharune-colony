@@ -29,6 +29,7 @@ function fogVisible(x,y){
 function fogExploredPct(){
   return Math.round(100*fogExploredCount/(GW*GH));
 }
+var _fogRows=[0.32,0.52,0.70,0.86,1.0]; /* stałe wiersze próbki, nie tablica na wywołanie */
 function fogCoversSprite(cx,halfW,topY,botY){
   /* Czy mgła leży pod którąkolwiek częścią sylwetki sprite'a.
      Sprite stoi pionowo: jego wierzchołek leży ekranowo nad kaflami
@@ -43,9 +44,8 @@ function fogCoversSprite(cx,halfW,topY,botY){
      połowę jasnego kafla przy granicy wzroku. */
   if(!fogVisibleArr) return false;
   rotTrig();
-  var rows=[0.32,0.52,0.70,0.86,1.0];
-  for(var ri=0;ri<rows.length;ri++){
-    var f=rows[ri], sy=botY+(topY-botY)*f;
+  for(var ri=0;ri<_fogRows.length;ri++){
+    var f=_fogRows[ri], sy=botY+(topY-botY)*f;
     var hw=halfW*(1-0.42*f)+TW*0.14;
     for(var ci=-2;ci<=2;ci++){
       var sx=cx+ci*0.5*hw;
@@ -58,27 +58,37 @@ function fogCoversSprite(cx,halfW,topY,botY){
   }
   return false;
 }
+var _fogCoverPt=[0,0]; /* reużywany punkt rzutu: test mgły nie alokuje */
 function fogBuildingCovered(type,bx,by){
   /* geometria jak w drawBuildingSprite/drawBuildingFull, żeby test
-     trzymał się prawdziwego prostokąta malowanego sprite'a */
-  var cx=bx+0.5, cy=by+0.5, c=iso(cx,cy);
+     trzymał się prawdziwego prostokąta malowanego sprite'a.
+     Szerokość rzutu footprintu z czterech narożników liczona
+     w zmiennych lokalnych: wcześniej tablica narożników, dwa
+     .map i Math.max.apply na każdy budynek w każdej klatce. */
+  var cx=bx+0.5, cy=by+0.5;
+  isoInto(cx,cy,_fogCoverPt);
+  var centerX=_fogCoverPt[0], centerY=_fogCoverPt[1];
   var img=(typeof SPRITES!=='undefined'&&SPRITES)?SPRITES[type]:null;
   var aspect=(img&&img.naturalWidth>0)?img.naturalHeight/img.naturalWidth:0.95;
-  var corners=[[cx-1,cy-1],[cx+1,cy-1],[cx+1,cy+1],[cx-1,cy+1]].map(function(p){ return iso(p[0],p[1]); });
-  var xs=corners.map(function(p){ return p[0]; });
-  var projW=Math.max.apply(null,xs)-Math.min.apply(null,xs);
+  var minX=1e18, maxX=-1e18;
+  for(var ci=0;ci<4;ci++){
+    isoInto(cx+((ci===1||ci===2)?1:-1),cy+(ci>=2?1:-1),_fogCoverPt);
+    if(_fogCoverPt[0]<minX)minX=_fogCoverPt[0];
+    if(_fogCoverPt[0]>maxX)maxX=_fogCoverPt[0];
+  }
+  var projW=maxX-minX;
   var rotK=0.72+0.28*clamp(projW/(2*TW),0.7,1.15);
   var profileK=0.80+0.20*Math.abs(Math.cos(cam.angle));
   var w=TW*((typeof SPRITE_W!=='undefined'&&SPRITE_W[type])||2.55)*rotK*profileK*depthK(cx,cy);
-  var h=w*aspect, baseY=c[1]+TW*0.54;
+  var h=w*aspect, baseY=centerY+TW*0.54;
   /* +0,45 TW nad dach: proporzec, ikona przestoju i początek dymu
      też mają być jasne, nie przygaszone mgłą zza budynku */
-  return fogCoversSprite(c[0],w/2,baseY-h-TW*0.45,baseY);
+  return fogCoversSprite(centerX,w/2,baseY-h-TW*0.45,baseY);
 }
 function fogUnitCovered(x,y,heightTW){
-  var c=iso(x,y);
+  isoInto(x,y,_fogCoverPt);
   /* +0,26 TW nad głowę: ikona potrzeby/poziomu kasztelana */
-  return fogCoversSprite(c[0],TW*0.34,c[1]-TW*(heightTW+0.26),c[1]+TW*0.12);
+  return fogCoversSprite(_fogCoverPt[0],TW*0.34,_fogCoverPt[1]-TW*(heightTW+0.26),_fogCoverPt[1]+TW*0.12);
 }
 function fogStamp(arr,cx,cy,r,val){
   var x0=Math.max(0,Math.floor(cx-r)), x1=Math.min(GW-1,Math.ceil(cx+r));

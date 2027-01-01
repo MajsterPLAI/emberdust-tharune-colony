@@ -306,7 +306,10 @@ function updateEconomy(dt){
     S.respawn[i]-=dt;
     if(S.respawn[i]<=0){
       S.respawn.splice(i,1);
-      var h=firstBuilding('house');
+      /* następca przychodzi zawsze: z chaty, a bez chaty ze składu —
+         dawniej rozbiórka ostatniej chaty w trakcie odliczania
+         kasowała następcę po cichu i lenno traciło tragarza na stałe */
+      var h=firstBuilding('house')||firstBuilding('warehouse');
       if(h){ spawnPorter(h.x+0.5,h.y+2); log('Nowy tragarz dołączył do lenna.'); }
     }
   }
