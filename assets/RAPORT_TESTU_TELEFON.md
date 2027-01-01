@@ -725,3 +725,49 @@ fontami w sandboxie), overflow 0 px. Wersja plików `pages27`
 we wszystkich 33 linkach CSS/JS. FPS, nagrzewanie, gesty i audio
 na fizycznym telefonie Mar nadal niepotwierdzone. Nic nie
 publikowano na zewnątrz.
+
+## Runda pages28 (2027-01-01, emulator/harness — NIE fizyczny telefon Mar)
+
+Zakres: kadrowanie planszy w pionie + licznik EN. Oba tematy
+sprawdzono przed zmianą kodu:
+
+- **Kadrowanie startu (390×844, misja 1 i wolna gra): problem
+  nie występuje, kamery nie zmieniono.** Canvas 382×686 px
+  (98% szerokości, 81% wysokości ekranu), kąt kamery 0° (nie
+  ukośnie), zoom ~3,0, bbox całej planszy 1684×884 px (kadr
+  na osadzie, plansza wypełnia ekran), rdzeń osady 209×146 px
+  na x 90–299, y 359–513, skład w (250, 467); chip celu kończy
+  się na 141 px, pasek stawiania zaczyna na 723 px — HUD i dock
+  nie zasłaniają centrum lenna ani ducha budynku. Kadr całej
+  planszy po stuknięciu kompasu: obrót 45° celowy (większy zoom
+  rombu 48×34 w pionie), plansza 365×269 px = 94% szerokości,
+  osada widoczna pod chipem i nad dockiem.
+- **Liczniki EN: oba były po polsku, naprawione.** Przed:
+  „⚔ Campaign: misje 0/20 · gwiazdki 0/60 · addresses bram:
+  1/20” oraz „👥 Gracze: 1 234 · wizyty: 56 789” (liczby
+  podstawione w sondzie, bo sandbox jest offline). Przyczyny:
+  strażnik tłumaczeń nie znał słów „gracze/wizyty” (napis bez
+  polskich znaków wracał przed wzorcami), a fraza „⚔ Kampania”
+  zamieniała się na „⚔ Campaign” przed wzorcem licznika
+  kampanii. Po naprawie: „⚔ Campaign: missions 0/20 · stars
+  0/60 · gate addresses: 1/20” i „👥 Players: 1 234 · visits:
+  56 789”, także po przełączeniu języka PL→EN w menu; PL bez
+  zmian.
+
+Harness symulacji (bot ekonomii, krok 1/60, `updateHUD()` co
+sekundę gry jak pętla): kampania m1 wygrana w 112 s (40/40),
+m2 w 144 s (50/50), wolna gra standard+AI 320 s bez zawieszenia
+(85/100, 20 budynków), autosave 14 kB → wczytanie digest
+identyczny. Sonda 390×844 prawdziwymi stuknięciami: menu z mapą
+bohaterem, start misji 1 (duch huty na polu 12,10), `✓ Postaw`
+stawia hutę na polu ducha, kompas obraca do kadru całej planszy
+(45°, 365×269 px), menu ☰ otwarte i zamknięte, przeładowanie
+i Kontynuuj wczytuje zapis misji 1, wolna gra, wersja EN w menu
+i rozgrywce (liczniki, „✓ Build”), przełączenie PL→EN.
+Overflow X 0 px, zero błędów konsoli (poza offline fontami
+w sandboxie). Wersja plików `pages28` we wszystkich 33 linkach
+CSS/JS. Obserwacja bez zmiany: przy istniejącym autosave wielki
+przycisk menu pokazuje „Kontynuuj zapis” także w zakładce
+wolnej gry. FPS, nagrzewanie, gesty i audio na fizycznym
+telefonie Mar nadal niepotwierdzone. Nic nie publikowano
+na zewnątrz.

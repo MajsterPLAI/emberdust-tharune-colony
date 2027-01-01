@@ -1202,3 +1202,23 @@ zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
   obrót kamery nie zmienia pola ducha, a pasek odświeża się
   z HUD co najwyżej co 0,5 s. Balans, cele, daniny, sprite'y
   i lektor bez zmian.
+- **Kadrowanie w pionie i liczniki EN (pages28):** kadrowanie
+  startu misji 1 i wolnej gry na 390×844 zweryfikowano pomiarem
+  i nie zmieniono: canvas 382×686 px (98% szerokości i 81%
+  wysokości ekranu), kamera pod kątem 0° przy zoomie ~3,0,
+  rdzeń osady 209×146 px na x 90–299, y 359–513 — pod chipem
+  celu (dół 141 px) i nad paskiem stawiania (góra 723 px),
+  centrum lenna (skład) w punkcie (250, 467), nic nie zasłania
+  budynków startowych ani ducha. Cała plansza pod kompasem
+  (`camFit`) obraca się o 45° celowo, bo romb 48×34 daje wtedy
+  większy zoom: plansza 365×269 px (94% szerokości) zamiast
+  365×192 px kardynalnie. Naprawiono natomiast liczniki menu
+  w wersji EN, które pokazywały polskie napisy: napis wizyt
+  („Gracze/wizyty”) nie ma polskich znaków i strażnik w
+  `trTextInner` zwracał go przed wzorcami tłumaczeń, a licznik
+  kampanii tracił wzorzec, bo fraza „⚔ Kampania” zamieniała się
+  wcześniej na „⚔ Campaign” i EN pokazywało „Campaign: misje …
+  gwiazdki … addresses bram”. Strażnik zna teraz słowa
+  gracze/wizyty/misje/gwiazdki/bram, a wzorzec kampanii łapie
+  formę po zamianie frazy; brak liczby z licznika wizyt („—”)
+  też się tłumaczy. Balans, sprite'y i lektor bez zmian.

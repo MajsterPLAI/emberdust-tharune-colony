@@ -703,3 +703,51 @@ offline fonts in the sandbox), overflow 0 px. Asset version
 `pages27` in all 33 CSS/JS links. FPS, heating, gestures and audio
 on Mar's physical phone still unconfirmed. Nothing published
 externally.
+
+## Round pages28 (2027-01-01, emulator/harness — NOT Mar's physical phone)
+
+Scope: portrait board framing + EN counters. Both checked
+before any code change:
+
+- **Start framing (390×844, mission 1 and free play): the
+  problem does not occur, camera unchanged.** Canvas
+  382×686 px (98% of width, 81% of screen height), camera
+  angle 0° (not diagonal), zoom ~3.0, whole-board bbox
+  1684×884 px (framed on the settlement, board fills the
+  screen), settlement core 209×146 px at x 90–299, y 359–513,
+  warehouse at (250, 467); the goal chip ends at 141 px and
+  the placement bar starts at 723 px — HUD and dock do not
+  cover the colony centre or the build ghost. Whole-board
+  frame after tapping the compass: the 45° rotation is
+  deliberate (larger zoom for the 48×34 diamond in portrait),
+  board 365×269 px = 94% of width, settlement visible below
+  the chip and above the dock.
+- **EN counters: both were in Polish, fixed.** Before:
+  "⚔ Campaign: misje 0/20 · gwiazdki 0/60 · addresses bram:
+  1/20" and "👥 Gracze: 1 234 · wizyty: 56 789" (numbers
+  stubbed in the probe, the sandbox is offline). Causes: the
+  translation guard did not know the words "gracze/wizyty"
+  (a line without Polish diacritics returned before the
+  patterns), and the phrase "⚔ Kampania" became "⚔ Campaign"
+  before the campaign-counter pattern could match. After the
+  fix: "⚔ Campaign: missions 0/20 · stars 0/60 · gate
+  addresses: 1/20" and "👥 Players: 1 234 · visits: 56 789",
+  also after toggling PL→EN in the menu; PL unchanged.
+
+Simulation harness (economy bot, 1/60 step, `updateHUD()` every
+game second like the real loop): campaign m1 won in 112 s
+(40/40), m2 in 144 s (50/50), free play standard+AI 320 s
+without a hang (85/100, 20 buildings), autosave 14 kB → load
+digest identical. Probe 390×844 with real taps: menu with the
+map as hero, mission 1 start (smelter ghost on tile 12,10),
+`✓ Place` builds on the ghost tile, compass rotates to the
+whole-board frame (45°, 365×269 px), ☰ menu opened and
+closed, reload and Continue loads the mission 1 save, free
+play, EN in menu and gameplay (counters, "✓ Build"), PL→EN
+toggle. Overflow X 0 px, zero console errors (apart from
+offline fonts in the sandbox). Asset version `pages28` in all
+33 CSS/JS links. Observation, unchanged: with an existing
+autosave the big menu button shows "Continue saved game" also
+on the free-play tab. FPS, heating, gestures and audio on
+Mar's physical phone still unconfirmed. Nothing published
+externally.

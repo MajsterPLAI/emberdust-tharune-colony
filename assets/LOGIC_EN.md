@@ -538,3 +538,25 @@ stars as before.
   rotation does not change the ghost tile, and the bar
   refreshes with the HUD at most every 0.5 s. Balance, goals,
   tributes, sprites and narrator unchanged.
+- **Portrait framing and EN counters (pages28):** mission 1 and
+  free-play start framing at 390×844 was measured and left
+  unchanged: canvas 382×686 px (98% of screen width, 81% of
+  height), camera angle 0° at zoom ~3.0, settlement core
+  209×146 px at x 90–299, y 359–513 — below the goal chip
+  (bottom 141 px) and above the placement bar (top 723 px),
+  colony centre (warehouse) at (250, 467), nothing covering
+  the starting buildings or the build ghost. The whole-board
+  compass frame (`camFit`) rotates 45° on purpose, because the
+  48×34 diamond then gets a larger zoom: board 365×269 px
+  (94% of width) instead of 365×192 px cardinally. The menu
+  counters in EN were fixed instead — they showed Polish text:
+  the visits line ("Gracze/wizyty") has no Polish diacritics,
+  so the guard in `trTextInner` returned it before the
+  translation patterns, and the campaign counter lost its
+  pattern because the phrase "⚔ Kampania" turned into
+  "⚔ Campaign" first, leaving "Campaign: misje … gwiazdki …
+  addresses bram" in EN. The guard now knows the words
+  gracze/wizyty/misje/gwiazdki/bram, the campaign pattern
+  matches the post-phrase form, and a missing visits number
+  ("—") translates too. Balance, sprites and narrator
+  unchanged.
