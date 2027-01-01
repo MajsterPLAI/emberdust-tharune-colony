@@ -560,6 +560,9 @@ function syncEndlessUI(){
       chosenEndless=b.dataset.endless==='1';
       chosenMission=null;
       syncEndlessUI();
+      /* wielki przycisk i kontynuacja idą za trybem także po
+         przełączeniu endless w „Więcej opcji”, nie tylko kartami */
+      if(typeof syncModeCards==='function') syncModeCards();
     });
   });
   var inp=document.getElementById('seedInput');

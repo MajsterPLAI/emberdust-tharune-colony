@@ -196,6 +196,7 @@ function invalidateRenderCaches(){
       _buildingFullCache.delete(b);
     });
     _buildingFullOrder.length=0;
+    if(typeof _buildingFullPx!=='undefined') _buildingFullPx=0;
   }
   if(typeof _scaledSpriteCache!=='undefined'&&_scaledSpriteCache){
     _scaledSpriteCache.forEach(function(c){

@@ -359,11 +359,13 @@ document.querySelectorAll('#startTabs button').forEach(function(b){
 /* start mobilny: 3 karty trybu + jedno wielkie Graj, reszta pod
    „Więcej opcji”. Karty sterują tym samym stanem co zakładki i
    przełącznik endless — zero drugiej logiki startu. */
-/* test na telefonie 31.12: zapis nie może nadpisywać wyboru trybu —
-   dopóki gracz nie stuknie karty, wielki przycisk kontynuuje zapis;
-   po stuknięciu karty (Endless/Wolna/Kampania) wielki przycisk gra
-   wybrany tryb, a zapis zostaje jako drugi, mniejszy przycisk */
-var modeCardPicked=false;
+/* pages29: etykieta i działanie wielkiego przycisku zawsze idą za
+   wybraną zakładką/trybem, nie za samym istnieniem zapisu. Kampania
+   z zapisem kampanii kontynuuje ten zapis; wolna gra i Endless
+   zawsze startują nową grę w swoim trybie, a kontynuacja ich zapisu
+   zostaje drugim przyciskiem tylko w tej zakładce, której zapis
+   faktycznie wznawia. Każdy tryb ma własny slot autosave, więc
+   start wolnej gry nie kasuje zapisu kampanii. */
 function currentModeCard(){
   if(startTab==='campaign') return 'campaign';
   return (typeof chosenEndless!=='undefined'&&chosenEndless)?'endless':'free';
@@ -375,8 +377,11 @@ function syncModeCards(){
     b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false');
   });
   var sum=document.getElementById('modeSummary'), big=document.getElementById('btnBigPlay');
-  var cont=document.getElementById('btnContinue');
-  var hasSave=cont&&!cont.hidden;
+  /* przycisk kontynuacji pokazuje tylko zapis bieżącego trybu;
+     refreshContinueBtn zwraca ten zapis albo null */
+  var saveHere=(typeof refreshContinueBtn==='function')?refreshContinueBtn():null;
+  var hasSave=!!saveHere;
+  var bigContinues=hasSave&&mode==='campaign';
   if(sum){
     if(mode==='campaign'){
       var m=CAMPAIGN[chosenMissionIdx];
@@ -387,7 +392,9 @@ function syncModeCards(){
       sum.textContent='🗺 '+SCENARIOS[chosenScenario].name+' · '+MODES[chosenMode].name+' · '+OPPONENTS[chosenOpponent].name+' · danina '+SCENARIOS[chosenScenario].goal;
     }
   }
-  document.body.classList.toggle('start-save-secondary',!!(hasSave&&modeCardPicked));
+  /* drugi przycisk kontynuacji tylko tam, gdzie wielki przycisk
+     nie kontynuuje: wolna gra/Endless z własnym zapisem */
+  document.body.classList.toggle('start-save-secondary',!!(hasSave&&!bigContinues));
   /* drugi przycisk „Kontynuuj” zmienia wysokość arkusza: kamera
      menu przekadrowuje osadę w nowy, niższy pasek mapy */
   if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
@@ -395,14 +402,13 @@ function syncModeCards(){
      więc LANG czytamy w czasie wywołania): EN ma „Play”, nie
      polskie „Graj” przeoczone przez słownik przez twardą spację */
   var en=(typeof LANG!=='undefined'&&LANG==='en');
-  if(big) big.innerHTML=(hasSave&&!modeCardPicked)?(en?'▶ &nbsp;Continue saved game':'▶ &nbsp;Kontynuuj zapis')
+  if(big) big.innerHTML=bigContinues?(en?'▶ &nbsp;Continue campaign save':'▶ &nbsp;Kontynuuj zapis kampanii')
     :(mode==='campaign'?('▶ &nbsp;'+(en?'Play — mission ':'Graj — misja ')+(chosenMissionIdx+1))
       :(mode==='endless'?('▶ &nbsp;'+(en?'Play — Endless':'Graj — Endless'))
         :('▶ &nbsp;'+(en?'Play — free play':'Graj — wolna gra'))));
 }
 document.querySelectorAll('#modeCards button').forEach(function(b){
   b.addEventListener('click',function(){
-    modeCardPicked=true;
     var mode=b.dataset.modecard;
     if(mode==='campaign'){ startTab='campaign'; }
     else{
@@ -413,8 +419,10 @@ document.querySelectorAll('#modeCards button').forEach(function(b){
   });
 });
 document.getElementById('btnBigPlay').addEventListener('click',function(){
+  /* działanie dokładnie jak etykieta: kontynuacja tylko w kampanii
+     z zapisem kampanii, w pozostałych trybach nowa gra tego trybu */
   var cont=document.getElementById('btnContinue');
-  if(cont&&!cont.hidden&&!modeCardPicked){ cont.click(); return; }
+  if(currentModeCard()==='campaign'&&cont&&!cont.hidden){ cont.click(); return; }
   if(startTab==='campaign'){
     var sm=document.getElementById('btnStartMission');
     if(sm) sm.click();
@@ -432,14 +440,25 @@ for(var _mi=0;_mi<CAMPAIGN.length;_mi++){
   if(missionUnlocked(_mi)&&!CAMP.done[CAMPAIGN[_mi].id]){ chosenMissionIdx=_mi; break; }
   chosenMissionIdx=_mi;
 }
+/* klucze slotów przed pierwszym buildSelectors(): syncModeCards
+   od razu pyta o zapis bieżącego trybu, żeby wielki przycisk miał
+   dobrą etykietę już przy pierwszym malowaniu menu */
+var AUTOSAVE_KEYS={campaign:'zaropyl-autosave-v4',
+  free:'zaropyl-autosave-free-v4',endless:'zaropyl-autosave-endless-v4'};
+var _autosaveCache={}, _legacyMigratedRaw=null;
 buildSelectors();
 
 /* ---------- autosave: co 10 s na tym urządzeniu ----------
    Zapisuje cały stan lenna (budynki, ludzi, złoża, czas), a referencje
    tragarz->budynek, budowniczy->zamówienie i żołnierz->cel zamienia na
-   indeksy, żeby po wczytaniu wskazywały te same obiekty. Na ekranie
-   startu pojawia się „Kontynuuj zapis”. Nowa gra i koniec gry kasują zapis. */
-var AUTOSAVE_KEY='zaropyl-autosave-v4', autosaveT=0;
+   indeksy, żeby po wczytaniu wskazywały te same obiekty. Każdy tryb
+   (kampania / wolna gra / Endless) ma własny slot: nowa gra kasuje
+   tylko zapis swojego trybu, zapis kampanii przeżywa wolną grę.
+   Stary wspólny slot v4 to dziś slot kampanii; zapis wolnej gry
+   albo Endless znaleziony pod starym kluczem migruje do swojego. */
+var autosaveT=0;
+function saveModeOf(st){ return st.mission?'campaign':(st.endless?'endless':'free'); }
+function currentGameMode(){ return (S&&S.mission)?'campaign':((S&&S.endless)?'endless':'free'); }
 var _lastAutosaveAt=0,_lastAutosaveSig='';
 function autosave(force){
   if(!S||!S.started||S.over) return;
@@ -464,8 +483,15 @@ function autosave(force){
     }
     var skip={selected:1,selSoldiers:1,groups:1,hover:1,tool:1,pendingOrder:1,
       patrolFirst:1,floats:1,parts:1,pulses:1,projectiles:1,storyQueue:1,commandLog:1};
+    /* kamera też jest stanem gry: po wczytaniu gracz wraca na ten
+       sam kadr i obrót planszy, a nie na kąt 0 i środek osady.
+       Rozmiar sceny zapisujemy razem, żeby tx/ty dało się przeskalować
+       na inny ekran (obrót telefonu, pasek przeglądarki). */
     var json=JSON.stringify({v:4,at:Date.now(),spiceAmt:spiceAmt,
-      fog:(typeof serializeFog==='function'?serializeFog():''),S:S},function(k,v){
+      fog:(typeof serializeFog==='function'?serializeFog():''),
+      cam:(typeof cam!=='undefined'&&isFinite(cam.angle)&&isFinite(cam.tx))?
+        {angle:cam.tAngle,tx:cam.tx,ty:cam.ty,zoom:cam.tz,sw:STAGE_W,sh:STAGE_H}:null,
+      S:S},function(k,v){
       if(skip[k]) return undefined;
       if(k==='tut') return {active:false,step:0};
       if(refMap&&v&&typeof v==='object'&&!Array.isArray(this)){
@@ -473,12 +499,15 @@ function autosave(force){
       }
       return v;
     });
-    localStorage.setItem(AUTOSAVE_KEY,json);
+    localStorage.setItem(AUTOSAVE_KEYS[saveModeOf(S)],json);
   }catch(e){ /* brak miejsca / tryb prywatny: gra działa dalej bez zapisu */ }
 }
-function readAutosave(){
+/* cache parsowania per slot (_autosaveCache przy kluczach wyżej):
+   syncModeCards pyta o zapis przy każdym odświeżeniu menu, a JSON
+   zapisu ma ~125 kB — na telefonie nie parsujemy go w kółko,
+   dopóki surowy wpis się nie zmieni */
+function parseAutosaveRaw(raw){
   try{
-    var raw=localStorage.getItem(AUTOSAVE_KEY); if(!raw) return null;
     var d=JSON.parse(raw);
     if(!d||d.v!==4||!d.S||d.S.over||!SCENARIOS[d.S.scenario]||!d.spiceAmt) return null;
     /* uszkodzony albo częściowy zapis nie może wysadzić gry po
@@ -504,31 +533,74 @@ function readAutosave(){
     return d;
   }catch(e){ return null; }
 }
-function clearAutosave(){
-  try{ localStorage.removeItem(AUTOSAVE_KEY); }catch(e){}
+function readAutosaveSlot(mode){
+  var key=AUTOSAVE_KEYS[mode]; if(!key) return null;
+  var raw=null;
+  try{ raw=localStorage.getItem(key); }catch(e){ return null; }
+  if(!raw){ delete _autosaveCache[key]; return null; }
+  var c=_autosaveCache[key];
+  if(c&&c.raw===raw) return c.d;
+  var d=parseAutosaveRaw(raw);
+  /* zapis w slocie innego trybu nie jest zapisem tego trybu:
+     stary wspólny slot mógł trzymać wolną grę pod kluczem kampanii */
+  if(d&&saveModeOf(d.S)!==mode) d=null;
+  _autosaveCache[key]={raw:raw,d:d};
+  return d;
+}
+function migrateLegacyAutosave(){
+  /* zapis sprzed slotów per tryb leży pod kluczem kampanii; jeśli to
+     wolna gra albo Endless, przenieś go do jego slotu raz, zamiast
+     kasować przy starcie kampanii albo pokazywać w złej zakładce */
+  var raw=null;
+  try{ raw=localStorage.getItem(AUTOSAVE_KEYS.campaign); }catch(e){ return; }
+  if(!raw||raw===_legacyMigratedRaw) return;
+  _legacyMigratedRaw=raw;
+  var d=parseAutosaveRaw(raw);
+  if(!d) return;
+  var mode=saveModeOf(d.S);
+  if(mode==='campaign') return;
+  try{
+    if(!localStorage.getItem(AUTOSAVE_KEYS[mode]))
+      localStorage.setItem(AUTOSAVE_KEYS[mode],raw);
+    localStorage.removeItem(AUTOSAVE_KEYS.campaign);
+    delete _autosaveCache[AUTOSAVE_KEYS.campaign];
+  }catch(e){}
+}
+function readAutosave(mode){
+  migrateLegacyAutosave();
+  return readAutosaveSlot(mode||currentModeCard());
+}
+function clearAutosave(mode){
+  /* nowa gra i koniec gry kasują tylko slot swojego trybu */
+  var key=AUTOSAVE_KEYS[mode||currentGameMode()];
+  try{ localStorage.removeItem(key); }catch(e){}
+  delete _autosaveCache[key];
   refreshContinueBtn();
 }
 function refreshContinueBtn(){
-  var b=document.getElementById('btnContinue'); if(!b) return;
+  var b=document.getElementById('btnContinue'); if(!b) return null;
   /* menu otwarte w trakcie gry musi mieć drogę powrotną: „Kontynuuj
      zapis” wtedy znika, więc pokazuje się „Wróć do gry” */
   var back=document.getElementById('btnBackToGame');
   if(back) back.hidden=!(S&&S.started&&!S.over);
-  var d=(S&&S.started&&!S.over)?null:readAutosave();
+  /* kontynuacja tylko dla zapisu wybranej zakładki/trybu: zapis
+     kampanii nie pokazuje się w wolnej grze i odwrotnie */
+  var d=(S&&S.started&&!S.over)?null:readAutosave(currentModeCard());
   if(!d){
     b.hidden=true;
     if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
-    return;
+    return null;
   }
   var mm=Math.floor(d.S.t/60), ss=Math.floor(d.S.t%60);
   b.hidden=false;
   var mSave=d.S.mission?missionById(d.S.mission):null;
-  b.textContent='▶ Kontynuuj zapis'+(mSave?' — misja „'+mSave.title+'”':(d.S.endless?' — ♾ endless etap '+d.S.endless.stage+', seed „'+d.S.endless.seed+'”':''))+' — '+mm+':'+(ss<10?'0':'')+ss+', żaropył '+Math.floor(d.S.spice)+'/'+d.S.goal;
+  b.textContent='▶ Kontynuuj zapis'+(mSave?' — misja „'+mSave.title+'”':(d.S.endless?' — ♾ endless etap '+d.S.endless.stage+', seed „'+d.S.endless.seed+'”':' — wolna gra „'+SCENARIOS[d.S.scenario].name+'”'))+' — '+mm+':'+(ss<10?'0':'')+ss+', żaropył '+Math.floor(d.S.spice)+'/'+d.S.goal;
   /* przycisk kontynuacji podnosi arkusz: kadr osady za nim podąża */
   if(typeof menuCamPreview==='function') menuCamPreview(); /* synchronicznie: arkusz zmienił wysokość teraz, kadr ma być poprawny w tej klatce */
+  return d;
 }
 function loadAutosave(){
-  var d=readAutosave(); if(!d) return false;
+  var d=readAutosave(currentModeCard()); if(!d) return false;
   chosenScenario=d.S.scenario; chosenMode=d.S.mode; chosenOpponent=d.S.opponent;
   chosenMission=d.S.mission||null;
   if(chosenMission) chosenMissionIdx=CAMPAIGN.indexOf(missionById(chosenMission));
@@ -686,8 +758,22 @@ function loadAutosave(){
   document.getElementById('ovStart').hidden=true;
   document.getElementById('ovEnd').hidden=true;
   document.getElementById('goalLab').textContent=S.goal;
-  setTool(null); cam.angle=0; cam.tAngle=0; cam.velX=0; cam.velY=0; cam.rotVel=0;
-  resize(); camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */ updateChronCard(); refreshBuildCatalog();
+  setTool(null); cam.velX=0; cam.velY=0; cam.rotVel=0; cam.zoomVel=0; cam.angleVel=0;
+  resize();
+  /* kadr z zapisu (kąt, przesunięcie, zoom) przeskalowany na bieżący
+     rozmiar sceny; stary zapis bez kamery wraca na osadę jak dotąd */
+  var _sc=d.cam;
+  if(_sc&&isFinite(_sc.angle)&&isFinite(_sc.tx)&&isFinite(_sc.ty)&&
+     isFinite(_sc.zoom)&&_sc.zoom>0&&_sc.sw>0&&_sc.sh>0){
+    cam.angle=cam.tAngle=_sc.angle;
+    cam.zoom=cam.tz=clamp(_sc.zoom,0.2,3);
+    cam.tx=cam.ttx=_sc.tx*(STAGE_W/_sc.sw);
+    cam.ty=cam.tty=_sc.ty*(STAGE_H/_sc.sh);
+  } else {
+    cam.angle=0; cam.tAngle=0;
+    camHomeSoon(); /* kamera na osadzie także po ułożeniu layoutu */
+  }
+  updateChronCard(); refreshBuildCatalog();
   if(typeof renderDiscoveries==='function') renderDiscoveries();
   /* podświetlenia tempa i priorytetów logistyki zgodne z zapisem */
   document.querySelectorAll('.spd').forEach(function(x){
@@ -932,7 +1018,6 @@ document.querySelectorAll('[data-pausemode]').forEach(function(b){
        bieżąca gra czeka pod „Wróć do gry”, dopóki nie wystartujesz
        nowej — start nowej gry zastępuje bieżącą */
     syncChosenFromGame();
-    modeCardPicked=true;
     var mode=b.dataset.pausemode;
     if(mode==='campaign'){ startTab='campaign'; }
     else{
@@ -961,7 +1046,6 @@ document.getElementById('btnPauseExit').addEventListener('click',function(){
      „Kontynuuj zapis”, a bieżąca gra nie jest już „trwająca” */
   autosave(true);
   syncChosenFromGame();
-  modeCardPicked=false;
   document.getElementById('ovPause').hidden=true;
   S.started=false; S.paused=true;
   btnPause.textContent='▶'; btnPause.classList.add('on');

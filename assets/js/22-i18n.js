@@ -130,6 +130,7 @@ var EN_DICT={
 '▶ Graj — Endless':'▶ Play — Endless','▶ Graj — wolna gra':'▶ Play — free play',
 'Graj — Endless':'Play — Endless',
 'Graj — wolna gra':'Play — free play','Kontynuuj zapis':'Continue saved game',
+'Kontynuuj zapis kampanii':'Continue campaign save','Co działa:':'What works:',
 'Odkrycia na ten etap':'Discoveries for this stage','panel More → Gate':'More → Gate panel',
 'Świat za bramą':'World beyond the gate','Świat wodny: Morze Rosy':'Water world: Sea of Dew',
 'Zielony świat: Ogrody Talu':'Green world: Gardens of the Talu','Lodowy świat: Cisza lodu':'Ice world: Silence of Ice',
@@ -1413,7 +1414,7 @@ var EN_PATTERNS=[
  [/Tragarze piją i jedzą jak wszyscy poddani\./g,'Porters drink and eat like all subjects.'],
  [/ktoś stoi na tym placu — najpierw odsuń ludzi i wojsko/g,'someone is standing on this plot — move people and troops away first'],
  [/duch przeskoczył na wolne dobre pole — stuknij (.+) jeszcze raz\./g,'the ghost jumped to a free good tile — tap $1 again.'],
- [/Rozdział ([IVX]+) ·/g,'Chapter $1 ·'],[/Kontynuuj zapis/g,'Continue save'],
+ [/Rozdział ([IVX]+) ·/g,'Chapter $1 ·'],[/Kontynuuj zapis — wolna gra/g,'Continue saved game — free play'],[/Kontynuuj zapis/g,'Continue save'],
  [/Wróć do gry/g,'Back to the game'],
  [/Wczytano autosave lenna\./g,'Colony autosave loaded.'],
  [/🎯 Cel misji zaliczony: (.+)/g,'🎯 Mission goal complete: $1'],
@@ -1559,6 +1560,7 @@ EN_PATTERNS.push(
  [/przejść\) — rozważ drugą drogę albo skład bliżej hut\./g,'passes) — consider a second road or a store closer to the smelters.'],
  [/Priorytet budowy: (.+) będzie następne po bieżącej budowie\./g,'Build priority: $1 will be next after the current build.'],
  [/Wydajność: (\d+) FPS · rysowanie ([\d.,]+) ms · mgła ([\d.,]+) ms\/wypiek · canvas (\d+)×(\d+) · profil (.+)\. Jeśli gra przycina, zgłoś te liczby\./g,'Performance: $1 FPS · draw $2 ms · fog $3 ms/bake · canvas $4×$5 · profile $6. If the game stutters, report these numbers.'],
+ [/Wydajność: pomiar po starcie gry\./g,'Performance: measured once the game starts.'],
  [/⚠ Popielisko drży od wschodu — ryjowiec się budzi · hałas (\d+)%/g,'⚠ The ashlands tremble from the east — the burrower wakes · noise $1%'],
  [/★ Kasztelan poległ — wraca przy składzie za (\d+) s\./g,'★ The castellan has fallen — returns at the store in $1 s.'],
  [/bez drogi — dociągnij drogę do składu/g,'without a road — connect a road to the store'],
@@ -1986,6 +1988,17 @@ function setLang(lang){
   else if(i18nObserver){ i18nObserver.disconnect(); i18nObserver=null; }
 }
 (function(){
+  /* ekran startowy EN był przetłumaczony już przed pierwszym
+     malowaniem (skrypt w index.html): polskie oryginały tych węzłów
+     są źródłem tłumaczenia, inaczej powrót do PL zostawiałby EN */
+  if(window.__preI18nText) window.__preI18nText.forEach(function(pair){
+    i18nTextRec.set(pair[0],{src:pair[1],out:pair[0].nodeValue,lang:'en'});
+  });
+  if(window.__preI18nAttr) window.__preI18nAttr.forEach(function(trip){
+    var rec=i18nAttrRec.get(trip[0]);
+    if(!rec){ rec={}; i18nAttrRec.set(trip[0],rec); }
+    rec[trip[1]]={src:trip[2],out:trip[0].getAttribute(trip[1]),lang:'en'};
+  });
   ['btnLang','btnLangStart'].forEach(function(id){
     var b=document.getElementById(id);
     if(b) b.addEventListener('click',function(){ setLang(LANG==='en'?'pl':'en'); });
