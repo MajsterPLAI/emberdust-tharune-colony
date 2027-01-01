@@ -560,3 +560,42 @@ stars as before.
   matches the post-phrase form, and a missing visits number
   ("—") translates too. Balance, sprites and narrator
   unchanged.
+- **Big start button and save slots (pages29):** the big menu
+  button's label and action follow only the selected tab/mode and
+  that mode's save: Campaign with a campaign save continues it
+  ("Continue campaign save"), Free play and Endless always start
+  a new game of their mode, and their continue is a second button
+  shown only on that tab. Autosave has a separate slot per mode
+  (campaign keeps the old `zaropyl-autosave-v4` key, free play and
+  Endless have their own); a new game and game over clear only
+  their own mode's slot, so starting free play never deletes the
+  campaign save. A pre-slot save found under the campaign key
+  migrates to its mode's slot. Save reads are cached per slot
+  (raw entry), so menu refreshes do not re-parse ~125 kB of JSON
+  on every tab switch. The start language (?lang=en/pl wins over
+  the saved choice) is resolved by a script in `<head>`: the EN
+  document title and static start screen are English from the
+  first paint, and module 22 adopts the Polish node originals, so
+  switching back to PL has no regression. Balance, sprites and
+  narrator unchanged.
+- **First minute and early warnings (pages30):** a 390×844 audit
+  confirmed the menu (map as hero), the first-step chip ("Build
+  a smelter…", not just the tribute), the build ghost and touch
+  targets ≥44 px, but found two gaps. (1) The food warning
+  required a placed smelter: a player ignoring the guided step
+  still saw only the smelter goal at food 12/80, with no word
+  about hunger in ~1 min. The chip now warns about food running
+  out with an ETA and leads to the greenhouse even without a
+  smelter (threshold 24 / 1.75 min so the opening smelter chip
+  does not vanish at once; with a smelter still 34 / 2.5 min),
+  and food warnings outrank the rival race. Water unchanged:
+  banner below 30, crisis chip below 24 with a loop diagnosis.
+  (2) A build objective already queued in sufficient number no
+  longer arms the tool: after "✓ Build" the "smelter under
+  construction" chip and the dock ★ do not invite a second
+  smelter — tapping the chip shows the construction site and
+  the dock recommends the next building (the greenhouse). When
+  the queue does not complete the objective (e.g. 1 of 2
+  cottages), the tool stays for ordering the missing one.
+  Balance, sprites, narrator, save slots and EN counters
+  unchanged.

@@ -41,11 +41,17 @@ Update 2026-12-31: mission details show the world beyond the gate
 (from mission 4); the discovery Armoury appears in the build catalog
 marked ✦ while its card is active.
 
-Update 2026-12-31 (phone test): tapping a mode card
-(Campaign/Endless/Free play) always wins over the save — the big
-button plays the chosen mode and "Continue saved game" shows as a
-second button; with no card tapped the big button continues the
-save. The build-queue badge ⏳ sits inside the Build button.
+Update 2027-01-01 (pages29, game start): the big button always
+matches the selected tab/mode. On Campaign with a campaign save
+it reads "Continue campaign save" and resumes that save; on Free
+play and Endless it always starts a new game of that mode
+("Play — free play" / "Play — Endless"), and continuing that
+mode's save is a second button shown only on its own tab. Each
+mode has its own autosave slot, so starting free play or Endless
+never deletes the campaign save. The EN version (?lang=en or a
+saved EN choice) has the English document title and start-screen
+labels from the first paint, before the JS modules run. The
+build-queue badge ⏳ sits inside the Build button.
 
 Update 2026-12-31 (sharpness and camera): buildings, yards, props and crystals bake with supersampling that grows with zoom (ss up to 3.5), phone DPR 1.75 with a boost to 2.25 when zoomed in (zoom ≥1.5) — painted sprites unchanged, only rendered at higher resolution; adaptive quality still steps DPR down if the game stutters. Camera buttons hide under a single ⌖ (expands ⟲⟳−⌂+, auto-collapses after 5 s). Above an idle porter a need icon replaces the thought bubble: 🧺 waiting for work, 💧/🍞 out of water/food.
 
@@ -79,3 +85,13 @@ orientation and ±45° from it, so after a 180° rotation the board
 no longer spins back to north. Manual rotation (⟲⟳, Q/E,
 two-finger twist) still keeps the world point under the screen
 centre.
+
+Update 2027-01-01 (pages30, first minute): the goal chip warns
+about food running out with an ETA and leads to the greenhouse
+even when the player has not placed a smelter yet (threshold
+24 / 1.75 min without a smelter, 34 / 2.5 min with one), and
+food warnings outrank the rival race. A build objective already
+queued in sufficient number no longer arms the tool: the
+"under construction" chip shows the construction site and the
+dock ★ recommends the next building instead of a second copy
+of the same one.

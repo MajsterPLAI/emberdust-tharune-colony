@@ -41,10 +41,16 @@ Aktualizacja 31.12.2026: szczegóły misji w menu pokazują świat za
 bramą (od misji 4), a Zbrojownia z karty odkrycia pojawia się
 w katalogu budowy z oznaczeniem ✦.
 
-Aktualizacja 31.12.2026 (test na telefonie): wybór karty trybu
-(Kampania/Endless/Wolna gra) zawsze wygrywa z zapisem — wielki
-przycisk gra wybrany tryb, a „Kontynuuj zapis” pokazuje się jako
-drugi przycisk; bez wyboru karty wielki przycisk kontynuuje zapis.
+Aktualizacja 01.01.2027 (pages29, start gry): wielki przycisk
+zawsze odpowiada wybranej zakładce/trybowi. W kampanii z zapisem
+kampanii pokazuje „Kontynuuj zapis kampanii” i wznawia ten zapis;
+w wolnej grze i Endless zawsze startuje nową grę tego trybu
+(„Graj — wolna gra” / „Graj — Endless”), a kontynuacja zapisu
+tego trybu jest drugim przyciskiem tylko w jego zakładce. Każdy
+tryb ma własny slot autosave, więc start wolnej gry ani Endless
+nie kasuje zapisu kampanii. Wersja EN (?lang=en albo zapisany
+wybór EN) ma angielski tytuł dokumentu i etykiety ekranu
+startowego od pierwszego malowania, przed modułami JS.
 Znacznik kolejki budowy ⏳ jest w środku przycisku Buduj.
 
 Aktualizacja 31.12.2026 (ostrość i kamera): budynki, podwórka, propy i kryształy wypiekają się z supersamplingiem rosnącym z zoomem (ss do 3,5), DPR telefonu 1,75, a przy zbliżeniu (zoom ≥1,5) boost do 2,25 — malowane sprite'y bez zmian, tylko render w wyższej rozdzielczości; przy przycinkach adaptacja schodzi z DPR jak dotąd. Przyciski kamery schowane pod jednym ⌖ (rozwija ⟲⟳−⌂+, zwija się po 5 s). Nad wolnym tragarzem ikona potrzeby zamiast dymka myśli: 🧺 czeka na robotę, 💧/🍞 brak wody/żywności.
@@ -76,3 +82,12 @@ Fit wybiera kąt spośród najbliższej orientacji kardynalnej i ±45°
 od niej, więc po obrocie o 180° plansza nie obraca się z powrotem
 do północy. Ręczny obrót (⟲⟳, Q/E, skręt palcami) dalej trzyma
 punkt świata pod środkiem ekranu.
+
+Aktualizacja 01.01.2027 (pages30, pierwsza minuta): chip celu
+ostrzega o kończącej się żywności z ETA i prowadzi do
+oranżerii także, gdy gracz nie postawił jeszcze huty (próg
+24 / 1,75 min bez huty, 34 / 2,5 min z hutą), a ostrzeżenia
+o żywności przebijają wyścig z rywalem. Cel budowy już
+zamówiony w wystarczającej liczbie nie uzbraja narzędzia:
+chip „w budowie” pokazuje plac budowy, a ★ w docku poleca
+następny budynek zamiast drugiej kopii tego samego.

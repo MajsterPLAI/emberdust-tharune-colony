@@ -771,3 +771,98 @@ przycisk menu pokazuje „Kontynuuj zapis” także w zakładce
 wolnej gry. FPS, nagrzewanie, gesty i audio na fizycznym
 telefonie Mar nadal niepotwierdzone. Nic nie publikowano
 na zewnątrz.
+
+## Runda pages29 (2027-01-01, emulator/harness — NIE fizyczny telefon Mar)
+Start gry / pierwsza minuta, 390×844, prawdziwe stuknięcia sondy:
+menu z mapą bohaterem, start misji 1 wielkim przyciskiem, postawienie
+huty (✓ Postaw, fundament), zapis i wyjście do menu — w kampanii
+wielki przycisk „Kontynuuj zapis kampanii”, po przełączeniu na wolną
+grę „Graj — wolna gra” bez kontynuacji kampanii (obserwacja z pages28
+naprawiona). Start nowej wolnej gry nie skasował zapisu kampanii
+(osobne sloty autosave per tryb); wolna gra i Endless mają własną
+kontynuację jako drugi przycisk tylko w swojej zakładce, przełącznik
+Endless w „Więcej opcji” też steruje wielkim przyciskiem. Po
+przeładowaniu „Kontynuuj zapis kampanii” wznawia misję 1 z
+fundamentem huty. EN: menu i rozgrywka po angielsku, po przeładowaniu
+z zapisanym EN pierwszy ekran angielski od razu (EMBERDUST,
+„Continue campaign save”), powrót do PL bez regresji. Overflow X
+0 px, zero błędów konsoli (poza offline fontami w sandboxie). Wersja
+plików `pages29` we wszystkich 33 linkach CSS/JS. FPS, nagrzewanie,
+gesty i audio na fizycznym telefonie Mar nadal niepotwierdzone. Nic
+nie publikowano na zewnątrz, bez wgrywania na GitHub Pages.
+
+## Runda pages30 (2027-01-01, emulator/harness — NIE fizyczny telefon Mar)
+Pierwsza minuta i wczesne ostrzeżenia, 390×844, prawdziwe
+stuknięcia sondy. Audyt przed zmianą: menu z mapą bohaterem,
+start misji 1 wielkim przyciskiem, chip konkretnego pierwszego
+kroku („Zbuduj hutę żaropyłu przy drodze (bez niej nie ma
+daniny)”), czytelny duch huty z paskiem ✓ Postaw / ⟳ Inne /
+✕ Zakończ, cele dotyku ≥44 px (kompas 44, kamera 48, pasek
+stawiania i dock 54). Potwierdzone usterki: (1) w wolnej grze
+po zignorowaniu prowadzonego kroku (tempo 3×) przy żywności
+12/80 chip nadal kazał budować hutę i nie było ostrzeżenia
+o głodzie — ostrzeżenie wymagało postawionej huty; (2) po
+postawieniu huty w misji 1 ★ w docku dalej polecała hutę
+(chip „w budowie” uzbrajał narzędzie), zapraszając do drugiej
+kopii zamiast do oranżerii. Naprawione: ostrzeżenie
+o żywności z ETA działa też bez huty (próg 24 / 1,75 min)
+i przebija wyścig z rywalem; cel budowy zamówiony
+w wystarczającej liczbie nie uzbraja narzędzia, dock poleca
+następny budynek. Retest: misja 1 (✓ Postaw, fundament, dock
+★ oranżeria), zapis i wyjście, przeładowanie i „Kontynuuj
+zapis kampanii” wznawia misję z kolejką budowy, wolna gra bez
+huty pokazuje przy żywności 24/80 chip „Żywność skończy się
+za ~2 min — zbuduj oranżerię…”, stuknięcie chipa otwiera ducha
+oranżerii i ✓ Postaw ją zamawia, EN menu i rozgrywka po
+angielsku (EMBERDUST, chip huty, dock). Overflow X 0 px, zero
+błędów konsoli (poza offline fontami i licznikiem wizyt
+w sandboxie). Wersja plików `pages30` we wszystkich 33 linkach
+CSS/JS. Woda: baner poniżej 30 i chip kryzysowy poniżej 24
+bez zmian — w teście bez budowy woda rosła z wieży rosy, więc
+deficytu wody nie wymuszano. FPS, nagrzewanie, gesty i audio
+na fizycznym telefonie Mar nadal niepotwierdzone. Nic nie
+publikowano na zewnątrz, bez wgrywania na GitHub Pages.
+
+## Późny Endless, obrót kamery, mgła i zapis — 2027-01-01 (pages31)
+
+Widok telefonu 390×844 (headless Chromium, rasteryzacja programowa —
+liczby ms są względne, fizyczny telefon nadal niepotwierdzony).
+Scenariusz: kampania misja 1 (start wielkim przyciskiem, obrót
+kamery, mgła 20% odkrytej, zapis przy tempie 3×, priorytecie wody,
+wyciszonych efektach, wyłączonym lektorze i muzyce 33%),
+przeładowanie i kontynuacja; potem Endless rozbudowany chunkami
+do limitu mapy 104×74 (etap 9, 73 budynki, 48 tragarzy,
+25 żołnierzy, 188 dróg, mgła 44%), obrót przy całej mapie
+i zbliżeniu, zapis i wczytanie po przeładowaniu.
+
+Potwierdzone usterki i naprawy:
+(1) Cache kompozytów budynków trzymał sztywno 16 sztuk, więc
+późna osada (60+ budynków w kadrze) wypiekała kompozyty od nowa
+co klatkę — najmocniejsze przycinki w spoczynku, nie przy obrocie.
+Teraz budżet pikselowy 14 Mpx + odświeżanie LRU przy trafieniu;
+w ustalonym kadrze zero wypieków canvasu na klatkę.
+(2) Kompozyty propów kwantyzowały kąt kamery co ~1,4°, więc
+płynny obrót wypiekał ich komplet niemal co klatkę — teraz ~5°
+i limit 54. Cache przeskalowanych sprite'ów 110 → 200, kryształów
+żaropyłu 340 → 560.
+(3) Skan krawędzi klifów podczas obrotu szedł po całej mapie
+104×74 co klatkę — teraz tylko po kadrowanych kaflach (wypiek
+warstwy nadal obejmuje całą planszę).
+(4) Mgła parsowała klucze wszystkich dróg co odświeżenie —
+lista kafli dróg jest cache'owana do zmiany sieci.
+(5) Zapis nie zachowywał kamery: po wczytaniu kąt wracał do 0
+i kadr na środek osady. Autosave trzyma teraz kąt, przesunięcie
+i zoom (przeskalowane na rozmiar sceny); stare zapisy bez kamery
+wracają na osadę jak dotąd.
+(6) Licznik wydajności przed startem gry pokazywał „0 FPS” —
+teraz „pomiar po starcie gry”.
+
+Warstwy przy obrocie (0°, ~46°, 90°, 180°): mgła trzyma się
+kafli, własne budynki i ludzie jasne nad mgłą pamięci, banita
+w nieodkrytej mgle niewidoczny i poza listą rysowanych bytów.
+Zapis/wczytanie zachowuje: czas, daninę, budynki, ludzi, drogi,
+odkrytą mgłę, etap/seedy/chunki Endless, tempo, priorytet
+logistyki, typ rekruta, efekty, muzykę, lektora i kamerę.
+Wersja plików `pages31` we wszystkich 33 linkach CSS/JS.
+Sprite'y i głos lektora nietknięte. Nic nie publikowano
+na zewnątrz, bez wgrywania na GitHub Pages.

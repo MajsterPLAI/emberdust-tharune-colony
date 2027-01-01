@@ -751,3 +751,100 @@ autosave the big menu button shows "Continue saved game" also
 on the free-play tab. FPS, heating, gestures and audio on
 Mar's physical phone still unconfirmed. Nothing published
 externally.
+
+## Round pages29 (2027-01-01, emulator/harness — NOT Mar's physical phone)
+Game start / first minute, 390×844, real probe taps: menu with the
+map as hero, mission 1 started from the big button, smelter placed
+(✓ Build, foundation), save and exit to the menu — on Campaign the
+big button reads "Continue campaign save", after switching to free
+play it reads "Play — free play" with no campaign continue (the
+pages28 observation fixed). Starting a new free game did not delete
+the campaign save (separate autosave slots per mode); free play and
+Endless have their own continue as a second button only on their
+tab, and the Endless toggle in "More options" also drives the big
+button. After reload, "Continue campaign save" resumes mission 1
+with the smelter foundation. EN: menu and gameplay in English, after
+reload with EN saved the first screen is English right away
+(EMBERDUST, "Continue campaign save"), switching back to PL without
+regression. Overflow X 0 px, zero console errors (apart from offline
+fonts in the sandbox). Asset version `pages29` in all 33 CSS/JS
+links. FPS, heating, gestures and audio on Mar's physical phone
+still unconfirmed. Nothing published externally, no GitHub Pages
+upload.
+
+## Round pages30 (2027-01-01, emulator/harness — NOT Mar's physical phone)
+First minute and early warnings, 390×844, real probe taps.
+Pre-change audit: menu with the map as hero, mission 1 from
+the big button, a concrete first-step chip ("Build an
+emberdust smelter by the road (without it there is no
+tribute)"), a readable smelter ghost with the ✓ Build /
+⟳ Other / ✕ Done bar, touch targets ≥44 px (compass 44,
+camera 48, placement bar and dock 54). Confirmed defects:
+(1) in free play, after ignoring the guided step (3× speed),
+at food 12/80 the chip still demanded a smelter with no hunger
+warning — the warning required a placed smelter; (2) after
+placing the smelter in mission 1 the dock ★ still recommended
+the smelter (the "under construction" chip armed the tool),
+inviting a second copy instead of the greenhouse. Fixed: the
+food warning with ETA works without a smelter too (threshold
+24 / 1.75 min) and outranks the rival race; a build objective
+queued in sufficient number no longer arms the tool and the
+dock recommends the next building. Retest: mission 1
+(✓ Build, foundation, dock ★ greenhouse), save and exit,
+reload and "Continue campaign save" resumes the mission with
+the build queue, free play without a smelter shows at food
+24/80 the chip "Food runs out in ~2 min — build a
+greenhouse…", tapping the chip opens the greenhouse ghost and
+✓ Build orders it, EN menu and gameplay in English
+(EMBERDUST, smelter chip, dock). Overflow X 0 px, zero console
+errors (apart from offline fonts and the visit counter in the
+sandbox). Asset version `pages30` in all 33 CSS/JS links.
+Water: banner below 30 and crisis chip below 24 unchanged —
+with no building, water rose from the dew tower in the test,
+so no water deficit was forced. FPS, heating, gestures and
+audio on Mar's physical phone still unconfirmed. Nothing
+published externally, no GitHub Pages upload.
+
+## Late Endless, camera rotation, fog and save — 2027-01-01 (pages31)
+
+Phone viewport 390×844 (headless Chromium, software rasterisation —
+millisecond figures are relative, a physical phone is still
+unconfirmed). Scenario: campaign mission 1 (big-button start,
+camera rotation, fog at 20% explored, save at 3× speed, water
+priority, muted effects, narrator off, music 33%), reload and
+continue; then Endless grown in chunks to the 104×74 map limit
+(stage 9, 73 buildings, 48 porters, 25 soldiers, 188 roads,
+44% fog), rotation at whole-map and zoomed views, save and load
+after reload.
+
+Confirmed defects and fixes:
+(1) The building-composite cache held a fixed 16 entries, so a
+late colony (60+ buildings in frame) rebaked composites every
+frame — the worst stutter at rest, not while rotating. Now a
+14 Mpx pixel budget plus LRU refresh on hit; zero canvas bakes
+per frame in a settled view.
+(2) Prop composites quantised the camera angle every ~1.4°, so a
+smooth rotation rebaked the whole set almost every frame — now
+~5° and a 54-entry cap. Scaled-sprite cache 110 → 200,
+emberdust-crystal cache 340 → 560.
+(3) The cliff-edge scan during rotation walked the whole
+104×74 map every frame — now only the framed tiles (the baked
+layer still covers the whole board).
+(4) Fog re-parsed every road key on each refresh — the road-tile
+list is cached until the network changes.
+(5) Saves did not keep the camera: loading reset the angle to 0
+and framed the settlement centre. Autosave now stores angle,
+offset and zoom (rescaled to the stage size); older saves
+without a camera still return to the settlement as before.
+(6) The performance counter showed "0 FPS" before game start —
+now "measured once the game starts".
+
+Layers while rotating (0°, ~46°, 90°, 180°): fog stays glued to
+tiles, own buildings and people stay bright above memory fog, a
+raider in unexplored fog is invisible and absent from the draw
+list. Save/load preserves time, tribute, buildings, people,
+roads, explored fog, Endless stage/seed/chunks, speed, logistics
+priority, recruit type, effects, music, narrator and camera.
+Asset version `pages31` in all 33 CSS/JS links. Sprites and the
+narrator voice untouched. Nothing published externally, no
+GitHub Pages upload.
