@@ -38,7 +38,21 @@ percentage. An endless chunk adds new land under fog.
 Campaign unlocks glyph addresses; expeditions (scouts/trade/scholars)
 return with loot, address charge and an event: trade, the Talu ally
 or a threat. Pair synergies by the ring strengthen your chains all
-game long.
+game long. From mission 5 the Gate panel (and a shortcut in the Army
+panel) opens gate raids: a troop squad raids another world and
+returns with loot counted into the tribute, or with wounds and
+losses; the first raid of a mission weighs on reputation, and the
+raided world may send a forewarned retaliation. Raiding can replace
+the economy — it is the player's choice, not a mission requirement.
+The battle plays out on another world's arena in the Gate panel
+(pages37): it fights by itself, assault and retreat orders change
+loot, wounds and fallen, and the player can return to the colony
+and leave the battle to itself. From pages38 arena
+surprises wait beyond the gate: an empty world with no loot and no
+fight, an enemy squad returning behind ours through the gate to
+the colony, an unguarded vault, an ash storm, an ambush, prisoners
+joining the colony and a gate artefact — the event shows on the
+arena and in the journal.
 
 Update 2026-12-31: each mission from 4 has a fixed world, visible on
 the board (ground tint + flora): m4 Sea of Dew, m5 Gardens of the

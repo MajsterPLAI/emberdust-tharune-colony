@@ -41,9 +41,105 @@ Glyph addresses unlock through the campaign; expeditions
 an event — trade, the Talu ally, or a threat. Chain pairs by the
 ring wake the resonance (Gate Caravan, Dew of the Gate, Granary of
 Worlds, Ring Forge, Song of the Talu, Gate Guard) and strengthen
-production chains; the gate never teleports tribute. In endless,
-address charge opens richer chunks and the AI director answers gate
-activation with events and a three-way decision.
+production chains; peaceful expeditions never bring tribute.
+In endless, address charge opens richer chunks and the AI director
+answers gate activation with events and a three-way decision.
+
+### Gate raids (from mission 5, module 27)
+
+The player's choice: **the raiding path can replace the economy**.
+In More → Gate (shortcut also in the Army panel) the player picks a
+world address and a squad of 2/4/6 (strongest soldiers, without the
+castellan). Provisions 3 food + 2 water per soldier, raid about
+95–120 s (70 + defence×2.2), noise +8, home garrison weaker
+meanwhile, gate busy (expeditions and raids exclude each other),
+45 s cooldown after return. World defence = 8 + board tribute/12 +
+alertness (1.2 per earlier raid this game); soldier strength =
+damage×2 + health×0.35 + kills×0.3. Outcome from the strength
+ratio with ±0.25 randomness: triumph (≥1.15, loot ×1.3),
+successful loot (≥0.85, ×1), costly (≥0.6, ×0.55), repelled
+(<0.6, ×0.15). Base loot: emberdust defence×0.9 + 2/soldier
+**straight into the tribute**, food 5, water 4 and stone
+defence/2 per squad. Wounds and deaths follow the outcome (death
+chance 2–22% per soldier), survivors of a looting raid gain a kill
+(veteran/champion ranks), morale +4/0/−6 and −3 per fallen. The
+first raid of a mission changes campaign reputation (Overlord +1
+with loot, People −1, Talu −1), later raids cost morale −2 —
+reputation cannot be farmed. Retaliation: 22% + 10% per earlier
+raid (+12% after a triumph, max 68%), forewarned 40–65 s ahead,
+2–5 bandits against the stores. In free play and endless, raids
+unlock once campaign mission 5 is unlocked. The squad away is a
+snapshot in game state (`S.gateRaid`), so autosave survives it;
+old saves without the fields load clean. Sprites and narrator
+unchanged.
+
+Battle arena (pages37): after sending, the Gate panel shows a
+light arena of another world — a small board, the same painted
+soldier and defender sprites (bandit variants), the gate ring and
+that world's store, no full map. The battle fights by itself in
+the raid tick (0.8 s): the squad comes through the gate, fights
+the defenders by the store and, once the defence is broken (below
+30% defender health), seizes loot up to the full pool. Player
+orders: **assault** (toggleable: faster defence-breaking and
+seizing, but defenders wound harder) and **retreat** (return cut
+to at most 7 s, loot −10%, survivors' wounds ×0.6, no further
+losses). "Back to the colony" hides the arena — the battle fights
+on by itself, "Watch the battle arena" returns. The arena score
+= 0.65×(1 − defence health) + 0.35×loot seized replaces the old
+random strength ratio on return (ratio 0.30 + 1.05×score ± 0.08),
+loot additionally scales with the seized share (0.30 + 0.70×loot),
+and wounds/fallen come straight from the battle: a soldier fallen
+on the arena does not return, damage proportional to lost arena
+health; if nobody survives there is no loot. The arena draws on a
+separate canvas only while visible (20 fps, 10 in thermal mode,
+paused when the tab is hidden, DPR at most 1.5), so it does not
+burden colony rendering. Arena state rides in the save
+(`S.gateRaid.arena`, validated and clamped on load; a damaged or
+missing arena is rebuilt in the raid tick).
+
+Arena surprises (pages38): the event is rolled when the squad is
+sent and revealed after about 3.6 s on the arena (journal, arena
+status, drawing; retreating before the reveal avoids it). No event
+38%. **Empty world 10%**: an arena with no defenders, no store and
+no loot; the squad searches the dead address and returns within
+12 s with no fight and no losses — it costs only provisions and
+time (morale, reputation and its one-shot flag, and gate charge
+unchanged, no retaliation). **Pursuit through the gate 12%**: an
+enemy squad (+2–3 defenders, damage ×1.15) attacks on the arena,
+chases ours to the gate on retreat, and after the return the
+surviving defenders stage a forewarned raid of 2–4 attackers
+coming straight out of the gate ring for the store in about 20 s
+(alarm, crisis banner pointing at the gate, defence by garrison
+and tower as against bandits; it replaces the random retaliation
+and merges with an earlier pending one; if the defence fell to
+the last soldier or nobody returned, there is no pursuit).
+**Unguarded vault 10%**: half the defenders, seizing ×1.55 and
+return loot ×1.45. **Ash storm 10%**: battle pace ×0.62, seizing
+×0.65, return loot ×0.80, ash streaks on the arena. **Ambush 8%**:
++2 defenders closer to the squad, defender damage ×1.35, seizing
+×1.15, return loot ×1.15. **Prisoners/settlers 6%**: 1 porter
+(squad of 4+: 2) joins the colony by the gate when survivors
+return, morale +3. **Gate artefact 6%**: seizing ×1.10, +6
+emberdust from shards, double gate charge, morale +2. The event
+and multipliers ride in the save (`arena.event/eventShown/lootMul/
+defDmgMul/speedMul/settlers`, validated and clamped; an empty
+world with an empty defender list is a valid save). A raid already
+under way in a pages37 save gets no event retroactively
+(`event:'none'`) — it plays out as before the update. Sprites and
+narrator unchanged (the same silhouettes, no new lines).
+
+Render performance (pages37): the set of entities redrawn above
+the fog (covered buildings/people and entities in front of their
+facades) is computed before the first draw pass, so every entity
+draws once — previously the fog cascade drew almost the whole
+colony twice. Building/prop composites and sprite copies use
+stamp-based LRU instead of array shuffling, building composite
+keys are numeric, and fog rectangles plus pose/geometry objects
+are reused — fewer allocations in `draw()`. In thermal mode
+building life uses fewer particles and figures skip the long
+shadow. Composite bake quality `high` and fog (own entities
+bright above it) unchanged; simulation digest identical
+before/after.
 
 ## Discoveries and worlds
 Every mission and endless chunk draws 2–3 discovery cards for that

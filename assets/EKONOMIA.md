@@ -5,8 +5,20 @@ Pełna logika: `LOGIKA_GRY.md`; wersja EN: `ECONOMY_EN.md`.
 
 ## Zasoby
 Woda, żywność, budulec i żaropył (danina). Ludzie piją i jedzą;
-morale steruje tempem pracy. Daninę noszą wyłącznie tragarze po
-drogach — brama ani odkrycia jej nie teleportują.
+morale steruje tempem pracy. Daninę noszą tragarze po drogach;
+od misji 5 żaropył do daniny przywozi też łup z wypraw łupieżczych
+wojska przez wrota (moduł 27) — droga grabieży może zastąpić
+ekonomię, płacąc prowiantem, stratami, czujnością światów,
+reputacją i ryzykiem odwetu. Od pages37 bitwę wyprawy widać na
+arenie innego świata: szturm zagarnia więcej łupu kosztem strat,
+odwrót wraca wcześniej z mniejszym łupem i mniejszymi stratami —
+wynik areny skaluje łup i rany powrotu. Od pages38 arena ma
+niespodzianki: pusty świat (10%) zwraca oddział bez łupu i strat —
+tylko prowiant i czas; pościg przez wrota (12%) sprowadza wrogi
+oddział za naszym do osady (zapowiedziany najazd przy bramie
+i składzie); skarbiec bez straży i zasadzka płacą więcej łupu,
+burza popiołu mniej, jeńcy dołączają jako tragarze, a artefakt
+bramy daje +6 żaropyłu i podwójny ładunek.
 
 ## Łańcuchy produkcji
 - Żaropył: popielisko → huta → skład (danina).
@@ -50,3 +62,13 @@ wojsko +4%; sama karta +4%/+2%, pełen łańcuch broni (z postawioną
 zbrojownią) dokłada +10% szkolenia. Światy misji są stałe (m4 wodny,
 m5 zielony, m6/m8 wulkaniczny, m7 lodowy, m9 połączone: pojemność
 wody +20, żywność dłużej, ciszej, produkcja +3%, morale +3).
+
+## Grabież jako ekonomia (od misji 5)
+Oddział 2/4/6 żołnierzy: prowiant 3 żywności + 2 wody/os., ok.
+95–120 s za bramą, łup bazowy ok. obrona×0,9+2/os. żaropyłu do
+daniny plus żywność, woda i budulec (mnożnik wyniku ×0,15–1,3).
+Przykład: 4 rycerzy przeciw obronie 18 wraca zwykle z ok. 24
+żaropyłu i zapasami — porównywalnie z kilkoma minutami pracy huty,
+ale garnizon jest wtedy słabszy, żołnierze mogą polec (wyszkolenie
+następcy kosztuje żywność), obrony rosną o 1,2 na grabież, a odwet
+banitów jest coraz pewniejszy. Szczegóły: `LOGIKA_GRY.md`.

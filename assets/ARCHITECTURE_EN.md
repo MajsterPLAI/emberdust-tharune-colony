@@ -40,6 +40,14 @@ earlier ones on purpose.
 - 24 gate synergies: resonance pairs, address charge, gate events
 - 25 discoveries: 2–3 cards per mission/chunk, codex, biomes,
   weapon chain, inheritance and world merging (missions 4 and 9)
+- 26 worlds of missions 11–20: buildings, units, riddles, climates,
+  intro films
+- 27 gate raids from mission 5: squad, tribute loot, losses,
+  reputation, world alertness and retaliation; pages37: light
+  battle arena in the Gate panel (separate canvas, assault/retreat
+  orders, result drives loot and losses); pages38: arena surprises
+  (empty world, pursuit through the gate, vault, ash storm, ambush,
+  prisoners, artefact) in raid state and save
 
 ## Rules
 - Load order is the contract; later modules may use earlier ones,

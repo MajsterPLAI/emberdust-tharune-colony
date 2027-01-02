@@ -36,7 +36,19 @@ w mgle.
 Adresy znaków odblokowuje kampania; ekspedycje (zwiad/handel/naukowcy)
 wracają z łupem, ładunkiem adresu i wydarzeniem: handel, sojusznik
 Talu albo zagrożenie. Synergie par przy pierścieniu wzmacniają
-łańcuchy przez całą grę.
+łańcuchy przez całą grę. Od misji 5 panel Bramy (i skrót z panelu
+Wojska) otwiera wyprawy łupieżcze: oddział wojska grabi inny świat
+i wraca z łupem liczonym do daniny albo z ranami i stratami;
+pierwsza wyprawa misji waży na reputacji, a ograbiony świat może
+wysłać zapowiedziany odwet. Grabież może zastąpić ekonomię —
+to decyzja gracza, nie wymóg misji. Bitwę widać na arenie innego
+świata w panelu Bramy (pages37): toczy się sama, rozkazy szturm
+i odwrót zmieniają łup, rany i poległych, a gracz może wrócić do
+osady i zostawić bitwę samą sobie. Od pages38 za wrotami czekają
+niespodzianki areny: pusty świat bez łupu i walki, wrogi oddział
+wracający za naszym przez wrota do osady, skarbiec bez straży,
+burza popiołu, zasadzka, jeńcy dołączający do lenna i artefakt
+bramy — zdarzenie widać na arenie i w dzienniku.
 
 Aktualizacja 31.12.2026: świat każdej misji od 4 jest stały i widoczny
 na planszy (barwa ziemi + flora): m4 Morze Rosy, m5 Ogrody Talu,

@@ -58,6 +58,18 @@ assets/js/                  logika gry, moduły ładowane w kolejności numerów
   25-discoveries.js         ✦ odkrycia 2–3 na misję/chunk, kodeks,
                             biomy światów, łańcuch broni, dziedziczenie
                             i łączenie światów (misja 4 / misja 9)
+  26-worlds-11-20.js        światy misji 11–20: budynki, jednostki,
+                            zagadki, klimaty, filmiki intro
+  27-gate-raids.js          ⚔ wyprawy łupieżcze przez wrota od
+                            misji 5: oddział, łup do daniny, straty,
+                            reputacja, czujność światów i odwet;
+                            pages37: lekka arena bitwy w panelu
+                            Bramy (osobny canvas, rozkazy szturm/
+                            odwrót, wynik wpływa na łup i straty);
+                            pages38: niespodzianki areny (pusty
+                            świat, pościg przez wrota, skarbiec,
+                            burza popiołu, zasadzka, jeńcy,
+                            artefakt) w stanie i zapisie wyprawy
 assets/spr-*.webp, prop-*.webp, tex-*.webp   grafiki
 assets/narrator-v3-*.mp3                     nagrania lektora PL (chronione)
 assets/narrator-en-*.mp3                     nagrania lektora EN tym samym

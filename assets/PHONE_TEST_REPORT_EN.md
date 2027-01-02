@@ -1003,3 +1003,132 @@ physical phone — real FPS, heat, in-hand gestures and audio
 remain unconfirmed. Asset version `pages35` in all 33 CSS/JS
 links. Sprites, narrator and fog unchanged; nothing published
 externally, no GitHub Pages upload.
+
+
+## Round pages36 — gate raids (2027-01-02, entry reconstructed in round pages37)
+
+Scope reconstructed from code and documentation (module
+`assets/js/27-gate-raids.js` plus integrations in modules 07, 12,
+15, 19, 22): from campaign mission 5 (in free game/Endless once
+mission 5 is unlocked) a squad of the 2/4/6 strongest soldiers
+without the castellan raids the world at the chosen address;
+provisions 3 food and 2 water per soldier, one raid at a time,
+conflicts with expeditions, gate cools 45 s after return. World
+defence grows with scenario tribute and post-raid alertness; loot
+(emberdust straight toward the tribute, food, water, stone),
+wounds/fallen, morale, campaign reputation on the first raid of a
+mission and a possible forewarned bandit retaliation. The Army
+panel shortcuts to More → Gate, and the Gate panel shows defence,
+strength, estimated loot, duration and countdowns.
+
+Honestly: no harness or probe results were recorded for round
+pages36 itself, so they cannot be confirmed retroactively and we
+do not invent tests. Raid verification done in round pages37
+(390×844 probe below) covers the pages37 code with the arena.
+Mar's physical phone remains unconfirmed.
+
+## Round pages37 — leaner late-game rendering + raid battle arena (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Rendering: a large Endless state (104×74, 113 buildings, 1655
+roads, 64 porters, 37 soldiers, 16 bandits, fog explored on 7696
+tiles, zoom 1.78) measured with the same CPU harness before and
+after (median of 40 `draw()` frames with forced rasterisation;
+absolute numbers inflated by CPU rasterisation, ratios meaningful
+— a harness, not a physical phone). Main diagnosis: the
+above-fog redraw cascade drew almost the whole colony twice (54
+entities redrawn with only 8 buildings actually fog-covered). The
+redraw set is now computed before the first pass and every entity
+draws once — above the fog in depth order when covered or in
+front of a covered building's facade (own buildings/people stay
+bright above fog, fog still hides terrain and enemies). Plus fog
+rectangle pools, a fixed depth comparator, numeric building
+composite keys and stamp-based LRU (buildings, props, sprite
+copies) instead of array shuffling on every cache hit, reused
+pose/geometry objects, fewer building-life particles and no long
+figure shadow in thermal mode. Composite bakes stay `high`
+quality, sprites and narrator unchanged.
+
+Before → after (median ms/frame, `drawImage`/frame): angle 0°:
+155.4 → 119.0–127.7 ms, 1053 → 740; 45°: 151.1 → 107.8–115.2 ms,
+1170 → 816; 90°: 107.6 → 107.4–117.8 ms, 658 → 653; zoom-out
+0.62: 127.0 → 105.9–110.3 ms, 2165 → 1638. The ms spread is
+shared-CPU harness noise; the `drawImage` drop is deterministic
+(−30%/−30%/−1%/−24%). Simulation digest of 600 ticks of the same
+state identical before and after: `ea018528` — balance, economy,
+speed and rules unchanged.
+
+Raid battle arena (More → Gate panel): sending a squad opens a
+light arena of another world (separate canvas in the panel,
+existing painted soldier/defender sprites, gate ring and that
+world's store, no full map, no new art). The battle fights by
+itself in the raid tick; orders: **assault** (more loot, more
+losses, toggleable) and **retreat** (earlier return within 7 s,
+less loot and fewer losses); "Back to the colony" hides the arena
+while the battle fights on, "Watch the battle arena" returns. The
+arena result (defence broken + loot seized) replaces the old
+random strength ratio: loot scales with the seized share, wounds
+and fallen come straight from the battle (a soldier fallen on the
+arena does not return, retreat softens survivors' wounds). The
+arena draws only while visible (rAF 20 fps, 10 in thermal mode,
+paused when the tab is hidden), so the colony does not pay for
+it. Arena state rides in the save (`S.gateRaid.arena`, validated
+on load; an old save without an arena rebuilds it in the tick).
+
+Tests (390×844 probe, 22/22 PASS): menu with the map as hero and
+the 20-mission campaign, mission 1 (smelter ghost, ✓ Place,
+foundation queued, goal chip), camera rotation with E and a
+compass tap (whole map), save → reload → Continue, old save
+without cam/discoveries/biome/gateCharge, free game and Endless
+start with the smelter ghost, mission 5: Gate panel, squad sent,
+arena open and scrolled into view, assault order, battle through
+to a return with loot (tribute emberdust in stats), second raid:
+retreat (return ≤7 s), save mid-raid → reload → Continue → arena
+and retreat phase survive, retreat completes after reload. Arena
+balance matrix (squad 2/4/6 × defence 12/18/26, assault, retreat):
+stronger squad = higher score (0.43 → 0.81), retreat after ~25 s
+= little loot and almost no losses, assault = full loot sooner at
+the cost of heavier damage. EN smoke (?lang=en: Emberdust:
+Tharune Colony, arena in English with no Polish fragments in the
+new texts). Zero app console errors, overflow X 0 px, no broken
+images. Asset version `pages37` in all 34 CSS/JS links (5 CSS +
+29 JS; new module 27 added one link over pages35). Nothing
+published externally, no GitHub Pages. Real FPS, heat,
+pinch/twist and audio on Mar's physical phone still need his
+check.
+
+## Round pages38 — raid arena surprises (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+The event is rolled when the squad is sent and revealed after about
+3.6 s on the arena (journal, arena status, Gate panel, canvas
+drawing); retreating before the reveal avoids it. Empty world
+(10%): an arena with no defenders, store or loot, return within
+12 s with no fight and no losses — only provisions and time
+(morale, reputation, gate charge and retaliation unchanged, assault
+locked). Pursuit through the gate (12%): an enemy squad attacks on
+the arena (+2–3 defenders), and after the return the surviving
+defenders stage a forewarned raid of 2–4 attackers coming out of
+the gate ring for the store in about 20 s (alarm, crisis banner
+pointing at the gate, garrison defence). Unguarded vault (half the
+defenders, loot ×1.45), ash storm (battle ×0.62, loot ×0.80,
+streaks on the canvas), ambush (+2 defenders, damage ×1.35, loot
+×1.15), prisoners/settlers (1–2 porters join the colony, morale
++3), gate artefact (+6 emberdust, double charge, morale +2); no
+event 38%. The event rides in the raid save; a raid already under
+way in a pages37 save gets no event retroactively. Sprites and
+narrator unchanged, no new buttons.
+
+Tests (Chromium 390×844, forced events, 35/35 PASS): mission 5
+unlocked; empty world (0 defenders, 0 loot, everyone returns,
+morale/reputation/charge/retaliation untouched, journal and arena);
+pursuit (extra defenders, 20 s forewarning, spawn at the gate,
+crisis banner); vault/storm/ambush/prisoners/artefact/no event
+(multipliers, porters, charge); save mid-empty-raid → reload →
+continue → return with no loot; old arena save without event fields
+(event 'none', normal return); retreat before the reveal avoids the
+pursuit; EN (?lang=en: panel, empty-world and pursuit arena and
+journal with no Polish fragments in the new texts — whole-sentence
+EN patterns now run before phrase translation so sentences with
+numbers do not mix languages). Zero page errors. Asset version
+`pages38` in all 34 CSS/JS links. Nothing published externally, no
+GitHub Pages. Real FPS, heating and audio on Mar's physical phone
+still need his check.

@@ -549,8 +549,98 @@ kosztuje 15 wody + 20 żywności, potem brama stygnie 60 s; 10% szans na
 opóźnienie +40 s. Drużyny: **Zwiad** (60 s: odkrywa najbogatsze złoże,
 hałas −18), **Handel** (90 s: +16–28 budulca albo +18–30 żywności),
 **Naukowcy** (110 s: cyklicznie hałas −12% na stałe / praca +15% na 3 min /
-morale +10). **Brama nigdy nie przywozi żaropyłu do daniny** — daninę
-noszą tragarze, to rdzeń gry.
+morale +10). Ekspedycje pokojowe żaropyłu do daniny nie przywożą —
+noszą go tragarze. Wyjątkiem jest grabież wojska (niżej).
+
+### Wyprawy łupieżcze przez wrota (od misji 5, moduł 27)
+
+Decyzja gracza: **droga grabieży może zastąpić ekonomię**. W panelu
+Więcej → Brama (skrót też z panelu Wojska) gracz wybiera adres świata
+i rozmiar oddziału 2/4/6 (najsilniejsi żołnierze, bez kasztelana).
+Prowiant 3 żywności + 2 wody na żołnierza, wyprawa ok. 95–120 s
+(70 + obrona×2,2), hałas +8, garnizon w tym czasie słabszy, brama
+zajęta (ekspedycja i grabież wykluczają się), po powrocie stygnie
+45 s. Obrona świata = 8 + danina planszy/12 + czujność (1,2 za każdą
+poprzednią grabież w tej grze); siła żołnierza = obrażenia×2 +
+zdrowie×0,35 + zabójstwa×0,3. Wynik z losowym ±0,25 stosunku sił:
+triumf (≥1,15, łup ×1,3), udany łup (≥0,85, ×1), kosztowny
+(≥0,6, ×0,55), odparcie (<0,6, ×0,15). Łup bazowy: żaropył
+obrona×0,9 + 2/żołnierza **wprost do daniny**, żywność 5, woda 4
+i budulec obrona/2 na oddział. Rany i polegli zależą od wyniku
+(szansa śmierci 2–22% na żołnierza), ocalali przy łupie zyskują
+zabójstwo (rangi weteran/czempion), morale +4/0/−6 i −3 za
+poległego. Pierwsza wyprawa misji zmienia reputację kampanii
+(Senior +1 przy łupie, Lud −1, Talu −1), kolejne kosztują morale
+−2 — reputacji nie da się farmić. Odwet: szansa 22% + 10% za każdą
+poprzednią grabież (+12% po triumfie, maks. 68%), zapowiedziany
+40–65 s wcześniej, 2–5 banitów na składy. W wolnej grze i endless
+wyprawy otwiera odblokowana misja 5 kampanii. Oddział w drodze jest
+migawką w stanie gry (`S.gateRaid`), więc autosave go przeżywa;
+stary zapis bez pól wraca czysty. Sprite'y i lektor bez zmian.
+
+Arena bitwy (pages37): po wysyłce panel Bramy pokazuje lekką arenę
+innego świata — mała plansza, te same malowane sprite'y żołnierzy
+i obrońców (warianty banitów), pierścień wrót i skład świata, bez
+pełnej mapy. Bitwa toczy się sama w ticku wyprawy (0,8 s):
+oddział wychodzi z wrót, walczy z obrońcami przy składzie i po
+złamaniu obrony (poniżej 30% zdrowia obrońców) zagarnia łup do
+pełnej puli. Rozkazy gracza: **szturm** (przełączalny: szybsze
+łamanie obrony i zagarnianie, ale obrońcy ranią mocniej) oraz
+**odwrót** (powrót skrócony do maks. 7 s, łup −10%, rany ocalałych
+×0,6, dalszych strat nie ma). „Wróć do osady” chowa arenę — bitwa
+idzie dalej sama, wraca się przyciskiem „Oglądaj arenę bitwy”.
+Wynik areny = 0,65×(1 − zdrowie obrony) + 0,35×zagarnięty łup
+zastępuje dawny losowy stosunek sił przy powrocie (stosunek
+0,30 + 1,05×wynik ± 0,08), łup dodatkowo skaluje się z zagarniętą
+częścią (0,30 + 0,70×łup), a rany/polegli wynikają wprost z bitwy:
+poległy na arenie nie wraca, obrażenia proporcjonalne do utraconego
+zdrowia areny; gdy nikt nie przeżyje, łupu nie ma. Arena rysuje
+się osobnym canvasem tylko gdy widoczna (20 klatek/s, w trybie
+termicznym 10, pauza przy ukrytej karcie, DPR maks. 1,5), więc nie
+obciąża rysowania osady. Stan areny jedzie w zapisie
+(`S.gateRaid.arena`, walidowany i clampowany przy wczytaniu;
+uszkodzona lub brakująca arena odtwarza się w ticku wyprawy).
+
+Niespodzianki areny (pages38): zdarzenie losuje się przy wysyłce
+i ujawnia po ok. 3,6 s na arenie (dziennik, status areny, rysunek;
+odwrót przed ujawnieniem je omija). Bez zdarzenia 38%. **Pusty
+świat 10%**: arena bez obrońców, składu i łupu, oddział przeszukuje
+martwy adres i wraca po maks. 12 s bez walki i bez strat — kosztuje
+tylko prowiant i czas (morale, reputacja i jej jednorazowość oraz
+ładunek bramy bez zmian, bez odwetu). **Pościg przez wrota 12%**:
+wrogi oddział (+2–3 obrońców, obrażenia ×1,15) atakuje na arenie,
+przy odwrocie rusza za naszym do wrót, a po powrocie ocalałych
+obrońców zapowiedziany najazd 2–4 napastników wychodzi wprost
+z pierścienia wrót po skład za ok. 20 s (alarm, baner kryzysu na
+bramę, obrona garnizonem i wieżą jak przy banitach; zastępuje
+losowy odwet, łączy się z wcześniejszym odwetem; gdy obrona padła
+co do jednego albo nikt nie wrócił, pościgu nie ma). **Skarbiec
+bez straży 10%**: połowa obrońców, zagarnianie ×1,55 i łup powrotu
+×1,45. **Burza popiołu 10%**: bitwa ×0,62 tempa, zagarnianie
+×0,65, łup powrotu ×0,80, smugi popiołu na arenie. **Zasadzka 8%**:
++2 obrońców bliżej oddziału, obrażenia obrońców ×1,35,
+zagarnianie ×1,15, łup powrotu ×1,15. **Jeńcy/osadnicy 6%**:
+1 tragarz (oddział 4+ : 2) dołącza do lenna przy bramie po
+powrocie ocalałych, morale +3. **Artefakt bramy 6%**: zagarnianie
+×1,10, +6 żaropyłu z odłamków, podwójny ładunek bramy, morale +2.
+Zdarzenie i mnożniki jadą w zapisie (`arena.event/eventShown/
+lootMul/defDmgMul/speedMul/settlers`, walidowane i clampowane;
+pusty świat z pustą listą obrońców jest poprawnym zapisem).
+Trwająca wyprawa z zapisu pages37 nie dostaje zdarzenia wstecz
+(`event:'none'`) — toczy się jak przed aktualizacją. Sprite'y
+i lektor bez zmian (te same sylwetki, bez nowych kwestii).
+
+Wydajność renderu (pages37): zbiór bytów dorysowywanych nad mgłą
+(przykryte budynki/ludzie i byty przed ich fasadami) liczy się
+przed pierwszym przebiegiem rysowania, więc każdy byt rysuje się
+raz — wcześniej kaskada mgły rysowała prawie całą osadę dwa razy.
+Kompozyty budynków/propów i kopie sprite'ów używają LRU po stemplu
+użycia zamiast przesuwania tablic, klucze kompozytów budynków są
+liczbowe, a prostokąty mgły i obiekty pozy/geometrii są reużywane —
+mniej alokacji w `draw()`. W trybie termicznym życie budynków ma
+mniej cząstek, a postaci nie rysują długiego cienia. Jakość
+wypieków kompozytów `high` i mgła (własne byty jaśni nad mgłą)
+bez zmian; digest symulacji przed/po identyczny.
 
 ### Samouczek
 
@@ -588,7 +678,9 @@ popielisko = żaropył i hałas, droga = życie”) napędza ekonomię, obronę
 i zwiad jednocześnie, a kampania uczy systemów po jednym na misję:
 obieg → woda/ludzie → piekarnia i kamieniołom → drugi skład → dodatki
 i koszary → obrona kanionu → rywal → cisza → finał → epilog z Talu.
-Ekspedycje i Echo celowo nie dają żaropyłu, więc nie omijają rdzenia gry.
+Ekspedycje pokojowe i Echo celowo nie dają żaropyłu; od misji 5
+rdzeń ekonomii może natomiast zastąpić grabież wojska przez wrota
+(decyzja gracza, z ryzykiem strat, reputacji i odwetu — moduł 27).
 Problemy są w liczbach i kilku niespójnościach, nie w pomyśle.
 
 ### Bilans w liczbach (dlaczego gra działa tak, jak działa)

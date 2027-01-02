@@ -121,3 +121,31 @@ goal chip returns. Autosave texts in the menu and pause now match
 actual behaviour: about every 15 s on a phone and every 10 s on a
 computer, in an idle moment between frames, and at once on exit
 and at key decisions; the save format is unchanged.
+
+Update 2027-01-02 (pages36, gate raids): the Army panel has a
+"Gate raids (from mission 5)" shortcut opening More → Gate; there
+the world address is chosen as for expeditions, squad size with
+2/4/6 buttons (52 px targets), and one button sends the squad. The
+panel shows defence, squad strength, estimated loot, raid duration
+and return/retaliation countdowns — on a phone without scrolling
+the map.
+
+Update 2027-01-02 (pages37, raid battle arena): after the squad is
+sent, the Gate panel scrolls the other-world arena into view
+(full-panel-width canvas, battle status below it) with three
+orders at least 56 px tall: "🔥 Assault" (more loot, more losses;
+a second tap returns to a steady advance), "↩ Retreat" (earlier
+return, less loot and fewer losses) and "🏰 Back to the colony"
+(the battle fights on by itself). Once hidden, "👁 Watch the
+battle arena" in the Gate panel returns to the arena and scrolls
+it into view. The arena never blocks the map or other panels.
+
+Update 2027-01-02 (pages38, arena surprises): the event reveals on
+the arena after about 3.6 s — the status under the canvas names it
+and describes the effect, the journal gets the same message, and
+the Gate panel shows "Arena surprise: …". An empty world draws a
+dead arena with no store and no defenders (assault locked, retreat
+works), a pursuit a red alarm ring around the gate and a raid
+countdown in the panel, an ash storm streaks on the canvas,
+prisoners porter silhouettes by the store, an artefact a glowing
+crystal. No new buttons.

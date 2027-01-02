@@ -1019,3 +1019,131 @@ gesty w ręku i audio nadal niepotwierdzone. Wersja plików
 `pages35` we wszystkich 33 linkach CSS/JS. Sprite'y, lektor i mgła
 bez zmian; nic nie publikowano na zewnątrz, bez wgrywania na
 GitHub Pages.
+
+
+## Runda pages36 — wyprawy łupieżcze przez wrota (2027-01-02, wpis odtworzony w rundzie pages37)
+
+Zakres odtworzony z kodu i dokumentacji (moduł
+`assets/js/27-gate-raids.js` i integracje w modułach 07, 12, 15, 19,
+22): od misji 5 kampanii (w wolnej grze/Endless po odblokowaniu
+misji 5) oddział 2/4/6 najsilniejszych żołnierzy bez kasztelana
+grabi świat o wybranym adresie; prowiant 3 żywności i 2 wody na
+żołnierza, jedna wyprawa naraz, konflikt z ekspedycją, brama
+stygnie 45 s po powrocie. Obrona świata rośnie z daniną scenariusza
+i czujnością po grabieżach; łup (żaropył wprost do daniny,
+żywność, woda, budulec), rany/polegli, morale, reputacja kampanii
+przy pierwszej wyprawie w misji i możliwy zapowiedziany odwet
+banitów. Panel Wojsko ma skrót do Więcej → Brama, a panel Bramy
+pokazuje obronę, siłę, szacowany łup, czas i odliczania.
+
+Uczciwie: dla samej rundy pages36 nie zapisano wyników harnessu ani
+sondy, więc nie da się ich potwierdzić wstecznie i nie dopisujemy
+wymyślonych testów. Weryfikacja wypraw wykonana w rundzie pages37
+(sonda 390×844 niżej) dotyczy kodu pages37 z areną. Fizyczny
+telefon Mar nadal niepotwierdzony.
+
+## Runda pages37 — odchudzenie renderu późnej gry + arena bitwy wypraw (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Render: duży stan Endless (104×74, 113 budynków, 1655 dróg,
+64 tragarzy, 37 żołnierzy, 16 banitów, mgła odkryta na 7696 pól,
+zoom 1,78) mierzony tym samym harnessem CPU przed i po (mediana
+40 klatek `draw()` z wymuszoną rasteryzacją; liczby bezwzględne
+zawyżone przez rasteryzację CPU, proporcje miarodajne — to harness,
+nie fizyczny telefon). Główna diagnoza: kaskada dorysowań nad mgłą
+rysowała prawie całą osadę dwa razy (54 byty dorysowane przy tylko
+8 budynkach faktycznie przykrytych mgłą). Teraz zbiór dorysowań
+liczy się przed pierwszym przebiegiem i każdy byt rysuje się raz —
+nad mgłą w kolejności głębi, gdy przykryty lub przed fasadą
+przykrytego budynku (własne budynki/ludzie nadal jaśni nad mgłą,
+mgła nadal kryje teren i wrogów). Do tego pule prostokątów mgły,
+stały komparator głębi, liczbowe klucze kompozytów budynków i LRU
+po stemplu użycia (budynki, propy, kopie sprite'ów) zamiast
+przesuwania tablic na każde trafienie, reużywane obiekty pozy
+i geometrii, mniej cząstek życia budynków i bez długiego cienia
+postaci w trybie termicznym. Wypieki kompozytów nadal w jakości
+`high`, sprite'y i lektor bez zmian.
+
+Pomiar przed → po (mediana ms/klatkę, `drawImage`/klatkę):
+kąt 0°: 155,4 → 119,0–127,7 ms, 1053 → 740; kąt 45°: 151,1 →
+107,8–115,2 ms, 1170 → 816; kąt 90°: 107,6 → 107,4–117,8 ms,
+658 → 653; zoom-out 0,62: 127,0 → 105,9–110,3 ms, 2165 → 1638.
+Rozrzut ms to szum współdzielonego CPU harnessu; spadek liczby
+`drawImage` jest deterministyczny (−30%/−30%/−1%/−24%). Digest
+symulacji 600 ticków tego samego stanu przed i po identyczny:
+`ea018528` — balans, ekonomia, prędkość i zasady bez zmian.
+
+Arena bitwy wypraw (panel Więcej → Brama): po wysyłce oddziału
+otwiera się lekka arena innego świata (osobny canvas w panelu,
+istniejące malowane sprite'y żołnierzy i obrońców, pierścień wrót
+i skład świata, bez pełnej mapy i nowych grafik). Bitwa toczy się
+sama w ticku wyprawy; rozkazy: **szturm** (więcej łupu, więcej
+strat, przełączalny) i **odwrót** (wcześniejszy powrót do 7 s,
+mniej łupu i strat); „Wróć do osady” chowa arenę, bitwa idzie
+dalej sama, wraca się przyciskiem „Oglądaj arenę bitwy”. Wynik
+areny (rozbita obrona + zagarnięty łup) zastępuje dawny losowy
+stosunek sił: łup skaluje się z zagarniętą częścią, rany i polegli
+wynikają wprost z bitwy (poległy na arenie nie wraca, odwrót
+łagodzi rany ocalałych). Arena rysuje się tylko gdy widoczna
+(rAF 20 klatek/s, w trybie termicznym 10, pauza przy ukrytej
+karcie), więc osada za nią nie płaci. Stan areny jedzie w zapisie
+gry (`S.gateRaid.arena`, walidowany przy wczytaniu; stary zapis
+bez areny odtwarza ją w ticku).
+
+Testy (sonda 390×844, 22/22 PASS): menu z mapą bohaterem i kampanią
+20 misji, misja 1 (duch huty, ✓ Postaw, fundament w kolejce, chip
+celu), obrót kamery klawiszem E i stuknięcie kompasu (cała mapa),
+zapis → przeładowanie → Kontynuuj, stary zapis bez
+cam/discoveries/biome/gateCharge, wolna gra i Endless startują
+z duchem huty, misja 5: panel Bramy, wysyłka oddziału, arena
+otwarta i przewinięta w kadr, rozkaz szturm, bitwa do powrotu
+z łupem (żaropył do daniny w statystykach), druga wyprawa:
+odwrót (powrót ≤7 s), zapis w trakcie wyprawy → przeładowanie →
+Kontynuuj → arena i faza odwrotu przeżywają, odwrót domyka się po
+przeładowaniu. Macierz balansu areny (oddział 2/4/6 × obrona
+12/18/26, szturm, odwrót): silniejszy oddział = wyższy wynik
+(0,43 → 0,81), odwrót po ~25 s = mało łupu i prawie bez strat,
+szturm = pełny łup szybciej kosztem większych obrażeń. Smoke EN
+(?lang=en: Emberdust: Tharune Colony, arena po angielsku bez
+polskich wstawek w nowych tekstach). Zero błędów konsoli aplikacji,
+overflow X 0 px, brak uszkodzonych obrazów. Wersja plików
+`pages37` we wszystkich 34 linkach CSS/JS (5 CSS + 29 JS; nowy
+moduł 27 dodał jeden link względem pages35). Nic nie publikowano
+na zewnątrz, bez GitHub Pages. Realne FPS, nagrzewanie,
+pinch/twist i audio na fizycznym telefonie Mar nadal wymagają
+jego sprawdzenia.
+
+## Runda pages38 — niespodzianki areny wypraw (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Zdarzenie losuje się przy wysyłce oddziału i ujawnia po ok. 3,6 s
+na arenie (dziennik, status areny, panel Bramy, rysunek canvasu);
+odwrót przed ujawnieniem je omija. Pusty świat (10%): arena bez
+obrońców, składu i łupu, powrót po maks. 12 s bez walki i strat —
+tylko prowiant i czas (morale, reputacja, ładunek bramy i odwet
+bez zmian, szturm zablokowany). Pościg przez wrota (12%): wrogi
+oddział atakuje na arenie (+2–3 obrońców), a po powrocie ocalałych
+obrońców zapowiedziany najazd 2–4 napastników wychodzi z pierścienia
+wrót po skład za ok. 20 s (alarm, baner kryzysu na bramę, obrona
+garnizonem). Skarbiec bez straży (połowa obrońców, łup ×1,45),
+burza popiołu (bitwa ×0,62, łup ×0,80, smugi na canvasie), zasadzka
+(+2 obrońców, obrażenia ×1,35, łup ×1,15), jeńcy/osadnicy
+(1–2 tragarzy do lenna, morale +3), artefakt bramy (+6 żaropyłu,
+podwójny ładunek, morale +2); bez zdarzenia 38%. Zdarzenie jedzie
+w zapisie wyprawy; trwająca wyprawa z zapisu pages37 nie dostaje
+zdarzenia wstecz. Sprite'y i lektor bez zmian, bez nowych przycisków.
+
+Testy (Chromium 390×844, wymuszone zdarzenia, 35/35 PASS): misja 5
+odblokowana; pusty świat (0 obrońców, 0 łupu, wszyscy wracają,
+morale/reputacja/ładunek/odwet nietknięte, dziennik i arena);
+pościg (dodatkowi obrońcy, zapowiedź 20 s, spawn przy bramie,
+baner kryzysu); skarbiec/burza/zasadzka/jeńcy/artefakt/brak
+zdarzenia (mnożniki, tragarze, ładunek); zapis w trakcie pustej
+wyprawy → przeładowanie → kontynuacja → powrót bez łupu; stary
+zapis areny bez pól zdarzenia (event 'none', powrót normalny);
+odwrót przed ujawnieniem omija pościg; EN (?lang=en: panel, arena
+pustego świata i pościgu oraz dziennik bez polskich wstawek
+w nowych tekstach — przy okazji wzorce całych zdań EN idą przed
+tłumaczeniem fraz, żeby zdania z liczbami nie mieszały języków).
+Zero błędów strony. Wersja plików `pages38` we wszystkich 34 linkach
+CSS/JS. Nic nie publikowano na zewnątrz, bez GitHub Pages. Realne
+FPS, nagrzewanie i audio na fizycznym telefonie Mar nadal wymagają
+jego sprawdzenia.

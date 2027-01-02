@@ -116,3 +116,30 @@ Po alarmie wraca zwykły chip celu. Teksty autosave w menu i pauzie
 mówią teraz zgodnie z zachowaniem: co ok. 15 s na telefonie i co
 ok. 10 s na komputerze, w wolnej chwili między klatkami, a przy
 wyjściu i ważnych decyzjach od razu; format zapisu bez zmian.
+
+Aktualizacja 02.01.2027 (pages36, wyprawy łupieżcze): panel Wojsko
+ma skrót „Wyprawy łupieżcze przez wrota (od misji 5)” otwierający
+Więcej → Brama; tam adres świata wybiera się jak dla ekspedycji,
+rozmiar oddziału przyciskami 2/4/6 (cele 52 px), a jeden przycisk
+wysyła oddział. Panel pokazuje obronę, siłę oddziału, szacowany łup,
+czas wyprawy i odliczanie powrotu oraz odwetu — na telefonie bez
+przewijania mapy.
+
+Aktualizacja 02.01.2027 (pages37, arena bitwy wypraw): po wysyłce
+oddziału panel Bramy przewija w kadr arenę innego świata (canvas
+na całą szerokość panelu, status bitwy pod nim) i trzy rozkazy
+min. 56 px: „🔥 Szturm” (więcej łupu, więcej strat; drugie
+stuknięcie wraca do spokojnego natarcia), „↩ Odwrót” (wcześniejszy
+powrót, mniej łupu i strat) i „🏰 Wróć do osady” (bitwa toczy się
+dalej sama). Po schowaniu areny w panelu Bramy pojawia się
+„👁 Oglądaj arenę bitwy”, który wraca do areny i przewija ją
+w kadr. Arena nie blokuje mapy ani innych paneli.
+
+Aktualizacja 02.01.2027 (pages38, niespodzianki areny): zdarzenie
+ujawnia się na arenie po ok. 3,6 s — status pod canvasem nazywa je
+i opisuje skutek, dziennik dostaje ten sam komunikat, a panel Bramy
+pokazuje „Niespodzianka areny: …”. Pusty świat rysuje martwą arenę
+bez składu i obrońców (szturm zablokowany, odwrót działa), pościg
+czerwony pierścień alarmu wokół wrót i odliczanie najazdu w panelu,
+burza popiołu smugi na canvasie, jeńcy sylwetki tragarzy przy
+składzie, artefakt świecący kryształ. Bez nowych przycisków.
