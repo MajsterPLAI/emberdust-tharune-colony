@@ -850,3 +850,51 @@ body.ctrl-open #goalMini{display:none!important}
   #btnDecisionSkip{margin-top:6px}
   .endNextNote{font-size:12.5px}
 }
+
+/* ===== pages43: bramka intro przy pierwszym starcie =====
+   Brak flagi zaropyl-intro-seen-v1 (klasa na <html> ustawiana
+   przed pierwszym malowaniem) pokazuje pełnoekranową bramkę
+   zamiast menu: grafika intro, tytuł, wielkie „Obejrzyj intro
+   z głosem” i wyraźne „Pomiń intro” od pierwszej sekundy.
+   Po obejrzeniu/pominięciu moduł 15 zapisuje flagę i zdejmuje
+   klasę; przycisk intro w menu stoi teraz tuż pod wielkim
+   „Graj”, czytelny, nie na samym dole arkusza. */
+#ovIntroGate{display:none;padding:0;background:#000;z-index:40}
+html.intro-gate-pending #ovIntroGate{display:flex}
+html.intro-gate-pending #ovStart{display:none!important}
+#introGateStage{position:relative;width:100%;height:100%;overflow:hidden}
+#introGateImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#introGateShade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,5,2,.30),transparent 34%,rgba(8,4,2,.55) 58%,rgba(8,4,2,.94))}
+#btnLangIntroGate{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:12px;z-index:3;
+  min-width:52px;min-height:48px;border-radius:12px;border:1.5px solid var(--ochre);
+  background:rgba(24,12,5,.88);color:#fff6e6;font-family:"Chakra Petch",sans-serif;
+  font-size:16px;font-weight:800;box-shadow:0 8px 22px rgba(0,0,0,.55)}
+#introGateCard{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:2;
+  width:min(620px,100%);padding:18px 18px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  text-align:center}
+#introGateTitle{font-family:"Chakra Petch",sans-serif;font-size:clamp(40px,9vw,72px);font-weight:800;
+  letter-spacing:.13em;line-height:1.05;color:#ffd9a0;text-shadow:0 4px 30px rgba(0,0,0,.85)}
+#introGateSub{font-family:"Chakra Petch",sans-serif;font-size:clamp(13px,2.6vw,19px);font-weight:700;
+  letter-spacing:.32em;text-transform:uppercase;color:var(--turq);text-shadow:0 2px 14px rgba(0,0,0,.95)}
+#introGateText{max-width:520px;margin:12px auto 4px;font-size:16px;line-height:1.5;color:#fff3df;
+  text-shadow:0 2px 12px #000}
+#btnIntroGateWatch{min-height:64px;font-size:20px;margin-top:14px}
+#btnIntroGateSkip{min-height:56px;font-size:17px;font-weight:800;border-color:var(--ochre);
+  background:rgba(24,12,5,.92);color:#fff6e6}
+#introGateRetry{margin:10px auto 0;max-width:520px;padding:10px 12px;border-radius:11px;
+  border:1.5px solid var(--bad);background:rgba(66,22,14,.94);color:#ffe3d9;
+  font-size:15px;font-weight:700;line-height:1.4}
+#introGateRetry[hidden]{display:none}
+/* intro w menu: pod wielkim Graj, pełna szerokość, duży cel dotyku */
+#ovStart .inner>#btnIntro{display:block;width:100%;min-height:52px;margin-top:8px;
+  border:1.5px solid var(--ochre);background:linear-gradient(180deg,rgba(69,50,34,.96),rgba(36,22,16,.97));
+  color:#fff6e6;font-size:16px;font-weight:800}
+@media (max-width:700px){
+  #introGateCard{padding-left:14px;padding-right:14px}
+  #introGateText{font-size:15px}
+  #btnIntroGateWatch{min-height:62px;font-size:19px}
+  #btnIntroGateSkip{min-height:56px}
+  #ovStart .inner>#btnIntro{flex:none;min-height:50px;font-size:15.5px;padding:8px}
+  .startLinks{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){#introGateImg{animation:none}}
