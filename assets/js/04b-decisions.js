@@ -399,37 +399,27 @@ function pendingDecisionDef(){
 /* niepodjęta decyzja PO misji: przejście dalej (następna misja,
    powtórka, nowa gra) nie może jej kasować po cichu. Przyciski
    wyjścia z ekranu końca misji wołają guardPendingPostDecision:
-   pierwsze stuknięcie tylko uzbraja ostrzeżenie i pokazuje panel
-   decyzji, drugie — świadome — pomija decyzję. Bez przycisku
-   (start z menu) guard zwraca true i wołający pokazuje modal. */
+   stuknięcie prowadzi do panelu decyzji i niczego nie pomija;
+   pominięcie jest tylko świadomym przyciskiem w panelu. Bez
+   przycisku (start z menu) guard zwraca true i wołający
+   pokazuje modal. */
 function pendingPostDecision(){
   var p=CAMP.pendingDecision;
   return (p&&p.kind==='post'&&pendingDecisionDef())?p:null;
 }
 function guardPendingPostDecision(btn){
   if(!pendingPostDecision()) return false;
-  if(btn&&btn.dataset&&btn.dataset.skipDecisionArmed){
-    delete btn.dataset.skipDecisionArmed;
-    btn.classList.remove('armed');
-    clearPendingDecision();
-    return false;
-  }
+  /* niepodjęta decyzja nie ginie i nie da się jej pominąć
+     przypadkowym drugim stuknięciem „następnej misji”: przycisk
+     prowadzi wzrok i fokus do panelu decyzji, a pominięcie jest
+     wyłącznie świadomym przyciskiem „Pomiń decyzję” w panelu */
   var panel=document.getElementById('endDecision');
   if(panel&&panel.firstChild&&panel.scrollIntoView)
     panel.scrollIntoView({block:'start'});
-  if(btn&&btn.dataset){
-    var old=btn.textContent;
-    btn.dataset.skipDecisionArmed='1';
-    btn.classList.add('armed');
-    btn.textContent='⚠ Pominąć decyzję kasztelana? Kliknij jeszcze raz — reputacja i skutki przepadną';
-    setTimeout(function(){
-      if(btn.dataset.skipDecisionArmed){
-        delete btn.dataset.skipDecisionArmed;
-        btn.classList.remove('armed');
-        btn.textContent=old;
-      }
-    },5000);
-  }
+  var firstOpt=panel?panel.querySelector('.decisionOpt'):null;
+  if(firstOpt&&firstOpt.focus) firstOpt.focus({preventScroll:true});
+  if(typeof hintFlash==='function')
+    hintFlash('🌳 Najpierw wybierz gałąź decyzji kasztelana — następna misja odblokuje się od razu po wyborze.');
   return true;
 }
 function applyCampMods(){

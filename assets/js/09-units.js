@@ -613,15 +613,23 @@ function jobPriority(kind){
   if(S.priority==='water'&&kind==='water') base-=22;
   if(S.priority==='food'&&(kind==='food'||kind==='grain')) base-=22;
   if(S.priority==='spice'&&(kind==='spice'||kind==='raw')) base-=22;
-  /* Woda wchodzi do kolejki wcześniej niż dawniej: przy 42 zapasu
-     beczki nie czekają już za każdym zleceniem żywności, a przy 26
-     wyprzedzają surowiec. Rezerwa daniny poniżej chroni hutę przed
-     zagłodzeniem, więc wcześniejsza woda nie zatrzymuje wyścigu. */
-  if(kind==='water'&&S.water<14) base-=45;
-  else if(kind==='water'&&S.water<26) base-=32;
-  else if(kind==='water'&&S.water<42) base-=18;
-  if((kind==='food'||kind==='grain')&&S.food<8) base-=40;
-  else if((kind==='food'||kind==='grain')&&S.food<16) base-=16;
+  /* Priorytet przetrwania liczony z czasu do wyczerpania zapasów,
+     nie z samej liczby: w późnych misjach 14 ludzi wypija 42 wody
+     w niecałe 2 minuty, więc próg „42" budził tragarzy za późno
+     i spirala wody domykała się mimo wież rosy. Gdy zapasu starczy
+     na mniej niż ~3 minuty picia/jedzenia, woda i żywność idą
+     przed daniną; rezerwa daniny niżej ustępuje wtedy kryzysowi. */
+  var people=(typeof peopleCount==='function')?peopleCount():6;
+  var waterEta=S.water/Math.max(1,people*60/19);
+  var foodEta=S.food/Math.max(1,people*60/26);
+  if(kind==='water'&&(S.water<14||waterEta<1.2)) base-=48;
+  else if(kind==='water'&&(S.water<26||waterEta<2.2)) base-=36;
+  else if(kind==='water'&&(S.water<42||waterEta<3.5)) base-=30;
+  else if(kind==='water'&&waterEta<5) base-=16;
+  if((kind==='food'||kind==='grain')&&(S.food<8||foodEta<1.2)) base-=44;
+  else if((kind==='food'||kind==='grain')&&(S.food<16||foodEta<2.2)) base-=30;
+  else if((kind==='food'||kind==='grain')&&foodEta<3.5) base-=28;
+  else if((kind==='food'||kind==='grain')&&foodEta<5) base-=16;
   if(kind==='stone'&&S.stone<6) base-=25;
   return base;
 }
@@ -732,14 +740,18 @@ function assignJobs(){
   jobs.forEach(function(j){ j.prio=jobPriority(j.kind); });
   jobs.sort(function(a,b){return a.prio-b.prio;});
   /* anty-głodzenie łańcucha: przy kilku wolnych tragarzach jedno
-     zlecenie daniny i jedno surowca wchodzą na początek kolejki,
-     niezależnie od priorytetów wody/żywności */
-  if(idle.length>=3){
+     zlecenie daniny i jedno surowca wchodzą na początek kolejki —
+     ale nie w kryzysie przetrwania (woda/żywność na <2 minuty),
+     bo wtedy rezerwa daniny sama napędzała spiralę głodu */
+  var peopleNow=(typeof peopleCount==='function')?peopleCount():6;
+  var survivalCrisis=S.water/Math.max(1,peopleNow*60/19)<2||
+    S.food/Math.max(1,peopleNow*60/26)<2;
+  if(idle.length>=3&&!survivalCrisis){
     ['spice','raw'].forEach(function(kind,ki){
       var idx=jobs.findIndex(function(j){return j.kind===kind;});
       if(idx>ki+1){ var jj=jobs.splice(idx,1)[0]; jobs.splice(ki+1,0,jj); }
     });
-  } else if(idle.length===2){
+  } else if(idle.length===2&&!survivalCrisis){
     /* rezerwa daniny także przy dwóch wolnych i każdym priorytecie:
        jeden niesie wodę/żywność, drugi nie pozwala łańcuchowi
        daniny stanąć tylko dlatego, że zapasy weszły w strefę alarmu */
@@ -751,7 +763,7 @@ function assignJobs(){
     var job=jobs[j], ok=false;
     /* piekarnia nie przyjmie więcej kłosów, niż ma miejsca — rezerwacje
        kolejnych tragarzy z tego samego cyklu też się liczą */
-    if(job.kind==='grain'&&job.to.grain+job.to.inGrain>=3) continue;
+    if(job.kind==='grain'&&job.to.grain+job.to.inGrain>=5) continue;
     /* najbliższy wolny tragarz bierze zlecenie (mniej pustych przebiegów);
        gdy nie dojdzie (np. odcięty drogą), próbują kolejni wolni —
        inaczej jeden zablokowany tragarz wstrzymywał wszystkie zlecenia */
@@ -914,7 +926,7 @@ function porterArrived(p){
       p.cargo=job.kind; p.amount=job.amount;
     }
     else if(job.kind==='water'){ job.from.barrels--; job.from.resB--; p.cargo='water'; p.amount=8; }
-    else if(job.kind==='food'){ job.from.crates--; job.from.resF--; p.cargo='food'; p.amount=7; }
+    else if(job.kind==='food'){ job.from.crates--; job.from.resF--; p.cargo='food'; p.amount=10; }
     else if(job.kind==='grain'){ job.from.crates--; job.from.resF--; p.cargo='grain'; p.amount=1; }
     else if(job.kind==='stone'){ job.from.blocks--; job.from.resS--; p.cargo='stone'; p.amount=4; }
     else { job.from.refined-=5; job.from.resR-=5; p.cargo='spice'; p.amount=5; }

@@ -129,7 +129,7 @@ var IDLE_REASONS={
   road:{icon:'⛓',key:'road',label:'brak drogi do składu — dociągnij drogę do budynku',sev:'bad'},
   windFull:{icon:'📦',key:'full',label:'pełna — beczki czekają na tragarza',sev:'warn'},
   greenFull:{icon:'📦',key:'full',label:'pełna — skrzynie kłosów czekają na tragarza',sev:'warn'},
-  greenWater:{icon:'💧',key:'water',label:'brak wody do podlewania (trzeba ponad 8)',sev:'warn'},
+  greenWater:{icon:'💧',key:'water',label:'brak wody do podlewania (trzeba ponad 2)',sev:'warn'},
   quarryFull:{icon:'📦',key:'full',label:'pełny — bloki czekają na tragarza',sev:'warn'},
   bakeryFull:{icon:'📦',key:'full',label:'pełna — wypieki czekają na tragarza',sev:'warn'},
   bakeryGrain:{icon:'🌾',key:'grain',label:'brak kłosów z oranżerii',sev:'warn'},
@@ -145,7 +145,7 @@ function buildingIdleReason(b){
   if(b.type==='wind'&&b.barrels>=2) return IDLE_REASONS.windFull;
   if(b.type==='greenhouse'){
     if(b.crates>=2) return IDLE_REASONS.greenFull;
-    if(S.water<=8) return IDLE_REASONS.greenWater;
+    if(S.water<=2) return IDLE_REASONS.greenWater;
   }
   if(b.type==='quarry'&&b.blocks>=2) return IDLE_REASONS.quarryFull;
   if(b.type==='bakery'){
@@ -162,6 +162,14 @@ function buildingIdleReason(b){
     }
   }
   if(b.type==='barracks'){
+    var blockedB=(typeof specialistBlocked==='function')?specialistBlocked():null;
+    if(blockedB){
+      var bk2=blockedB.type+'|'+blockedB.info.count+'/'+blockedB.info.cap;
+      if(!_idleFoodCache[bk2])
+        _idleFoodCache[bk2]={icon:'⚠',key:'armyfull',
+          label:armyLimitWarningTxt(blockedB).replace(/^⚠ /,''),sev:'bad'};
+      return _idleFoodCache[bk2];
+    }
     var mine=0;
     for(var i=0;i<S.soldiers.length;i++) if(S.soldiers[i].home===b) mine++;
     var trainDef=UNIT_TYPES[S.trainType]||UNIT_TYPES.knight;
@@ -223,8 +231,24 @@ function updateTooltip(p,t,pointerType){
   if(!html){ tip.hidden=true; return; }
   tip.innerHTML=html; tip.hidden=false;
   var stage=document.getElementById('stage');
-  tip.style.left=clamp(p[0]+16,4,Math.max(4,stage.clientWidth-250))+'px';
-  tip.style.top=clamp(p[1]+16,4,Math.max(4,stage.clientHeight-90))+'px';
+  /* pozycja z rzeczywistego rozmiaru treści: dawny stały clamp
+     (szerokość 250, wysokość 90) wypuszczał długi opis budynku
+     poza scenę na dolny pasek. W dolnej połowie tooltip staje
+     nad wskaźnikiem, a dolna krawędź nigdy nie wchodzi w pasek. */
+  var tw=tip.offsetWidth||240, th=tip.offsetHeight||60;
+  var sw=stage.clientWidth, sh=stage.clientHeight;
+  var dock=document.getElementById('dock');
+  var reserve=0;
+  if(dock&&!dock.hidden){
+    var dr=dock.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+    if(dr.top<sr.bottom&&dr.bottom>sr.top)
+      reserve=Math.max(0,sr.bottom-dr.top+6);
+  }
+  var left=p[0]+16;
+  if(left+tw>sw-8) left=p[0]-tw-14;
+  tip.style.left=clamp(left,8,Math.max(8,sw-tw-8))+'px';
+  var top=(p[1]>sh*0.55)?p[1]-th-14:p[1]+16;
+  tip.style.top=clamp(top,8,Math.max(8,sh-reserve-th-8))+'px';
 }
 
 /* ---------- pasek budowy ---------- */
@@ -442,6 +466,32 @@ function recommendedTool(){
     var st=TUT_STEPS[S.tut.step];
     if(st&&st.tool&&countTool(st.tool)===0)
       cand={tool:st.tool,reason:'krok samouczka: '+st.title.toLowerCase()};
+  }
+  /* przetrwanie skaluje się z ludnością: jedna wieża rosy i jedna
+     oranżeria wystarczą 6 ludziom, ale przy 14 poddanych zapasy
+     topnieją w 2 minuty — polecenie ma wtedy przebijać cel misji,
+     zanim woda/żywność dojdzie do zera (spirala późnych misji) */
+  if(!cand){
+    var peopleR=peopleCount();
+    var waterEtaR=S.water/Math.max(1,peopleR*60/19);
+    var foodEtaR=S.food/Math.max(1,peopleR*60/26);
+    var windsR=countTool('wind'), ghR=countTool('greenhouse'),
+        bkR=countTool('bakery');
+    if(waterEtaR<3.5&&windsR<Math.max(1,Math.ceil(peopleR/9)))
+      cand={tool:'wind',reason:'wody starczy na ~'+Math.max(1,Math.round(waterEtaR))+
+        ' min przy '+peopleR+' ludziach — kolejna wieża rosy'};
+    else if(foodEtaR<3.5&&ghR>=1&&bkR===0)
+      cand={tool:'bakery',reason:'żywności starczy na ~'+Math.max(1,Math.round(foodEtaR))+
+        ' min przy '+peopleR+' ludziach — piekarnia podwaja kłosy'};
+    else if(foodEtaR<3.5&&ghR<Math.max(1,Math.ceil(peopleR/10)))
+      cand={tool:'greenhouse',reason:'żywności starczy na ~'+Math.max(1,Math.round(foodEtaR))+
+        ' min przy '+peopleR+' ludziach — kolejna oranżeria'};
+    else if(peopleR>=10&&windsR<2&&S.water<62)
+      cand={tool:'wind',reason:peopleR+' ludzi pije szybciej, niż jedna wieża rosy zbiera — druga wieża'};
+    else if(peopleR>=8&&ghR>=1&&bkR===0&&S.food<52)
+      cand={tool:'bakery',reason:peopleR+' ludzi je szybciej, niż oranżeria daje kłosy — piekarnia je podwaja'};
+    else if(peopleR>=12&&ghR<2&&bkR>=1&&S.food<52)
+      cand={tool:'greenhouse',reason:peopleR+' ludzi potrzebuje drugiej oranżerii do piekarni'};
   }
   if(!cand&&currentGoal&&currentGoal.tool&&currentGoal.tool!=='road')
     cand={tool:currentGoal.tool,reason:'następny cel z chipa nad mapą'};
@@ -944,7 +994,10 @@ function tributeDiagnosis(spiceRate){
    czy brakuje wieży, drogi, tragarza, miejsca w zbiorniku, czy
    beczki czekają w pełnym buforze. Chip pokazuje jeden powód. */
 function waterDiagnosis(waterRate){
-  if(!S||!S.started||S.over||S.water>=42) return null;
+  if(!S||!S.started||S.over) return null;
+  var peopleW=peopleCount();
+  var waterEtaW=S.water/Math.max(1,peopleW*60/19);
+  if(S.water>=42&&waterEtaW>4&&(waterRate==null||waterRate>=-2)) return null;
   var winds=buildingsOf('wind');
   var connected=winds.filter(function(b){return buildingConnected(b);});
   var queued=S.queue.some(function(q){
@@ -976,9 +1029,9 @@ function waterDiagnosis(waterRate){
   if(fullBuffers&&waterJobs)
     return {txt:head+'bufor wieży pełny — tragarze są wąskim gardłem, chaty albo druga wieża przy składzie pomogą',
       tool:'house',at:at,crisis:S.water<30};
-  if(S.water<30)
+  if(S.water<30||waterEtaW<3.5)
     return {txt:head+(connected.length
-      ? 'wieża produkuje, ale zapas spada — druga wieża albo cysterna przed kolejną budową'
+      ? 'wieża produkuje, ale przy '+peopleW+' ludziach zapas spada — druga wieża albo cysterna przed kolejną budową'
       : 'budowa wody jest w kolejce — chroń rezerwę na picie'),
       tool:connected.length?'wind':null,at:at,crisis:true};
   return null;
@@ -1145,8 +1198,10 @@ function updateHUD(){
   var barracksN=buildingsOf('barracks').length;
   var cnt={knight:0,spearman:0,archer:0,hero:0};
   S.soldiers.forEach(function(x){cnt[x.type]++;});
+  var armyBlocked=(typeof specialistBlocked==='function')?specialistBlocked():null;
   setHudText(el.milInfo,barracksN?
-    ('Koszary: '+barracksN+' · wojsko: '+(S.soldiers.length-cnt.hero)+'/'+(barracksN*3)+
+    ((armyBlocked?armyLimitWarningTxt(armyBlocked)+' ':'')+
+     'Koszary: '+barracksN+' · wojsko: '+(S.soldiers.length-cnt.hero)+'/'+(barracksN*3)+
      ' (♞'+cnt.knight+' ⚔'+cnt.spearman+' 🏹'+cnt.archer+')'+
      ' · zaznaczeni: '+S.selSoldiers.length+
      ' · garnizon: '+({guard:'warta przy składzie',patrol:'patrol wschodniej drogi',attack:'polowanie na banitów',rally:'zbiórka'}[S.militaryMode]||S.militaryMode)+
@@ -1242,9 +1297,22 @@ function updateHUD(){
            Gdy kolejka nie domyka celu (np. 1 z 2 chat), narzędzie
            zostaje aktywne do domówienia brakującej sztuki. */
         var queuedDone=mp.kind==='build'&&objValue(mp)+queuedN>=mp.n;
-        nextGoal={txt:'🎯 '+objLabel(mp)+' ('+(queuedN?'w budowie ⏳':objProgressTxt(mp))+')',
-          tool:(mp.kind==='build'&&!queuedDone)?mp.type:null,
-          at:(queuedDone&&queuedItems.length)
+        /* cel rekrutacji (unit) i zagadki (puzzle) nie ma miejsca
+           na mapie: chip ma otworzyć panel Wojsko z wybraną
+           jednostką albo Więcej→Brama z zagadką, a nie centrować
+           składu (pages41: martwy chip — handler widział tylko
+           at składu i nie robił nic więcej) */
+        var armyFullGoal=mp.kind==='unit'&&
+          typeof specialistBlocked==='function'&&!!specialistBlocked();
+        nextGoal={txt:'🎯 '+objLabel(mp)+' ('+(queuedN?'w budowie ⏳':objProgressTxt(mp))+')'+
+            (armyFullGoal?' — ⚠ limit wojska, zbuduj kolejne koszary (+3 miejsca)':''),
+          tool:armyFullGoal?'barracks':
+            ((mp.kind==='build'&&!queuedDone)?mp.type:null),
+          armyFull:armyFullGoal,
+          objKind:mp.kind,
+          unitType:mp.kind==='unit'?mp.type:null,
+          at:(mp.kind==='unit'||mp.kind==='puzzle')?null
+            :(queuedDone&&queuedItems.length)
             ?[queuedItems[0].x+0.5,queuedItems[0].y+0.5]
             :(whG?[whG.x+0.5,whG.y+0.5]:null)};
         break;
@@ -1294,10 +1362,17 @@ function updateHUD(){
       nextGoal={txt:'🌾 Żywność skończy się '+fmtEta(foodEtaMin)+
         ' — zbuduj oranżerię przed kolejnymi chatami, bo więcej ludzi szybciej zjada zapasy',
         tool:'greenhouse',crisis:true};
-    } else if(hasGh&&!hasBakery&&people>=8&&(S.food<20||foodEtaMin<1.5)){
+    } else if(hasGh&&!hasBakery&&people>=8&&(S.food<20||foodEtaMin<2.2)){
       nextGoal={txt:'🍞 Żywność skończy się '+fmtEta(foodEtaMin)+
         ' przy '+people+' ludziach — zbuduj piekarnię, kłosy dadzą podwójną żywność',
         tool:'bakery',crisis:true};
+    } else if(hasGh&&hasBakery&&foodEtaMin<2.6){
+      /* piekarnia jest, a zapas i tak topnieje: wąskim gardłem są
+         kłosy, nie wypiek — druga oranżeria, nie kolejne chaty */
+      var ghB2=buildingsOf('greenhouse')[0];
+      nextGoal={txt:'🌾 Żywność skończy się '+fmtEta(foodEtaMin)+
+        ' przy '+people+' ludziach mimo piekarni — zbuduj drugą oranżerię, kłosów jest za mało',
+        tool:'greenhouse',at:ghB2?[ghB2.x+0.5,ghB2.y+0.5]:null,crisis:true};
     } else if(S.opponent!=='none'&&!S.rival.raceLocked&&
         S.rival.spice>=S.goal*0.75&&S.rival.spice>S.spice){
       nextGoal={txt:'♞ Rywal prowadzi: '+Math.floor(S.rival.spice)+'/'+S.goal+

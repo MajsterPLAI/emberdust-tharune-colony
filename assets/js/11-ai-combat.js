@@ -489,7 +489,54 @@ function squadStatus(){
   return (counts.hero?'★ kasztelan · ':'')+'Rycerze: '+counts.knight+' · włócznicy: '+counts.spearman+' · łucznicy: '+counts.archer+
     '. Zdrowie oddziału: '+Math.ceil(hp)+'/'+max+'. Trzy rozkazy nad mapą: Idź (M) · Atakuj (N) · Trzymaj (H).';
 }
+/* limit wojska: 3 żołnierzy na koszary. Gdy limit blokuje
+   specjalistę świata (cel misji albo wybrany typ rekruta), gra
+   mówi to wprost i prowadzi do kolejnych koszar, zamiast po
+   cichu nie szkolić (blokada misji 11-20 bez wyjaśnienia). */
+function armyLimitInfo(){
+  var barracks=buildingsOf('barracks').length;
+  var queued=S.queue.filter(function(q){
+    return q.kind==='building'&&q.type==='barracks';}).length;
+  var count=S.soldiers.filter(function(x){return !x.hero;}).length;
+  var cap=barracks*3;
+  return {barracks:barracks,queued:queued,count:count,cap:cap,
+    full:barracks>0&&count>=cap};
+}
+function specialistBlocked(){
+  var info=armyLimitInfo();
+  if(!info.full) return null;
+  var basic=['knight','spearman','archer'];
+  if(basic.indexOf(S.trainType)<0)
+    return {info:info,type:S.trainType};
+  if(S.mission&&typeof missionById==='function'){
+    var m=missionById(S.mission);
+    if(m) for(var i=0;i<m.obj.length;i++){
+      var parts=objParts(m.obj[i]);
+      if(parts.kind==='unit'&&objState(m,'m'+i,parts)!=='done')
+        return {info:info,type:parts.type};
+    }
+  }
+  return null;
+}
+function armyLimitWarningTxt(blocked){
+  var def=UNIT_TYPES[blocked.type]||UNIT_TYPES.knight;
+  return '⚠ Limit wojska '+blocked.info.count+'/'+blocked.info.cap+
+    ' — '+def.name+' nie ruszy ze szkoleniem. Zbuduj kolejne koszary (+3 miejsca)'+
+    (blocked.info.queued?' (koszary już w kolejce budowy)':'')+'.';
+}
+function warnArmyLimitIfFull(){
+  var blocked=specialistBlocked();
+  if(!blocked) return false;
+  hintFlash(armyLimitWarningTxt(blocked));
+  return true;
+}
 function updateMilitary(dt){
+  var _blocked=specialistBlocked();
+  if(_blocked&&!S.flags.armyFullWarned){
+    S.flags.armyFullWarned=true;
+    log(armyLimitWarningTxt(_blocked),true);
+    hintFlash(armyLimitWarningTxt(_blocked));
+  } else if(!_blocked) S.flags.armyFullWarned=false;
   /* szkolenie: typ wybiera gracz, koszt tylko w żywności;
      sieroty po rozebranych koszarach adoptują nowe, limit liczony globalnie */
   var barracks=buildingsOf('barracks');

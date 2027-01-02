@@ -194,14 +194,17 @@ function updateEconomy(dt){
     if(b.flash>0) b.flash-=dt;
     if(b.type==='wind'&&buildingConnected(b)){
       b.prodT-=dt*(1+(bldFx().prod||0));
-      if(b.prodT<=0){ b.prodT=10; if(b.barrels<3){ b.barrels++; floatText(b.x+0.5,b.y-0.4,'beczka wody','#35d8c6'); } }
+      if(b.prodT<=0){ b.prodT=9; if(b.barrels<4){ b.barrels++; floatText(b.x+0.5,b.y-0.4,'beczka wody','#35d8c6'); } }
     }
     if(b.type==='greenhouse'&&buildingConnected(b)){
       b.prodT-=dt*(1+(bldFx().prod||0));
       if(b.prodT<=0){
-        b.prodT=14;
-        if(b.crates<2&&S.water>8){ S.water-=1; b.crates++; floatText(b.x+0.5,b.y-0.4,'skrzynia kłosów','#e8c96a'); }
-        else if(S.water<=8) floatText(b.x+0.5,b.y-0.4,'oranżeria czeka na wodę','#ffb59d');
+        b.prodT=12;
+        /* podlewanie gaśnie dopiero przy prawie pustym zbiorniku:
+           dawny próg 8 domykał spiralę (mało wody = brak żywności
+           = wolniejsza praca = jeszcze mniej wody) */
+        if(b.crates<3&&S.water>2){ S.water-=1; b.crates++; floatText(b.x+0.5,b.y-0.4,'skrzynia kłosów','#e8c96a'); }
+        else if(S.water<=2) floatText(b.x+0.5,b.y-0.4,'oranżeria czeka na wodę','#ffb59d');
       }
     }
     if(b.type==='quarry'&&buildingConnected(b)){
@@ -211,7 +214,7 @@ function updateEconomy(dt){
     if(b.type==='bakery'){
       /* piekarnia bez kłosów nie stoi po cichu: po 25 s przestoju
          dziennik mówi wprost, co jest wąskim gardłem łańcucha */
-      if(b.built&&buildingConnected(b)&&b.grain<1&&b.crates<2){
+      if(b.built&&buildingConnected(b)&&b.grain<1&&b.crates<=2){
         b.idleT=(b.idleT||0)+dt;
         if(b.idleT>25&&!b.idleWarned){
           b.idleWarned=true;
@@ -222,7 +225,7 @@ function updateEconomy(dt){
         }
       } else { b.idleT=0; b.idleWarned=false; }
       /* łańcuch: 1 skrzynia kłosów -> 2 skrzynie żywności */
-      if(b.grain>=1&&b.crates<2&&buildingConnected(b)){
+      if(b.grain>=1&&b.crates<=2&&buildingConnected(b)){
         b.procT+=dt*workFactor()*(1+(bldFx().prod||0));
         if(b.procT>=9){ b.procT=0; b.grain-=1; b.crates+=2; floatText(b.x+0.5,b.y-0.5,'świeży wypiek ×2','#e8ac5c'); }
       } else b.procT=0;

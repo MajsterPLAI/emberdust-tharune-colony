@@ -817,7 +817,7 @@ function ghostCandidates(tool,near){
     return q.kind==='building';
   }));
   var warehouses=buildingsOf('warehouse');
-  var scored=[];
+  var scored=[], fallback=[];
   for(var y=0;y<GH-1;y++)for(var x=0;x<GW-1;x++){
     var info=placementInfo(tool,x,y);
     if(!info.ok) continue;
@@ -828,9 +828,17 @@ function ghostCandidates(tool,near){
         if(inMap(t[0],t[1])&&distF[t[1]*GW+t[0]]<roughAuto)
           roughAuto=distF[t[1]*GW+t[0]];
       });
-      /* wstępny odsiew: miejsce poza zasięgiem auto-drogi nie jest
-         „dobrym miejscem”, nawet jeśli sam plac 2×2 jest wolny */
-      if(roughAuto>AUTO_ROAD_MAX) continue;
+      /* miejsce poza zasięgiem auto-drogi nie jest „dobrym
+         miejscem”, ale na ciasnej mapie lepszy budowalny plac bez
+         drogi niż żaden: trafia na listę awaryjną i wraca tylko,
+         gdy nie ma ani jednego miejsca z drogą */
+      if(roughAuto>AUTO_ROAD_MAX){
+        fallback.push({x:x,y:y,roughAuto:roughAuto,
+          score:dist(x+0.5,y+0.5,c[0],c[1])*0.34+
+            (info.connected!==false?0:6),
+          connected:!!info.connected,fallback:true});
+        continue;
+      }
     }
     /* Malowany sprite jest szerszy niż plac 2×2, więc duch tuż przy
        istniejącym budynku wygląda, jakby na niego nachodził, choć
@@ -851,6 +859,7 @@ function ghostCandidates(tool,near){
     var score=dist(x+0.5,y+0.5,c[0],c[1])*0.34
       +roughAuto*1.35
       +Math.abs(Math.min(nearB,7)-5)*0.35+clearancePenalty
+      +(minGap<0.95?(0.95-minGap)*6:0)
       -(info.connected!==false?2.5:0);
     if(tool==='warehouse'){
       var access=warehouseAccessInfo(x,y);
@@ -874,18 +883,18 @@ function ghostCandidates(tool,near){
     }
   }
   scored.sort(function(a,b){return a.score-b.score;});
-  /* jeśli istnieje miejsce z pełnym polem luzu od brył, duch i
-     pierścienie nie proponują miejsc przyklejonych do budynków */
-  var roomy=scored.filter(function(cand){return cand.minGap>=0.95;});
-  if(roomy.length) scored=roomy;
+  /* luz od brył jest tylko karą w punktacji, nie twardym filtrem:
+     dawny filtr „roomy” usuwał wszystkie ciasne, lecz poprawne
+     miejsca, gdy istniało luźne miejsce z nieważną auto-drogą —
+     na ciasnej mapie „Znajdź dobre miejsce” zwracało pustkę */
   if(tool!=='warehouse'){
     /* Walidacja właściwa: plan liczony z wyłączeniem footprintu
        kandydata. Wstępne pole odległości mogło prowadzić drogę przez
        przyszły budynek; takie miejsce nie trafia na pierścień ani
        pod ducha. Sprawdzamy tylko czołówkę, żeby telefon nie liczył
        BFS dla każdego wolnego placu. */
-    var validated=[];
-    for(var vi=0;vi<scored.length&&validated.length<28;vi++){
+    var validated=[], fullPlans=0;
+    for(var vi=0;vi<scored.length&&validated.length<10&&vi<140;vi++){
       var cand0=scored[vi];
       /* Szybka walidacja na wspólnym polu odległości: rekonstrukcja
          trasy z wyłączeniem footprintu kandydata. Gdy się uda,
@@ -906,25 +915,41 @@ function ghostCandidates(tool,near){
         if(bestT&&bd<=AUTO_ROAD_MAX)
           plan=bd===0?[]:planFromField(distF,bestT[0],bestT[1],excl);
       }
-      if(!plan) plan=planAutoRoad(cand0.x,cand0.y);
+      if(!plan){
+        if(fullPlans>=40) continue; /* limit pełnych BFS na telefon */
+        fullPlans++;
+        plan=planAutoRoad(cand0.x,cand0.y);
+      }
       if(!plan) continue;
       cand0.autoLen=plan.length;
       cand0.score+=(plan.length-cand0.roughAuto)*1.35;
       validated.push(cand0);
     }
     scored=validated.sort(function(a,b){return a.score-b.score;});
+    if(!scored.length&&fallback.length){
+      /* ciasna mapa: żadne miejsce z auto-drogą, ale budowalne
+         place istnieją — duch staje na najlepszym z nich, a pasek
+         uczciwie ostrzega o braku drogi zamiast udawać pustkę */
+      scored=fallback.sort(function(a,b){return a.score-b.score;})
+        .slice(0,10);
+      scored.forEach(function(cand){ cand.autoLen=-1; });
+    }
   }
   var out=[];
-  scored.forEach(function(cand){
-    if(out.length>=7) return;
-    var far=out.every(function(o){return dist(o[0],o[1],cand.x,cand.y)>=3.1;});
-    if(far){
-      var spot=[cand.x,cand.y];
-      spot.autoLen=cand.autoLen||0;
-      spot.connected=!!cand.connected;
-      spot.score=cand.score;
-      out.push(spot);
-    }
+  [3.1,1.5].forEach(function(minDist){
+    scored.forEach(function(cand){
+      if(out.length>=7) return;
+      var far=out.every(function(o){
+        return dist(o[0],o[1],cand.x,cand.y)>=minDist;});
+      if(far){
+        var spot=[cand.x,cand.y];
+        spot.autoLen=(cand.autoLen==null?0:cand.autoLen);
+        spot.connected=!!cand.connected;
+        spot.fallback=!!cand.fallback;
+        spot.score=cand.score;
+        out.push(spot);
+      }
+    });
   });
   return out;
 }
@@ -959,7 +984,9 @@ function cycleGhostSpot(){
   });
   var next=cands[(idx+1)%cands.length];
   placeLock=[next[0],next[1]]; S.hover=[next[0],next[1]];
-  clearHintFlash();
+  if(next.fallback)
+    hintFlash('⚠ Na tej ciasnej mapie nie ma wolnego miejsca z auto-drogą — duch stoi na budowalnym polu bez pewnej drogi do składu.');
+  else clearHintFlash();
   pulse(next[0]+0.5,next[1]+0.5,'#82e28d'); haptic(10);
   refreshPlaceTiles(); refreshPlaceBar();
 }
@@ -981,7 +1008,14 @@ function snapGhostNear(x,y,reason){
   placeLock=[best[0],best[1]]; S.hover=[best[0],best[1]];
   pulse(best[0]+0.5,best[1]+0.5,'#82e28d');
   refreshPlaceTiles(); refreshPlaceBar();
-  if(reason) hintFlash('Tu nie postawisz — '+reason+'. Duch przesunięty na najbliższe wolne dobre miejsce.');
+  if(reason){
+    /* komunikat mówi o dwóch różnych polach wprost: tamto było złe
+       (np. mgła), to pod duchem jest odkryte — inaczej pasek
+       „przy drodze ✓” wyglądał na sprzeczny z „mgła nie” */
+    var roadOk=best.connected||best.autoLen>=0;
+    hintFlash('Tam nie postawisz — '+reason+'. Duch stoi teraz na odkrytym polu '+
+      (roadOk?'przy drodze do składu ✓.':'bez pewnej drogi do składu ⚠ — pasek poniżej ostrzega.'));
+  }
   return true;
 }
 var boxMode=false, mousePos=null, lastGroupKey='', lastGroupT=0;
@@ -1566,6 +1600,45 @@ document.getElementById('btnPlaceCancel').addEventListener('click',function(){
 document.getElementById('banner').addEventListener('click',jumpToAttack);
 document.getElementById('goalChip').addEventListener('click',function(){
   if(!currentGoal) return;
+  /* pages41: cel rekrutacji i zagadki prowadzi do panelu, zanim
+     kamera cokolwiek wycentruje — wcześniej chip celu unit/puzzle
+     tylko centrował skład i wyglądał na martwy. Chip kryzysu
+     wody/żywności i chip budowy idą dalej starą ścieżką. */
+  if(currentGoal.armyFull){
+    /* limit wojska blokuje specjalistę: chip od razu uzbraja
+       narzędzie koszar zamiast otwierać panel bez wyjścia */
+    setTool('barracks');
+    if(typeof warnArmyLimitIfFull==='function') warnArmyLimitIfFull();
+    return;
+  }
+  if(currentGoal.objKind==='unit'&&currentGoal.unitType){
+    if(window.__showSideTab) window.__showSideTab('wojsko');
+    if(window.__openSideDrawer) window.__openSideDrawer();
+    document.body.classList.add('side-tall');
+    if(typeof refreshWorldTrainBtn==='function') refreshWorldTrainBtn();
+    S.trainType=currentGoal.unitType;
+    refreshArmyButtons();
+    var def=UNIT_TYPES[currentGoal.unitType];
+    if(def) log('Koszary będą szkolić: '+def.name+' ('+def.cost+' żywności, '+def.desc+').');
+    var unitType=currentGoal.unitType;
+    requestAnimationFrame(function(){
+      var tb=document.querySelector('#trainBtns button[data-train="'+
+        unitType+'"]');
+      if(tb&&tb.scrollIntoView) tb.scrollIntoView({block:'center'});
+    });
+    return;
+  }
+  if(currentGoal.objKind==='puzzle'){
+    if(window.__showSideTab) window.__showSideTab('wiecej','brama');
+    if(window.__openSideDrawer) window.__openSideDrawer();
+    document.body.classList.add('side-tall');
+    if(typeof renderPuzzle==='function') renderPuzzle();
+    requestAnimationFrame(function(){
+      var box=document.getElementById('puzzleBox');
+      if(box&&box.scrollIntoView) box.scrollIntoView({block:'start'});
+    });
+    return;
+  }
   if(currentGoal.at) centerCam(currentGoal.at[0],currentGoal.at[1]);
   if(currentGoal.action==='scout'){
     /* diagnostyka braku złoża prowadzi od razu do zwiadu: kasztelan
@@ -1621,6 +1694,7 @@ document.querySelectorAll('#trainBtns button').forEach(function(b){
   b.addEventListener('click',function(){
     S.trainType=b.dataset.train; refreshArmyButtons();
     log('Koszary będą szkolić: '+UNIT_TYPES[S.trainType].name+' ('+UNIT_TYPES[S.trainType].cost+' żywności, '+UNIT_TYPES[S.trainType].desc+').');
+    if(typeof warnArmyLimitIfFull==='function') warnArmyLimitIfFull();
   });
 });
 document.getElementById('btnSelAll').addEventListener('click',function(){

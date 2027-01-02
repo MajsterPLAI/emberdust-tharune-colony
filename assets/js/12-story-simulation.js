@@ -655,18 +655,31 @@ function endGame(won,reason){
       } else {
         unlockedTxt='Kampania ukończona w całości — wszystkie plansze są twoje w wolnej grze. Tharune należy do ciebie, kasztelanie.';
       }
-      /* najpierw decyzja kasztelana, potem wybór następnej gałęzi */
+      /* przycisk następnej misji widać od razu pod decyzją:
+         do wyboru gałęzi jest wyłączony z wyjaśnieniem, a jedno
+         stuknięcie opcji decyzji odblokowuje go natychmiast */
       var renderNext=function(){
         var box=document.getElementById('endNextBtns');
         if(!box) return;
         box.innerHTML='';
+        var pending=(typeof pendingPostDecision==='function')&&
+          !!pendingPostDecision();
+        if(pending&&nextList.length){
+          var note=document.createElement('p');
+          note.className='fine endNextNote';
+          note.textContent='🌳 Wybierz gałąź decyzji powyżej — następna misja odblokuje się od razu po jednym stuknięciu.';
+          box.appendChild(note);
+        }
         nextList.forEach(function(i){
           var b=document.createElement('button');
           b.type='button'; b.className='bigbtn';
           b.textContent='▶  Misja '+(i+1)+': '+CAMPAIGN[i].title+' ('+CAMPAIGN[i].act+')';
+          if(pending){
+            b.disabled=true;
+            b.setAttribute('aria-disabled','true');
+            b.title='Najpierw wybierz gałąź decyzji kasztelana';
+          }
           b.addEventListener('click',function(){
-            /* niepodjęta decyzja kasztelana nie ginie po cichu:
-               pierwsze stuknięcie uzbraja ostrzeżenie o pominięciu */
             if(typeof guardPendingPostDecision==='function'&&
                guardPendingPostDecision(b)) return;
             startMission(i,true);
@@ -690,6 +703,7 @@ function endGame(won,reason){
         renderPostMissionDecision(mission,document.getElementById('endDecision'),
           function(){ if(window._renderNextMissions) window._renderNextMissions();
                       if(typeof buildSelectors==='function') buildSelectors(); });
+      renderNext(); /* widoczna od razu, także przed decyzją */
     } else {
       var _nb=document.getElementById('endNextBtns'); if(_nb) _nb.innerHTML='';
       document.getElementById('endText').textContent=
@@ -714,6 +728,13 @@ function endGame(won,reason){
   drawEndChart();
   if(typeof updateHUD==='function') updateHUD();
   var ovEnd=document.getElementById('ovEnd');
+  /* pasek „następna misja / powtórz / menu” stoi tuż pod decyzją,
+     przed epilogiem i wykresem: na telefonie widać go bez
+     przewijania arkusza zwycięstwa */
+  var _endBtns=document.getElementById('endBtns');
+  var _endDecision=document.getElementById('endDecision');
+  if(_endBtns&&_endDecision&&_endDecision.parentNode)
+    _endDecision.parentNode.insertBefore(_endBtns,_endDecision.nextSibling);
   ovEnd.hidden=false;
   /* arkusz końca zawsze od góry: decyzja kasztelana (na górze)
      widoczna bez przewijania w ciemno, także na telefonie */

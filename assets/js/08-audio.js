@@ -6,8 +6,9 @@
    Budowa (młotek/piła), kroki na skale i popielisku, walka (stal, strzała,
    róg), ambient (wiatr płaskowyżu, odległe dzwonki kupców), UI (drewno).
    AudioContext startuje dopiero po geście gracza; przycisk 🔊 wycisza. */
-var AC=null, masterGain=null, musicGain=null, musicVerb=null, noiseBuf=null, soundMuted=false, ambientOn=false;
+var AC=null, masterGain=null, musicGain=null, musicVerb=null, musicDelay=null, noiseBuf=null, soundMuted=false, ambientOn=false;
 var musicVol=0.55, musicDuck=false, musicTimer=null, musicStep=0, musicNextT=0, musicIntensity=0.12, lastFluteFreq=0;
+var musicTempo=0.30; /* bieżąca długość ósemki, wygładzana między nastrojami */
 /* preferencje dźwięku przeżywają odświeżenie strony (ten sam magazyn co autosave) */
 var AUDIO_PREFS={muted:false,music:0.55,narrator:true};
 try{
@@ -41,16 +42,40 @@ function audioInit(){
   masterGain=AC.createGain(); masterGain.gain.value=soundMuted?0:0.5;
   masterGain.connect(comp);
   /* muzyka ma własną szynę: suwak niezależny od efektów,
-     przyciszenie tylko pod głos lektora */
+     przyciszenie tylko pod głos lektora. Delikatny dół pasma
+     dokłada wiolonczeli i bębnowi ciała na głośniku telefonu,
+     bez podbijania środka, gdzie gra flet i lektor. */
   musicGain=AC.createGain(); musicGain.gain.value=musicGainValue();
-  musicGain.connect(comp);
+  var musicTone=AC.createBiquadFilter(); musicTone.type='lowshelf';
+  musicTone.frequency.value=220; musicTone.gain.value=2.2;
+  musicGain.connect(musicTone); musicTone.connect(comp);
+  /* pogłos sali karawany: dłuższy ogon niż dawniej, przycięta góra,
+     żeby smyczki i chór miały przestrzeń, a nie syk */
   musicVerb=AC.createConvolver();
-  var irLen=Math.floor(AC.sampleRate*1.9), ir=AC.createBuffer(2,irLen,AC.sampleRate);
-  for(var ch=0;ch<2;ch++){ var id=ir.getChannelData(ch);
-    for(var ii=0;ii<irLen;ii++) id[ii]=(Math.random()*2-1)*Math.pow(1-ii/irLen,2.6); }
+  var irLen=Math.floor(AC.sampleRate*2.8), ir=AC.createBuffer(2,irLen,AC.sampleRate);
+  for(var ch=0;ch<2;ch++){ var id=ir.getChannelData(ch), lpS=0;
+    for(var ii=0;ii<irLen;ii++){
+      var wN=Math.random()*2-1;
+      lpS=lpS*0.72+wN*0.28; /* wstępne przyciemnienie impulsu */
+      id[ii]=lpS*Math.pow(1-ii/irLen,3.1)*1.7;
+    } }
   musicVerb.buffer=ir;
-  var verbGain=AC.createGain(); verbGain.gain.value=0.20;
-  musicVerb.connect(verbGain); verbGain.connect(musicGain);
+  var verbFilter=AC.createBiquadFilter(); verbFilter.type='lowpass';
+  verbFilter.frequency.value=3600; verbFilter.Q.value=0.4;
+  var verbGain=AC.createGain(); verbGain.gain.value=0.24;
+  musicVerb.connect(verbFilter); verbFilter.connect(verbGain);
+  verbGain.connect(musicGain);
+  /* echo fletu w rytmie: opóźnienie 1,5 ósemki (0,405 s przy
+     tempie gry) ze sprzężeniem przez filtr — odpowiedzi fletu
+     wracają ciemniejsze, jak odbicie od skał płaskowyżu */
+  musicDelay=AC.createDelay(1); musicDelay.delayTime.value=0.405;
+  var delayFb=AC.createGain(); delayFb.gain.value=0.30;
+  var delayFilter=AC.createBiquadFilter(); delayFilter.type='lowpass';
+  delayFilter.frequency.value=2100; delayFilter.Q.value=0.5;
+  var delayGain=AC.createGain(); delayGain.gain.value=0.15;
+  musicDelay.connect(delayFilter); delayFilter.connect(delayFb);
+  delayFb.connect(musicDelay);
+  delayFilter.connect(delayGain); delayGain.connect(musicGain);
   noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
   var data=noiseBuf.getChannelData(0), last=0;
   for(var i=0;i<data.length;i++){ var w=Math.random()*2-1; last=(last+0.02*w)/1.02; data[i]=(w*0.55+last*2.2)*0.6; }
@@ -96,14 +121,21 @@ function setMusicVolume(v){
     musicGain.gain.setTargetAtTime(musicGainValue(),AC.currentTime,0.06);
 }
 function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
-function musicOut(pan){
+function musicOut(pan,echoAmt){
   var g=AC.createGain();
   if(AC.createStereoPanner){
     var p=AC.createStereoPanner(); p.pan.value=pan||0;
     g.connect(p); p.connect(musicGain);
     var send=AC.createGain(); send.gain.value=0.55;
     p.connect(send); send.connect(musicVerb);
-  } else { g.connect(musicGain); g.connect(musicVerb); }
+    if(echoAmt&&musicDelay){
+      var echoSend=AC.createGain(); echoSend.gain.value=echoAmt;
+      p.connect(echoSend); echoSend.connect(musicDelay);
+    }
+  } else {
+    g.connect(musicGain); g.connect(musicVerb);
+    if(echoAmt&&musicDelay) g.connect(musicDelay);
+  }
   return g;
 }
 /* Lutnia liczona raz na ton do bufora. Wcześniej struna była pętlą
@@ -148,7 +180,7 @@ function lutePluck(midi,t,vel,pan){
 }
 function fluteNote(midi,t,dur,vel){
   var freq=mtof(midi);
-  var out=musicOut(0.12);
+  var out=musicOut(0.12,0.55); /* flet odpowiada sam sobie echem skał */
   var lp=AC.createBiquadFilter(); lp.type='lowpass';
   lp.frequency.value=Math.min(2400,freq*3); lp.Q.value=0.5; lp.connect(out);
   var g=AC.createGain(); g.gain.value=0; g.connect(lp);
@@ -217,13 +249,121 @@ function frameDrum(kind,t,vel){
     n3.start(t,Math.random()*0.6); n3.stop(t+0.1);
   }
 }
-/* Kompozycja „Karawana": 32 takty 6/8 w d-moll harmonicznym, cztery
-   części — temat, wariacja z ozdobnikami, jaśniejszy most w F-dur
-   (lutnia prowadzi, flet harmonizuje) i powrót tematu z cichym
-   oddechem przed finałem. Tempo żwawe (ósemka 0,27 s), bęben
-   galopuje dum–tek, shaker trzyma puls także w spokoju, bas lutni
-   chodzi korzeń–kwinta–dźwięk prowadzący. Warstwa bojowa dokłada
-   gęsty bęben, ostinato i flet oktawę wyżej — ten sam utwór, więcej ognia. */
+/* Smyczki: trzy głosy akordu, każdy z pary lekko rozstrojonych
+   pił przez ciemny filtr — podkład, który trzyma harmonię między
+   szarpnięciami lutni. Wolny atak, więc nie walczy z melodią. */
+function bowedPad(chord,t,dur,vel,bright){
+  var notes=[chord[1],chord[2],chord[3]], pans=[-0.28,0.02,0.28];
+  for(var i=0;i<3;i++){
+    var freq=mtof(notes[i]);
+    var out=musicOut(pans[i]);
+    var lp=AC.createBiquadFilter(); lp.type='lowpass';
+    lp.frequency.value=820+bright*1050; lp.Q.value=0.45; lp.connect(out);
+    var g=AC.createGain(); g.gain.value=0; g.connect(lp);
+    var peak=vel*(i===1?0.85:1);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(peak,t+Math.min(0.5,dur*0.34));
+    g.gain.setTargetAtTime(peak*0.82,t+dur*0.4,Math.max(0.1,dur*0.3));
+    g.gain.setTargetAtTime(0.0001,t+Math.max(0.15,dur-0.28),0.13);
+    for(var dI=0;dI<2;dI++){
+      var o=AC.createOscillator(); o.type='sawtooth';
+      o.frequency.value=freq;
+      o.detune.value=dI?5:-5;
+      var og=AC.createGain(); og.gain.value=0.5;
+      o.connect(og); og.connect(g);
+      o.start(t); o.stop(t+dur+0.55);
+    }
+  }
+}
+/* Wiolonczela: korzeń akordu smyczkiem, z subem pod spodem.
+   Daje kompozycji dół, którego sama lutnia nie miała. */
+function celloNote(midi,t,dur,vel){
+  var freq=mtof(midi-12);
+  var out=musicOut(-0.06);
+  var lp=AC.createBiquadFilter(); lp.type='lowpass';
+  lp.frequency.value=540; lp.Q.value=0.6; lp.connect(out);
+  var g=AC.createGain(); g.gain.value=0; g.connect(lp);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vel,t+0.16);
+  g.gain.setTargetAtTime(vel*0.8,t+0.2,Math.max(0.1,dur*0.35));
+  g.gain.setTargetAtTime(0.0001,t+Math.max(0.12,dur-0.18),0.09);
+  var o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=freq;
+  var sub=AC.createOscillator(); sub.type='sine'; sub.frequency.value=freq;
+  var subG=AC.createGain(); subG.gain.value=0.65;
+  o.connect(g); sub.connect(subG); subG.connect(g);
+  o.start(t); sub.start(t); o.stop(t+dur+0.4); sub.stop(t+dur+0.4);
+}
+/* Chór Talu: dwa głosy bez słów (sinus + trójkąt przez formant),
+   wolne wibrato — część nocna i menu. */
+function choirPad(chord,t,dur,vel){
+  var notes=[chord[2],chord[3]], pans=[-0.16,0.18];
+  for(var i=0;i<2;i++){
+    var freq=mtof(notes[i]);
+    var out=musicOut(pans[i],0.25);
+    var form=AC.createBiquadFilter(); form.type='bandpass';
+    form.frequency.value=i?880:660; form.Q.value=0.85; form.connect(out);
+    var g=AC.createGain(); g.gain.value=0; g.connect(form);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vel,t+Math.min(0.7,dur*0.42));
+    g.gain.setTargetAtTime(vel*0.85,t+dur*0.45,Math.max(0.12,dur*0.3));
+    g.gain.setTargetAtTime(0.0001,t+Math.max(0.2,dur-0.3),0.16);
+    var o=AC.createOscillator(); o.type='sine'; o.frequency.value=freq;
+    var o2=AC.createOscillator(); o2.type='triangle'; o2.frequency.value=freq*2;
+    var g2=AC.createGain(); g2.gain.value=0.16;
+    var vib=AC.createOscillator(); vib.frequency.value=4.6+i*0.35;
+    var vibG=AC.createGain(); vibG.gain.setValueAtTime(0,t);
+    vibG.gain.linearRampToValueAtTime(freq*0.004,t+dur*0.6);
+    vib.connect(vibG); vibG.connect(o.frequency);
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    o.start(t); o2.start(t); vib.start(t);
+    o.stop(t+dur+0.6); o2.stop(t+dur+0.6); vib.stop(t+dur+0.6);
+  }
+}
+/* Bęben wojenny pod warstwę bojową: niski dum z membraną. */
+function warDrum(t,vel){
+  var out=musicOut(0);
+  var o=AC.createOscillator(), g=AC.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(86,t);
+  o.frequency.exponentialRampToValueAtTime(41,t+0.32);
+  g.gain.setValueAtTime(vel,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.46);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t+0.52);
+  var n=AC.createBufferSource(); n.buffer=noiseBuf; n.loop=true;
+  var nf=AC.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=620;
+  var ng=AC.createGain(); ng.gain.setValueAtTime(vel*0.4,t);
+  ng.gain.exponentialRampToValueAtTime(0.0001,t+0.13);
+  n.connect(nf); nf.connect(ng); ng.connect(out);
+  n.start(t,Math.random()*0.6); n.stop(t+0.16);
+}
+/* Kaskada harfy na wejście części: akord w górę, cicho. */
+function harpCascade(chord,t,vel){
+  var notes=[chord[2]+12,chord[3]+12,chord[1]+24,chord[2]+24];
+  for(var i=0;i<notes.length;i++)
+    lutePluck(notes[i],t+i*0.075,vel*(1-i*0.14),-0.05+i*0.09);
+}
+/* Talerz na przełom części (brama, finał): szumowy swell. */
+function cymbalSwell(t,vel){
+  var out=musicOut(0.05);
+  var n=AC.createBufferSource(); n.buffer=noiseBuf; n.loop=true;
+  var hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=5800;
+  var g=AC.createGain(); g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vel,t+0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+1.9);
+  n.connect(hp); hp.connect(g); g.connect(out);
+  n.start(t,Math.random()*0.6); n.stop(t+2.0);
+}
+/* Kompozycja „Karawana światów": 64 takty 6/8 (ok. 1:45 pętli),
+   osiem części — temat w d-moll harmonicznym (augmentowana sekunda
+   Bb–Cis daje pustynny kolor), wariacja, jaśniejszy most w F-dur,
+   noc Talu w a-moll (chór, połowiczny bęben), wschód bramy
+   w g-moll, powrót tematu, drugi most i finał z oddechem przed
+   ostatnim akordem. Lutnia szarpie, flet prowadzi z echem skał,
+   smyczki trzymają harmonię, wiolonczela daje dół, bęben ramowy
+   galopuje dum–tek. Menu gra wolniej i rzadziej (bez galopu),
+   noc zwalnia puls, a warstwa bojowa dokłada bęben wojenny,
+   gęstszy bęben, ostinato i flet oktawę wyżej — ten sam utwór,
+   więcej ognia. */
 var MUSIC_CHORDS=[
   /* A: temat */        [50,57,62,65],[50,57,62,65],[46,53,58,62],[43,50,55,58],
                         [50,57,62,65],[46,53,58,62],[43,50,55,58],[45,52,57,61],
@@ -231,7 +371,15 @@ var MUSIC_CHORDS=[
                         [53,57,60,65],[46,53,58,62],[43,50,55,58],[45,52,57,61],
   /* B: most w F */     [53,57,60,65],[53,57,60,65],[46,53,58,62],[53,57,60,65],
                         [43,50,55,58],[50,57,62,65],[46,53,58,62],[45,52,57,61],
+  /* C: noc Talu */     [45,52,57,60],[45,52,57,60],[53,57,60,65],[48,55,60,64],
+                        [45,52,57,60],[53,57,60,65],[50,57,62,65],[52,56,59,64],
+  /* D: wschód bramy */ [43,50,55,58],[50,57,62,65],[46,53,58,62],[45,52,57,61],
+                        [43,50,55,58],[51,58,63,67],[46,53,58,62],[45,52,57,61],
   /* A3: powrót */      [50,57,62,65],[50,57,62,65],[46,53,58,62],[43,50,55,58],
+                        [53,57,60,65],[46,53,58,62],[43,50,55,58],[45,52,57,61],
+  /* B2: drugi most */  [53,57,60,65],[48,55,60,64],[43,50,55,58],[45,52,57,61],
+                        [53,57,60,65],[46,53,58,62],[43,50,55,58],[45,52,57,61],
+  /* finał */           [50,57,62,65],[50,57,62,65],[46,53,58,62],[43,50,55,58],
                         [50,57,62,65],[50,57,62,65],[45,52,57,61],[50,57,62,65]
 ];
 /* melodia prowadząca: [takt, ósemka, midi, długość w ósemkach] */
@@ -249,10 +397,29 @@ var MUSIC_LEAD=[
   [18,0,74,3],[18,3,77,3],            [19,0,76,2],[19,2,74,2],[19,4,73,2],
   [20,0,70,3],[20,3,74,3],            [21,0,69,2],[21,2,73,2],[21,4,74,2],
   [22,0,70,2],[22,2,69,2],[22,4,67,2],[23,0,69,6],
-  [24,0,74,3],[24,3,73,1],[24,4,74,2],[25,0,77,3],[25,3,76,1],[25,4,74,2],
-  [26,0,70,3],[26,3,69,3],            [27,0,67,2],[27,2,70,2],[27,4,69,2],
-  [28,0,74,6],                        [30,0,69,2],[30,2,73,2],[30,4,76,2],
-  [31,0,74,6]
+  /* noc Talu: niżej, rzadziej, długie tony nad chórem */
+  [24,0,69,6],                        [25,0,72,3],[25,3,69,3],
+  [26,0,77,3],[26,3,76,3],            [27,0,76,3],[27,3,72,3],
+  [28,0,69,3],[28,3,64,3],            [29,0,65,3],[29,3,69,3],
+  [30,0,74,3],[30,3,72,3],            [31,0,68,3],[31,3,71,3],
+  /* wschód bramy: melodia wspina się ku finałowi części */
+  [32,0,70,2],[32,2,74,2],[32,4,77,2],[33,0,79,3],[33,3,77,3],
+  [34,0,77,2],[34,2,74,2],[34,4,70,2],[35,0,73,3],[35,3,76,3],
+  [36,0,79,3],[36,3,82,3],            [37,0,79,2],[37,2,75,2],[37,4,74,2],
+  [38,0,70,3],[38,3,74,3],            [39,0,76,2],[39,2,73,2],[39,4,69,2],
+  [40,0,74,1],[40,1,74,1],[40,2,77,2],[40,4,76,2],
+  [41,0,77,1],[41,1,79,1],[41,2,81,2],[41,4,79,2],
+  [42,0,77,3],[42,3,74,3],            [43,0,70,2],[43,2,73,2],[43,4,74,2],
+  [44,0,77,2],[44,2,76,2],[44,4,74,2],[45,0,70,2],[45,2,74,2],[45,4,77,2],
+  [46,0,76,3],[46,3,73,1],[46,4,74,2],[47,0,69,2],[47,2,73,2],[47,4,76,2],
+  [48,0,77,3],[48,3,81,3],            [49,0,79,2],[49,2,76,2],[49,4,72,2],
+  [50,0,74,3],[50,3,70,3],            [51,0,69,3],[51,3,73,3],
+  [52,0,77,3],[52,3,81,3],            [53,0,79,2],[53,2,77,2],[53,4,74,2],
+  [54,0,70,2],[54,2,69,2],[54,4,67,2],[55,0,69,6],
+  [56,0,74,3],[56,3,73,1],[56,4,74,2],[57,0,77,3],[57,3,76,1],[57,4,74,2],
+  [58,0,70,3],[58,3,69,3],            [59,0,67,2],[59,2,70,2],[59,4,69,2],
+  [60,0,74,6],                        [62,0,69,2],[62,2,73,2],[62,4,76,2],
+  [63,0,74,6]
 ];
 var MUSIC_STEP=0.27; /* bieżąca długość ósemki (boju trochę szybciej) */
 function musicTargetIntensity(){
@@ -263,84 +430,133 @@ function musicTargetIntensity(){
   return 0.16;
 }
 function scheduleMusicStep(step,t){
-  var bar=Math.floor(step/6)%32, beat=step%6;
-  var chord=MUSIC_CHORDS[bar], next=MUSIC_CHORDS[(bar+1)%32];
+  var bar=Math.floor(step/6)%64, beat=step%6;
+  var chord=MUSIC_CHORDS[bar], next=MUSIC_CHORDS[(bar+1)%64];
   var inten=musicIntensity;
   var combat=clamp((inten-0.22)/0.78,0,1);
-  var section=Math.floor(bar/8);            /* 0 temat, 1 wariacja, 2 most, 3 powrót */
-  var breakdown=(bar===28||bar===29)&&combat<0.4; /* oddech przed finałem */
-  var build=bar===30;
-  /* frazowa dynamika: crescendo przez część, kulminacja w moście */
-  var swell=(0.84+0.26*Math.sin(Math.PI*((bar%8)+beat/6)/8))*(section===2?1.10:1);
+  /* 0 temat, 1 wariacja, 2 most, 3 noc Talu, 4 wschód bramy,
+     5 powrót, 6 drugi most, 7 finał */
+  var section=Math.floor(bar/8);
+  var night=section===3&&combat<0.4;
+  var menu=(typeof S==='undefined'||!S||!S.started||S.paused||S.over)&&combat<0.4;
+  var breakdown=(bar===60||bar===61)&&combat<0.4; /* oddech przed finałem */
+  var build=bar===62;
+  /* frazowa dynamika: crescendo przez część, kulminacja w moście
+     i na wschodzie bramy, noc i menu ciszej */
+  var swell=(0.84+0.26*Math.sin(Math.PI*((bar%8)+beat/6)/8))*
+    ((section===2||section===6)?1.08:(section===4?1.12:1));
+  if(night) swell*=0.78;
+  if(menu) swell*=0.82;
   if(breakdown) swell*=0.55;
   if(build) swell*=1.12;
   var sd=MUSIC_STEP;
+  /* groove 6/8: słabe ósemki lekko za pulsem, jak krok karawany;
+     humanizacja z hasha kroku (deterministyczna, bez losowania
+     przy każdym planowaniu) rusza arpeggio i bęben o kilka ms */
+  var groove=[0,0.014,0.005,0,0.014,0.005][beat];
+  var hum=(((step*2654435761)>>>0)/4294967295-0.5);
+  var tg=t+groove+hum*0.010;
+  var velK=0.94+hum*0.12;
+  /* --- smyczki, wiolonczela i chór: harmonia pod lutnią --- */
+  if(beat===0){
+    var barDur=sd*6;
+    if(!breakdown)
+      bowedPad(chord,t,barDur,(menu?0.030:(night?0.026:0.034))*
+        swell*(1+combat*0.35),combat+(section===4?0.35:0));
+    celloNote(chord[0],t,barDur*(night||menu?0.92:0.62),
+      (breakdown?0.05:0.085)*swell*(1+combat*0.3));
+    if(night||menu)
+      choirPad(chord,t,barDur,(night?0.045:0.032)*swell);
+    if(bar%8===0&&!menu) harpCascade(chord,t+0.02,0.16*swell);
+    if((bar===32||bar===56)&&!menu) cymbalSwell(t,0.020*swell);
+  }
+  if(beat===3&&(section===4||combat>0.3)&&!breakdown)
+    celloNote(chord[1],t,sd*2.6,0.06*swell*(0.7+combat*0.6));
   /* --- lutnia: bas chodzi, arpeggio tańczy, akord na początku części --- */
   if(beat===0){
-    lutePluck(chord[0],t,0.46*swell*(1+combat*0.3),-0.10);
-    if(bar%8===0||bar===31){ /* rozłożony akord jak uderzenie w struny */
-      lutePluck(chord[1],t+0.02,0.30*swell,-0.16);
-      lutePluck(chord[2],t+0.04,0.28*swell,-0.05);
-      lutePluck(chord[3],t+0.06,0.26*swell,0.05);
+    lutePluck(chord[0],t,0.42*swell*(1+combat*0.3),-0.10);
+    if(bar%8===0||bar===63){ /* rozłożony akord jak uderzenie w struny */
+      lutePluck(chord[1],t+0.02,0.27*swell,-0.16);
+      lutePluck(chord[2],t+0.04,0.25*swell,-0.05);
+      lutePluck(chord[3],t+0.06,0.23*swell,0.05);
     }
   }
-  if(beat===3&&!breakdown) lutePluck(chord[1],t,0.34*swell*(1+combat*0.25),-0.10);
-  if(beat===5&&!breakdown){ /* dźwięk prowadzący do następnego akordu */
+  if(beat===3&&!breakdown&&!night)
+    lutePluck(chord[1],tg,0.31*swell*velK*(1+combat*0.25),-0.10);
+  if(beat===5&&!breakdown&&!menu){ /* dźwięk prowadzący do następnego akordu */
     var lead=next[0]+(next[0]>chord[0]?-1:(next[0]<chord[0]?1:7));
-    lutePluck(lead,t,0.24*swell,-0.08);
+    lutePluck(lead,tg,0.22*swell*velK,-0.08);
   }
   var arpPat=section%2===0?[2,3,2,1,3,2]:[3,2,1,2,3,1];
   if(beat!==0&&beat!==3){
-    var sparse=breakdown||(beat===1&&section===0&&bar%2===1&&combat<0.3);
+    var sparse=breakdown||menu&&beat!==2&&beat!==4||
+      night&&(beat===1||beat===5)||
+      (beat===1&&section===0&&bar%2===1&&combat<0.3);
     if(!sparse)
-      lutePluck(chord[arpPat[beat]]+12,t,[0,0.20,0.26,0,0.22,0.18][beat]*swell*(0.85+combat*0.5),-0.18);
+      lutePluck(chord[arpPat[beat]]+12,tg,
+        [0,0.19,0.25,0,0.21,0.17][beat]*swell*velK*(0.85+combat*0.5),-0.18);
   }
   /* synkopowane echo na „i" po drugiej ósemce — w wariacji, moście i boju */
-  if(beat===2&&(section===1||section===2||combat>0.35)&&!breakdown)
-    lutePluck(chord[3]+12,t+sd/2,0.15*swell*(0.7+combat*0.6),0.14);
+  if(beat===2&&(section===1||section===2||section===5||section===6||combat>0.35)&&!breakdown&&!night)
+    lutePluck(chord[3]+12,tg+sd/2,0.14*swell*(0.7+combat*0.6),0.14);
   if(combat>0.25&&beat%2===0) /* bojowe ostinato w rejestrze basu */
     lutePluck(chord[0]+12,t,0.20*combat,-0.06);
-  /* --- melodia: flet prowadzi, w moście lutnia przejmuje temat --- */
+  /* --- melodia: flet prowadzi, w mostach lutnia przejmuje temat --- */
   for(var i=0;i<MUSIC_LEAD.length;i++){
     var n=MUSIC_LEAD[i];
     if(n[0]!==bar||n[1]!==beat) continue;
     var dur=n[3]*sd*0.96, vel=(0.105+combat*0.035)*swell;
-    if(section===2&&combat<0.6){
+    if((section===2||section===6)&&combat<0.6){
       lutePluck(n[2],t,0.42*swell,0.10);
       if(n[3]>=2) lutePluck(n[2],t+sd*1.5,0.16*swell,0.16); /* echo karawany */
       fluteNote(n[2]-4,t,dur,vel*0.55);                      /* harmonia tercją niżej */
     } else {
-      /* ozdobnik przed długą nutą w wariacji i powrocie */
-      if(n[3]>=3&&section!==0&&combat<0.6)
-        fluteNote(n[2]+2,t,dur*0.32,vel*0.5);
-      fluteNote(n[2],t+(n[3]>=3&&section!==0?0.07:0),dur,vel);
-      if(section===1&&n[3]>=3) /* odpowiedź lutni: ta sama nuta, ciszej, po chwili */
+      /* ozdobnik przed długą nutą poza tematem i nocą */
+      var ornament=n[3]>=3&&section!==0&&section!==3&&combat<0.6;
+      if(ornament) fluteNote(n[2]+2,t,dur*0.32,vel*0.5);
+      fluteNote(n[2],t+(ornament?0.07:0),dur,vel);
+      if((section===1||section===5)&&n[3]>=3) /* odpowiedź lutni po chwili */
         lutePluck(n[2]-12,t+sd*2,0.20*swell,0.18);
+      if(night&&n[3]>=6) /* nocna odpowiedź chóru tercją wyżej */
+        choirPad([chord[0],chord[1],n[2]+4,n[2]+7],t+sd*3,sd*3,0.030*swell);
       if(combat>0.55&&n[3]>=3) /* w boju flet śpiewa oktawę wyżej */
         fluteNote(n[2]+12,t+sd*2,sd*0.9,0.045*combat);
     }
   }
-  /* --- bęben ramowy: galop karawany, shaker trzyma puls --- */
+  /* --- bęben ramowy: galop karawany, shaker trzyma puls.
+     Menu i noc: tylko serce bębna, bez galopu. --- */
   var peace=1-combat*0.45;
-  if(!breakdown){
-    if(beat===0) frameDrum('dum',t,(0.36*peace+0.30*combat)*swell);
-    if(beat===3) frameDrum('tek',t,(0.16*peace+0.22*combat)*swell);
+  if(menu||night){
+    if(beat===0) frameDrum('dum',t,0.17*swell);
+    if(beat===3&&bar%2===1) frameDrum('tek',tg,0.08*swell);
+  } else if(!breakdown){
+    if(beat===0){
+      frameDrum('dum',t,(0.34*peace+0.28*combat)*swell);
+      if(combat>0.3) warDrum(t,0.30*combat*swell);
+    }
+    if(beat===3){
+      frameDrum('tek',tg,(0.15*peace+0.21*combat)*swell*velK);
+      if(combat>0.55) warDrum(tg,0.18*combat);
+    }
     if(beat===5&&(section>0||bar%2===1||combat>0.2))
-      frameDrum('dum',t,(0.13*peace+0.18*combat)*swell);
-    if(beat===2&&(section===1||section===2||combat>0.3))
-      frameDrum('tek',t,(0.11*peace+0.16*combat)*swell);
-    if(beat===4&&combat>0.25) frameDrum('tek',t,0.18*combat);
-    if(beat===1&&combat>0.45) frameDrum('dum',t,0.16*combat);
+      frameDrum('dum',tg,(0.12*peace+0.17*combat)*swell*velK);
+    if(beat===2&&(section===1||section===2||section===4||section===5||section===6||combat>0.3))
+      frameDrum('tek',tg,(0.10*peace+0.15*combat)*swell*velK);
+    if(beat===4&&combat>0.25) frameDrum('tek',tg,0.18*combat);
+    if(beat===1&&combat>0.45) frameDrum('dum',tg,0.16*combat);
     /* shaker: każda ósemka, akcent na mocnych, w boju też na „i" */
-    frameDrum('shaker',t,((beat%3===0?0.026:0.015)*peace+0.030*combat)*swell);
-    if(combat>0.4||section===2)
-      frameDrum('shaker',t+sd/2,(0.012*peace+0.020*combat)*swell);
+    frameDrum('shaker',tg,((beat%3===0?0.025:0.014)*peace+0.030*combat)*swell*velK);
+    if(combat>0.4||section===2||section===4||section===6)
+      frameDrum('shaker',tg+sd/2,(0.011*peace+0.020*combat)*swell);
     /* przejście bębna na końcu każdej części */
     if(bar%8===7&&beat>=3){
-      frameDrum('tek',t,0.10+0.05*(beat-3)+0.10*combat);
-      frameDrum('tek',t+sd/2,0.13+0.05*(beat-3)+0.10*combat);
+      frameDrum('tek',tg,0.10+0.05*(beat-3)+0.10*combat);
+      frameDrum('tek',tg+sd/2,0.13+0.05*(beat-3)+0.10*combat);
     }
-    if(build&&beat%2===0) frameDrum('dum',t,0.20+0.06*beat);
+    if(build&&beat%2===0){
+      frameDrum('dum',t,0.20+0.06*beat);
+      warDrum(t,0.10+0.03*beat);
+    }
   } else if(beat===0) {
     frameDrum('dum',t,0.16); /* w oddechu tylko serce bębna */
   }
@@ -363,10 +579,17 @@ function startMusic(){
     if(musicNextT<AC.currentTime-0.05) musicNextT=AC.currentTime+0.05;
     var guard=0;
     while(musicNextT<AC.currentTime+0.45&&guard++<4){
-      /* bojowe tempo odrobinę szybsze — puls przyspiesza z zagrożeniem */
-      MUSIC_STEP=0.27-0.028*clamp((musicIntensity-0.22)/0.78,0,1);
+      /* tempo podąża za nastrojem bez skoku: menu najwolniej,
+         noc Talu wolniej, gra żwawo, bój najszybciej */
+      var barNow=Math.floor(musicStep/6)%64;
+      var menuNow=(typeof S==='undefined'||!S||!S.started||S.paused||S.over);
+      var tempoTarget=menuNow?0.305:
+        (Math.floor(barNow/8)===3&&musicIntensity<0.5?0.292:
+        0.27-0.028*clamp((musicIntensity-0.22)/0.78,0,1));
+      musicTempo+=(tempoTarget-musicTempo)*0.045;
+      MUSIC_STEP=musicTempo;
       if(musicVol>0.005) scheduleMusicStep(musicStep,musicNextT);
-      musicStep=(musicStep+1)%192;
+      musicStep=(musicStep+1)%384; /* 64 takty po 6 ósemek */
       musicNextT+=MUSIC_STEP;
     }
   };

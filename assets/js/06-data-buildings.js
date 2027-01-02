@@ -41,11 +41,11 @@ var ICONS = {
 /* ---------- definicje budynków (rejestr danych: koszt, łańcuch) ---------- */
 var DEFS = {
   road:      {name:'Droga',          cost:0,  stone:0, time:0.8, desc:'tragarze chodzą po skale tylko drogami', craft:'ubita ziemia, kamienne krawężniki i koleiny wozów'},
-  wind:      {name:'Wieża rosy',     cost:12, stone:2, time:8,   desc:'skrapla wodę: beczka 8 co ~10 s', craft:'mur z łamanego kamienia, przypory narożne, gontowy dach i żagle z płótna na drewnianej ramie'},
+  wind:      {name:'Wieża rosy',     cost:12, stone:2, time:8,   desc:'skrapla wodę: beczka 8 co ~9 s', craft:'mur z łamanego kamienia, przypory narożne, gontowy dach i żagle z płótna na drewnianej ramie'},
   cistern:   {name:'Cysterna',       cost:8, stone:2, time:7,   desc:'+90 pojemności wody', craft:'kamienny pierścień cembrowiny, drewniana pokrywa z desek i wiadro na linie'},
   quarry:    {name:'Kamieniołom',    cost:6,  stone:1, time:8,   desc:'budulec: blok 4 co ~16 s', craft:'tarasy wyrobiska, drewniany żuraw z kołowrotem i kliny do łupania bloków'},
   refinery:  {name:'Huta żaropyłu',  cost:16, stone:3, time:10,  desc:'przerabia surowy żaropył na daninę', craft:'kamienne ściany, ceglany komin z żelaznymi obręczami, łukowe palenisko i miechy'},
-  greenhouse:{name:'Oranżeria kłosów',cost:10,stone:2, time:8,   desc:'kłosy: skrzynia co ~14 s', craft:'kamienny cokół, drewniane żebra kopuły i grządki pod szkłem'},
+  greenhouse:{name:'Oranżeria kłosów',cost:10,stone:2, time:8,   desc:'kłosy: skrzynia co ~12 s', craft:'kamienny cokół, drewniane żebra kopuły i grządki pod szkłem'},
   bakery:    {name:'Piekarnia',      cost:10, stone:2, time:8,   desc:'kłosy → 2× żywność (łańcuch!)', craft:'mur pruski: słupy, rygle i zastrzały, pola z plecionki oblepionej gliną, dach z gontu'},
   house:     {name:'Chaty poddanych',cost:10, stone:2, time:8,   desc:'+2 tragarzy (piją i jedzą!)', craft:'podwalina na kamiennym cokole, ściany z plecionki i gliny, strzecha z kalenicą owiniętą słomą'},
   tower:     {name:'Wieża rycerza',  cost:12, stone:3, time:9,   desc:'rycerz odstrasza banitów', craft:'gruby mur kamienny, otwory strzelnicze, kroksztyny i blanki na koronie wieży'},

@@ -46,10 +46,12 @@ var WORLD_PUZZLES={
   rewardTxt:'Glyphy układają się w adres lodu: +18 wody z topniejącej cysterny i cisza na lodzie.',
   fx:{water:18,noise:-15}},
  m12:{title:'Zagadka zaworów lawy',ico:'♨',
-  intro:'Trzy zawory kanału lawy: czerwony podwaja żar, czarny go połowi, mosiężny dodaje jeden. Kuźnia potrzebuje żaru dokładnie 6, start to 1.',
+  intro:'Trzy zawory kanału lawy: czerwony podwaja żar, czarny go połowi, mosiężny dodaje jeden. Kuźnia potrzebuje żaru dokładnie 6, start to 1. Do dwójki prowadzą dwie drogi — obie są dobre.',
   steps:[
    ['Żar = 1. Który zawór pierwszy, by dojść do 6 w trzech ruchach?',
-    ['czerwony (×2)','czarny (÷2)','mosiężny (+1)'],2],
+    /* czerwony (1×2=2) i mosiężny (1+1=2) oba prowadzą do 6:
+       1→2→3→6 — żadna z tych dróg nie jest błędem */
+    ['czerwony (×2)','czarny (÷2)','mosiężny (+1)'],[0,2]],
    ['Żar = 2. Drugi ruch do szóstki w dwóch krokach:',
     ['czerwony (×2)','mosiężny (+1)','czarny (÷2)'],1],
    ['Żar = 3. Ostatni ruch:',
@@ -97,7 +99,9 @@ var WORLD_PUZZLES={
    ['Kazimir płaci dwiema wieżami i falą. Ile to razem?',
     ['10','13','16'],1],
    ['Bank przyjmuje tylko sumy parzyste. Która wpłata przejdzie?',
-    ['☀ + ≋','♜ + ≋','☀ + ♜ + ≋'],2]],
+    /* sumy 13 / 15 / 18 — dokładnie jedna parzysta (pages41:
+       dawne ♜+≋=8 też było parzyste, a zagadka je odrzucała) */
+    ['☀ + ≋','☀ + ♜','☀ + ♜ + ≋'],2]],
   rewardTxt:'Szyfr złamany: bank wypłaca +18 budulca i +10 żywności z kontraktu.',
   fx:{stone:18,food:10}},
  m17:{title:'Zagadka sygnałów oblężenia',ico:'♜',
@@ -123,7 +127,7 @@ var WORLD_PUZZLES={
   rewardTxt:'Ogród odpowiada zdaniem: hałas −30, morale +6, +12 żywności.',
   fx:{noise:-30,morale:6,food:12}},
  m19:{title:'Zagadka sztandarów',ico:'⚔',
-  intro:'Cztery sztandary: słońce seniora, moneta Gildii, dom ludu, echo Talu. Arena wymaga kolejności: najpierw ci, którzy karmią, potem ci, którzy płacą, na końcu ci, którzy słuchają. Senior otwiera arenę.',
+  intro:'Cztery sztandary: słońce seniora, moneta Gildii, dom ludu, echo Talu. Pochód areny idzie tak: senior otwiera arenę, po nim ci, którzy karmią lenno, na końcu ci, którzy słuchają popieliska. Moneta Gildii zostaje przy bramie — płaci, ale w pochodzie nie idzie.',
   steps:[
    ['Kto otwiera arenę frakcji?',
     ['Gildia','senior','Talu'],1],
@@ -179,7 +183,12 @@ function bindPuzzleClicks(){
     var b=(t&&t.closest)?t.closest('#puzzleBox [data-puzzle-opt]'):null;
     if(!b) return;
     ev.preventDefault();
-    puzzleAnswer(+b.dataset.puzzleOpt);
+    /* fokus klawiatury zostaje na klikniętym przycisku: tapnięcie
+       na telefonie samo fokusu nie ustawia, a po dobrej odpowiedzi
+       panel rysuje nowe przyciski — puzzleAnswer wraca fokusem
+       na przycisk o tym samym indeksie w kolejnym kroku */
+    if(b.focus) b.focus({preventScroll:true});
+    puzzleAnswer(+b.dataset.puzzleOpt,b);
   });
 }
 function renderPuzzle(){
@@ -191,7 +200,7 @@ function renderPuzzle(){
   var pz=WORLD_PUZZLES[mid], st=puzzleState();
   var html='<h4>'+pz.ico+' '+trW(pz.title)+'</h4><p class="fine">'+trW(pz.intro)+'</p>';
   if(st.solved){
-    html+='<p class="puzzleDone">✓ '+trW('Zagadka rozwiązana.')+' '+trW(pz.rewardTxt)+'</p>';
+    html+='<p class="puzzleDone" tabindex="-1">✓ '+trW('Zagadka rozwiązana.')+' '+trW(pz.rewardTxt)+'</p>';
   } else {
     var step=pz.steps[st.step];
     var en=langIsEn();
@@ -209,19 +218,23 @@ function renderPuzzle(){
     box._html=html; box.innerHTML=html;
   }
 }
-function puzzleAnswer(i){
+function puzzleAnswer(i,btn){
   var mid=worldMissionId(); if(!mid) return;
   var pz=WORLD_PUZZLES[mid], st=puzzleState();
   if(st.solved) return;
   var step=pz.steps[st.step];
   if(!step) return;
-  if(i!==step[2]){
+  /* krok może mieć kilka poprawnych odpowiedzi (zawory misji 12:
+     czerwony i mosiężny oba dają 1→2→3→6) */
+  var correct=Array.isArray(step[2])?step[2].indexOf(i)>=0:i===step[2];
+  if(!correct){
     S.noise=clamp(S.noise+6,0,100);
     S.morale=clamp(S.morale-2,18,100);
     log('🧩 Zagadka świata: zła odpowiedź. Popielisko odpowiada echem — hałas +6, morale −2.',true);
     try{ sfx('error',8,8,0.6); haptic(20); }catch(e){}
     var box=document.getElementById('puzzleBox');
     if(box){ box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+    if(btn&&btn.focus) btn.focus({preventScroll:true});
     return;
   }
   st.step++;
@@ -229,6 +242,7 @@ function puzzleAnswer(i){
   if(st.step<pz.steps.length){
     log('🧩 Zagadka świata: dobry krok ('+st.step+'/'+pz.steps.length+').');
     renderPuzzle();
+    focusPuzzleOpt(i);
     return;
   }
   st.solved=true;
@@ -246,7 +260,19 @@ function puzzleAnswer(i){
   if(typeof narrate==='function') narrate('puzzleSolved');
   if(typeof autosave==='function') autosave(true);
   renderPuzzle();
+  focusPuzzleOpt(i);
   if(typeof checkMission==='function') checkMission();
+}
+/* po przerysowaniu panelu fokus wraca na przycisk o indeksie
+   klikniętej odpowiedzi (albo na komunikat rozwiązania), zamiast
+   ginąć na body — klawiatura i czytnik ekranu nie gubią miejsca */
+function focusPuzzleOpt(i){
+  var box=document.getElementById('puzzleBox');
+  if(!box) return;
+  var target=box.querySelector('[data-puzzle-opt="'+i+'"]')||
+    box.querySelector('[data-puzzle-opt="0"]')||
+    box.querySelector('.puzzleDone');
+  if(target&&target.focus) target.focus({preventScroll:true});
 }
 
 /* ---------- zdarzenia światów: klimat planszy co ~75 s ----------
@@ -327,6 +353,7 @@ function refreshWorldTrainBtn(){
   b.addEventListener('click',function(){
     S.trainType=unit; refreshArmyButtons();
     log('Koszary będą szkolić: '+def.name+' ('+def.cost+' żywności, '+def.desc+').');
+    if(typeof warnArmyLimitIfFull==='function') warnArmyLimitIfFull();
   });
   box.appendChild(b);
   loadSprite(unit);
@@ -738,7 +765,7 @@ var EN_SCENARIO_DESC={
       ['Second sign: the triangle stands before the wave, so after the moon comes…',['≋ wave','△ triangle','☀ sun']],
       ['The last two signs in water order: the wave flows toward the sun.',['☀ then ≋','≋ then ☀','△ then ☽']]],
      'The glyphs form the ice address: +18 water from the melting cistern and silence on the ice.'],
-   m12:['Three lava channel valves: red doubles the heat, black halves it, brass adds one. The forge needs heat of exactly 6, starting from 1.',
+   m12:['Three lava channel valves: red doubles the heat, black halves it, brass adds one. The forge needs heat of exactly 6, starting from 1. Two roads lead to two — both are right.',
      [['Heat = 1. Which valve first to reach 6 in three moves?',['red (×2)','black (÷2)','brass (+1)']],
       ['Heat = 2. Second move toward six in two steps:',['red (×2)','brass (+1)','black (÷2)']],
       ['Heat = 3. Last move:',['brass (+1)','black (÷2)','red (×2)']]],
@@ -761,7 +788,7 @@ var EN_SCENARIO_DESC={
    m16:['The Guild ledger ciphers prices: sun is 10, wave is 3, tower is 5. A contract is worth a sun and two waves, minus a tower.',
      [['What is the contract worth: ☀ + ≋ + ≋ − ♜?',['11','16','21']],
       ['Kazimir pays with two towers and a wave. How much is that?',['10','13','16']],
-      ['The bank accepts only even sums. Which deposit passes?',['☀ + ≋','♜ + ≋','☀ + ♜ + ≋']]],
+      ['The bank accepts only even sums. Which deposit passes?',['☀ + ≋','☀ + ♜','☀ + ♜ + ≋']]],
      'Cipher cracked: the bank pays +18 building material and +10 food from the contract.'],
    m17:['Fortress signals: one bell is muster, two is the northern wall, three is a sally. The horn answers only two bells.',
      [['Bandits come from the north. How many times does the bell tower ring?',['once','twice','three times']],
@@ -773,7 +800,7 @@ var EN_SCENARIO_DESC={
       ['Second tone, after water:',['middle (home)','low (water)','high (silence)']],
       ['Last tone of the sentence:',['low','middle','high (silence)']]],
      'The garden answers in a sentence: noise −30, morale +6, +12 food.'],
-   m19:['Four banners: the overlord’s sun, the Guild coin, the People’s home, Talu’s echo. The arena demands an order: first those who feed, then those who pay, last those who listen. The overlord opens the arena.',
+   m19:['Four banners: the overlord’s sun, the Guild coin, the People’s home, Talu’s echo. The arena procession goes: the overlord opens the arena, then those who feed the fief, last those who listen to the ashlands. The Guild coin stays at the gate — it pays, but does not walk in the procession.',
      [['Who opens the faction arena?',['the Guild','the overlord','Talu']],
       ['After the overlord come those who feed the fief:',['the People','the Guild','Talu']],
       ['Last come those who listen to the ashlands:',['the overlord','the Guild','Talu']]],
