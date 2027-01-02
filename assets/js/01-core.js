@@ -59,8 +59,17 @@ function renderSS(mobileCap,desktopCap){
   var cap=PERF_MOBILE?mobileCap:desktopCap;
   return Math.min(cap,Math.max(1,Math.round(z*DPR*2)/2));
 }
-function sharpCtx(g){
+/* Jakość skalowania: wypieki kompozytów (budynek, prop) zawsze
+   'high' — to tam malowany sprite schodzi do rozmiaru ekranu i
+   jakość zostaje w bitmapie. Klatka na telefonie 'medium':
+   kompozyty są wypiekane w rozdzielczości bliskiej urządzeniu
+   (renderSS), więc blit co klatkę jest ~1:1 i 'high' nie dokłada
+   ostrości, a kosztuje najwięcej ze wszystkiego w draw()
+   (pomiar pages34, duży Endless 390×844: 124→87 ms/klatkę w
+   harnessie CPU, diff pikseli medium vs high: 0% powyżej 16/255).
+   Desktop bez zmian: klatka też 'high'. */
+function sharpCtx(g,perFrame){
   g.imageSmoothingEnabled=true;
-  try{ g.imageSmoothingQuality='high'; }catch(e){}
+  try{ g.imageSmoothingQuality=(perFrame&&PERF_MOBILE)?'medium':'high'; }catch(e){}
 }
 

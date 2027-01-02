@@ -305,7 +305,7 @@ function draw(){
   }
   if(!S.roads||typeof S.roads!=='object') S.roads={};
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  sharpCtx(ctx); /* wysokiej jakości skalowanie sprite'ów, bez miękkości */
+  sharpCtx(ctx,true); /* klatka: na telefonie 'medium' (patrz sharpCtx, 01-core) */
   try{ _drawTrScreen=ctx.getTransform?ctx.getTransform():null; }catch(e){ _drawTrScreen=null; }
   computeViewBounds();
   /* tło malowane zawsze: gdyby warstwa tła padła (np. canvas

@@ -602,7 +602,7 @@ function updateCam(dt){
   var panX=0,panY=0,panSp=560*dt;
   /* edge-pan jak w KaM Remake i klasycznych RTS (tylko mysz, delikatnie) */
   if(mousePos&&!dragState&&S&&S.started&&!S.tool&&
-     !document.querySelector('.overlay:not([hidden])')){
+     !(typeof fullOverlayOpen==='function'&&fullOverlayOpen())){
     var m=16, es=620*dt;
     if(mousePos[0]<m)panX+=es*(1-mousePos[0]/m);
     if(mousePos[0]>STAGE_W-m)panX-=es*(1-(STAGE_W-mousePos[0])/m);
@@ -671,8 +671,11 @@ function updateCam(dt){
   }
   if(updateCam._na==null||Math.abs(updateCam._na-cam.angle)>0.0004){
     updateCam._na=cam.angle;
-    var needle=document.getElementById('compassNeedle');
-    if(needle)needle.style.transform='rotate('+(-cam.angle*180/Math.PI)+'deg)';
+    /* igła kompasu raz, nie getElementById w każdej klatce obrotu */
+    if(!updateCam._needle)
+      updateCam._needle=document.getElementById('compassNeedle');
+    if(updateCam._needle)
+      updateCam._needle.style.transform='rotate('+(-cam.angle*180/Math.PI)+'deg)';
   }
 }
 function canvasPos(e){
@@ -702,7 +705,65 @@ function dragTile(e,p){
   if(e.pointerType==='touch') return pickTile(p[0],p[1]-58);
   return pickTile(p[0],p[1]);
 }
-var pointers={}, dragState=null, lastTap=null;
+/* Śledzenie palców gestu: kolejność dotknięć trzyma tablica id,
+   pozycje mutują się w miejscu. Ruch palca na telefonie leci
+   60–120×/s, więc bez Object.keys/map i nowego obiektu pozycji
+   na każdy ruch — mniej alokacji i pracy GC w środku gestu.
+   Gest szczypania używa dwóch pierwszych palców; trzeci palec
+   (przypadkowy dotyk dłonią) nie zabija gestu, a po podniesieniu
+   jednego palca ze szczypania pozostały dalej przesuwa mapę,
+   zamiast być martwy do podniesienia ręki (pages32). */
+var pointers={}, pointerIds=[], dragState=null, lastTap=null;
+function trackPointer(id,x,y){
+  var pt=pointers[id];
+  if(!pt){ pt={x:x,y:y}; pointers[id]=pt; pointerIds.push(id); }
+  else { pt.x=x; pt.y=y; }
+  return pt;
+}
+function untrackPointer(id){
+  if(!pointers[id]) return;
+  delete pointers[id];
+  var i=pointerIds.indexOf(id);
+  if(i>=0) pointerIds.splice(i,1);
+}
+function cancelDragTimer(ds){
+  if(ds&&ds.longTimer){ clearTimeout(ds.longTimer); ds.longTimer=null; }
+}
+function startPinch(){
+  var a=pointers[pointerIds[0]], b=pointers[pointerIds[1]];
+  if(!a||!b){ dragState=null; return; }
+  dragState={mode:'pinch',idA:pointerIds[0],idB:pointerIds[1],
+    pinchD:dist(a.x,a.y,b.x,b.y),
+    pinchA:Math.atan2(b.y-a.y,b.x-a.x),
+    pinchMid:[(a.x+b.x)/2,(a.y+b.y)/2],
+    pinchT:performance.now()};
+}
+/* po szczypaniu jeden palec zostaje na planszy: przechodzi
+   w przesuwanie mapy od bieżącej pozycji (moved=true, więc
+   puszczenie nie wybiera obiektu jak stuknięcie) */
+function resumePanAfterPinch(){
+  var pt=pointers[pointerIds[0]];
+  if(!pt){ dragState=null; return; }
+  var t=pickTile(pt.x,pt.y);
+  dragState={mode:'maybePan',sx:pt.x,sy:pt.y,cx:pt.x,cy:pt.y,
+    lx:pt.x,ly:pt.y,lt:performance.now(),tile:t,lastTile:t,
+    moved:true,button:0,vx:0,vy:0,pointerType:'touch',
+    grabGhost:false,panned:true,fromPinch:true};
+}
+/* koniec jednego palca w trakcie szczypania: dwa palce dalej
+   szczypią (nowa para bez skoku kamery), jeden przesuwa mapę,
+   zero kończy gest. Zwraca true, gdy gest był szczypaniem. */
+function endPinchPointer(){
+  if(!dragState||dragState.mode!=='pinch') return false;
+  if(pointerIds.length>=2) startPinch();
+  else if(pointerIds.length===1) resumePanAfterPinch();
+  else dragState=null;
+  return true;
+}
+function clearPointers(){
+  cancelDragTimer(dragState);
+  pointers={}; pointerIds.length=0; dragState=null;
+}
 var placeLock=null, pendingRally=false; /* duch budynku zatwierdzany przyciskiem Postaw */
 /* Ostatnie DOBRE pole ducha. Mysz prowadzi ducha za kursorem, więc
    droga kursora do przycisku ✓ Postaw przecinała kafle pod panelem
@@ -1005,16 +1066,19 @@ cv.addEventListener('pointerdown',function(e){
   cv.setPointerCapture&&e.pointerId!=null&&cv.setPointerCapture(e.pointerId);
   var p=canvasPos(e), t=aimTile(e,p);
   lastPointerPos=p;
-  pointers[e.pointerId]={x:p[0],y:p[1]};
+  trackPointer(e.pointerId,p[0],p[1]);
   hideTooltip(); tipState.longPress=false;
   cam.velX=0; cam.velY=0;
-  if(Object.keys(pointers).length===2){
-    var pts=Object.keys(pointers).map(function(k){return pointers[k];});
-    dragState={mode:'pinch',pinchD:dist(pts[0].x,pts[0].y,pts[1].x,pts[1].y),
-      pinchA:Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x),
-      pinchMid:[(pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2]};
+  if(pointerIds.length===2){
+    /* drugi palec zaczyna szczypanie: timer długiego dotknięcia
+       pierwszego palca musi zgasnąć, inaczej dymek wyskakuje
+       w środku szczypania, gdy palce stoją w miejscu */
+    cancelDragTimer(dragState);
+    cam.rotVel=0;
+    startPinch();
     return;
   }
+  if(pointerIds.length>2) return; /* trzeci palec: gest trwa dalej */
   if(e.button===2){
     /* prawy przycisk ma jedno znaczenie: rozkaz zaznaczonego wojska
        (albo wyjście z trybu budowy/rozkazu, gdy wojska nie zaznaczono) */
@@ -1061,18 +1125,19 @@ cv.addEventListener('pointerdown',function(e){
      stuknięcie (przy puszczeniu) albo przeciągnięcie za budynek */
 });
 cv.addEventListener('pointermove',function(e){
-  var p=canvasPos(e), t=aimTile(e,p);
+  var p=canvasPos(e);
   lastPointerPos=p;
   mousePos=e.pointerType==='mouse'?p:null;
-  if(pointers[e.pointerId]) pointers[e.pointerId]={x:p[0],y:p[1]};
+  var pt=pointers[e.pointerId];
+  if(pt){ pt.x=p[0]; pt.y=p[1]; }
   if(dragState&&dragState.mode==='pinch'){
-    var pts=Object.keys(pointers).map(function(k){return pointers[k];});
-    if(pts.length===2){
-      var d=dist(pts[0].x,pts[0].y,pts[1].x,pts[1].y);
-      var mid=[(pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2];
-      if(dragState.pinchD) zoomAt(mid[0],mid[1],d/dragState.pinchD);
+    var pa2=pointers[dragState.idA], pb2=pointers[dragState.idB];
+    if(pa2&&pb2){
+      var d=dist(pa2.x,pa2.y,pb2.x,pb2.y);
+      var midX=(pa2.x+pb2.x)/2, midY=(pa2.y+pb2.y)/2;
+      if(dragState.pinchD) zoomAt(midX,midY,d/dragState.pinchD);
       /* skręt dwoma palcami = obrót planszy o ten sam kąt */
-      var pa=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
+      var pa=Math.atan2(pb2.y-pa2.y,pb2.x-pa2.x);
       var dA=pa-dragState.pinchA;
       while(dA>Math.PI)dA-=Math.PI*2;
       while(dA<-Math.PI)dA+=Math.PI*2;
@@ -1081,23 +1146,35 @@ cv.addEventListener('pointermove',function(e){
       dragState.pinchT=nowP;
       cam.rotVel=clamp((cam.rotVel||0)*0.6+(dA/dtP)*0.4,-3.2,3.2);
       /* przesunięcie środka szczypania przesuwa kamerę */
-      cam.ttx+=mid[0]-dragState.pinchMid[0];
-      cam.tty+=mid[1]-dragState.pinchMid[1];
-      dragState.pinchMid=mid;
+      cam.ttx+=midX-dragState.pinchMid[0];
+      cam.tty+=midY-dragState.pinchMid[1];
+      dragState.pinchMid[0]=midX; dragState.pinchMid[1]=midY;
       clampCam();
       dragState.pinchD=d;
     }
     return;
   }
+  /* kafel pod palcem liczymy tylko, gdy ktoś go użyje: mysz
+     (duch, dymek) albo malowanie drogi/rozbiórki. Samo
+     przesuwanie mapy palcem nie potrzebuje kafla co ruch. */
+  var t=(e.pointerType==='mouse'||
+    (dragState&&dragState.mode==='paint'))?aimTile(e,p):null;
   var aimT=t;
   if(e.pointerType==='mouse'){
     lastPointerType='mouse';
+    var hoverChanged=!S.hover||S.hover[0]!==aimT[0]||S.hover[1]!==aimT[1];
     S.hover=inMap(aimT[0],aimT[1])?aimT:null;
-    /* mysz: duch podąża za kursorem, klik stawia — klasyczne RTS */
-    if(S.tool&&S.tool!=='road'&&S.tool!=='demolish'&&inMap(aimT[0],aimT[1]))
-      placeLock=[aimT[0],aimT[1]];
+    /* mysz: duch podąża za kursorem, klik stawia — klasyczne RTS.
+       Pasek stawiania odświeżamy tylko przy zmianie pola; zmiany
+       zasobów i tak nanosi odświeżenie HUD kilka razy na sekundę,
+       a ruch myszy w obrębie pola nie musi mielić DOM. */
+    var ghostMoved=false;
+    if(S.tool&&S.tool!=='road'&&S.tool!=='demolish'&&inMap(aimT[0],aimT[1])&&
+       (!placeLock||placeLock[0]!==aimT[0]||placeLock[1]!==aimT[1])){
+      placeLock=[aimT[0],aimT[1]]; ghostMoved=true;
+    }
     noteHover(p,aimT,e.pointerType);
-    if(S.tool) refreshPlaceBar();
+    if(S.tool&&(ghostMoved||hoverChanged)) refreshPlaceBar();
   }
   if(!dragState) return;
   var dx=p[0]-dragState.lx, dy=p[1]-dragState.ly;
@@ -1152,13 +1229,17 @@ function paintAt(from,to){
 }
 cv.addEventListener('pointerup',function(e){
   var p=canvasPos(e), t=aimTile(e,p);
-  delete pointers[e.pointerId];
+  untrackPointer(e.pointerId);
   cv.style.cursor=S.tool?'crosshair':'grab';
   if(!dragState) return;
+  /* palec podniesiony ze szczypania: gest przechodzi dalej
+     (szczypanie nową parą albo przesuwanie jednym palcem),
+     a nie umiera do podniesienia całej ręki */
+  if(endPinchPointer()) return;
   var ds=dragState; dragState=null;
-  if(ds.longTimer) clearTimeout(ds.longTimer);
+  cancelDragTimer(ds);
   if(tipState.longPress){ tipState.longPress=false; return; }
-  if(ds.mode==='pinch'||ds.button===2) return;
+  if(ds.button===2) return;
   if(ds.mode==='box'){
     boxMode=false; /* ramka tylko Shift+przeciąganie; przycisku ramki nie ma */
     var x0=Math.min(ds.sx,ds.cx||p[0]),x1=Math.max(ds.sx,ds.cx||p[0]);
@@ -1293,7 +1374,17 @@ cv.addEventListener('pointerup',function(e){
     refreshHint();
   }
 });
-cv.addEventListener('pointercancel',function(e){ delete pointers[e.pointerId]; dragState=null; hideTooltip(); });
+/* system anuluje dotyk (powiadomienie, gest systemowy): ten sam
+   porządek co przy podniesieniu palca, ale bez wyboru obiektu —
+   timer dymka gaśnie, a pozostały palec dalej steruje kamerą */
+cv.addEventListener('pointercancel',function(e){
+  untrackPointer(e.pointerId);
+  hideTooltip(); tipState.longPress=false;
+  cv.style.cursor=S.tool?'crosshair':'grab';
+  if(endPinchPointer()) return;
+  cancelDragTimer(dragState);
+  dragState=null;
+});
 cv.addEventListener('pointerleave',function(){ S.hover=null; mousePos=null; hideTooltip(); });
 cv.addEventListener('contextmenu',function(e){ e.preventDefault(); });
 cv.addEventListener('wheel',function(e){
@@ -1407,7 +1498,13 @@ window.addEventListener('keyup',function(e){
   keysHeld[e.key.toLowerCase()]=false;
   if(e.key==='Alt'){ tipState.alt=false; hideTooltip(); }
 });
-window.addEventListener('blur',function(){ keysHeld={}; tipState.alt=false; hideTooltip(); });
+window.addEventListener('blur',function(){
+  keysHeld={}; tipState.alt=false; tipState.longPress=false;
+  hideTooltip();
+  /* utrata fokusu w środku przeciągania nie zostawia martwego
+     gestu, który przy powrocie przesuwa mapę bez palca */
+  clearPointers();
+});
 document.getElementById('camIn').addEventListener('click',function(){ zoomAt(STAGE_W/2,STAGE_H/2,1.35); });
 document.getElementById('camOut').addEventListener('click',function(){ zoomAt(STAGE_W/2,STAGE_H/2,0.74); });
 document.getElementById('camFit').addEventListener('click',camFit);

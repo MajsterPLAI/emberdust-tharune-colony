@@ -542,20 +542,49 @@ function jobPriority(kind){
   if(kind==='stone'&&S.stone<6) base-=25;
   return base;
 }
+/* bufory sortowania wolnych tragarzy (assignJobs nie jest rekurencyjne) */
+var _idleDist=[],_idleOrder=[],_idleCopy=[];
 function assignJobs(){
   if(S.alarm){ S.openJobs=0; return; }
   var idle=S.porters.filter(function(p){return p.phase==='idle'&&!p.job;});
   if(!idle.length) return;
   var warehouse=firstBuilding('warehouse'); if(!warehouse) return;
   ensureConn();
+  /* pages33: listy budynków jednym przebiegiem zamiast ośmiu
+     buildingsOf() (filter po wszystkich budynkach) i nearestWarehouse()
+     filtrującego składy przy każdym generowanym zleceniu. Kolejność
+     list = kolejność S.buildings, jak w buildingsOf, a generowanie
+     zleceń idzie w tej samej kolejności co dawniej, więc kolejka
+     zleceń i przydziały są identyczne. */
+  var refineries=[],greenhouses=[],bakeriesAll=[],quarries=[],
+      cisternsAll=[],winds=[],warehouses=[];
+  for(var bi=0;bi<S.buildings.length;bi++){
+    var bb=S.buildings[bi];
+    if(!bb.built) continue;
+    if(bb.type==='refinery') refineries.push(bb);
+    else if(bb.type==='greenhouse') greenhouses.push(bb);
+    else if(bb.type==='bakery') bakeriesAll.push(bb);
+    else if(bb.type==='quarry') quarries.push(bb);
+    else if(bb.type==='cistern') cisternsAll.push(bb);
+    else if(bb.type==='wind') winds.push(bb);
+    else if(bb.type==='warehouse') warehouses.push(bb);
+  }
+  function nearestWh(x,y){
+    var best=null,bd=1e9;
+    for(var wi=0;wi<warehouses.length;wi++){
+      var w=warehouses[wi], d=dist(x,y,w.x+0.5,w.y+0.5);
+      if(d<bd){ bd=d; best=w; }
+    }
+    return best;
+  }
   var jobs=[];
-  buildingsOf('refinery').forEach(function(rf){
+  refineries.forEach(function(rf){
     if(!buildingConnected(rf)||S.spice>=S.goal) return;
     var avail=Math.floor((rf.refined-rf.resR)/5);
-    for(var i=0;i<avail;i++) jobs.push({kind:'spice',from:rf,to:nearestWarehouse(rf.x,rf.y)||warehouse});
+    for(var i=0;i<avail;i++) jobs.push({kind:'spice',from:rf,to:nearestWh(rf.x,rf.y)||warehouse});
   });
   /* łańcuch żywności: oranżeria -> (piekarnia) -> skład; bez piekarni kłosy = żywność */
-  var bakeries=buildingsOf('bakery').filter(function(b){return buildingConnected(b);});
+  var bakeries=bakeriesAll.filter(function(b){return buildingConnected(b);});
   function nearestBakery(x,y){
     var best=null,bd=1e9;
     bakeries.forEach(function(b){
@@ -567,24 +596,24 @@ function assignJobs(){
   /* pełne składy nie generują zadań: wożenie wody przy pełnej cysternie
      tylko blokowało tragarzy potrzebnych hutom */
   var foodRoom=S.food<foodCap()-7, waterRoom=S.water<waterCap()-8;
-  buildingsOf('greenhouse').forEach(function(gh){
+  greenhouses.forEach(function(gh){
     if(!buildingConnected(gh)) return;
     for(var i=0;i<gh.crates-gh.resF;i++){
       var bk2=nearestBakery(gh.x,gh.y);
       if(bk2) jobs.push({kind:'grain',from:gh,to:bk2});
-      else if(foodRoom) jobs.push({kind:'food',from:gh,to:nearestWarehouse(gh.x,gh.y)||warehouse});
+      else if(foodRoom) jobs.push({kind:'food',from:gh,to:nearestWh(gh.x,gh.y)||warehouse});
     }
   });
-  buildingsOf('bakery').forEach(function(bk){
+  bakeriesAll.forEach(function(bk){
     if(!buildingConnected(bk)||!foodRoom) return;
-    for(var i=0;i<bk.crates-bk.resF;i++) jobs.push({kind:'food',from:bk,to:nearestWarehouse(bk.x,bk.y)||warehouse});
+    for(var i=0;i<bk.crates-bk.resF;i++) jobs.push({kind:'food',from:bk,to:nearestWh(bk.x,bk.y)||warehouse});
   });
-  buildingsOf('quarry').forEach(function(q){
+  quarries.forEach(function(q){
     if(!buildingConnected(q)||S.stone>=80) return;
-    for(var i=0;i<q.blocks-q.resS;i++) jobs.push({kind:'stone',from:q,to:nearestWarehouse(q.x,q.y)||warehouse});
+    for(var i=0;i<q.blocks-q.resS;i++) jobs.push({kind:'stone',from:q,to:nearestWh(q.x,q.y)||warehouse});
   });
-  var cisterns=buildingsOf('cistern').filter(function(b){return buildingConnected(b);});
-  buildingsOf('wind').forEach(function(w){
+  var cisterns=cisternsAll.filter(function(b){return buildingConnected(b);});
+  winds.forEach(function(w){
     if(!buildingConnected(w)||!waterRoom) return;
     var dest=warehouse,bd=dist(w.x,w.y,warehouse.x,warehouse.y);
     cisterns.forEach(function(c){
@@ -605,10 +634,10 @@ function assignJobs(){
       if(kind==='stone'&&S.stone>=80) return;
       var avail=Math.floor(((b.fxBuf[kind]||0)-(b.fxRes[kind]||0))/4);
       for(var i=0;i<avail;i++)
-        jobs.push({kind:kind,fx:true,amount:4,from:b,to:nearestWarehouse(b.x,b.y)||warehouse});
+        jobs.push({kind:kind,fx:true,amount:4,from:b,to:nearestWh(b.x,b.y)||warehouse});
     });
   });
-  buildingsOf('refinery').forEach(function(rf){
+  refineries.forEach(function(rf){
     if(!buildingConnected(rf)) return;            /* bez drogi: zero zbieraczy, zero hałasu */
     if(S.worm.state==='hunt'||S.harvestPaused) return;
     var pipeline=rf.raw+rf.inRaw;
@@ -644,7 +673,20 @@ function assignJobs(){
        gdy nie dojdzie (np. odcięty drogą), próbują kolejni wolni —
        inaczej jeden zablokowany tragarz wstrzymywał wszystkie zlecenia */
     var anchor=job.from||job.to;
-    idle.sort(function(a,b){ return dist(a.x,a.y,anchor.x+0.5,anchor.y+0.5)-dist(b.x,b.y,anchor.x+0.5,anchor.y+0.5); });
+    /* odległości raz na zlecenie, nie dwa dist() na każde porównanie
+       sortowania (przy 26 wolnych to ~240 wywołań na zlecenie).
+       Sortowanie indeksów jest stabilne i porównuje te same wartości,
+       więc kolejność prób i remisów jest identyczna jak dawniej. */
+    var ax=anchor.x+0.5, ay=anchor.y+0.5;
+    _idleDist.length=idle.length; _idleOrder.length=idle.length;
+    for(var ii=0;ii<idle.length;ii++){
+      _idleDist[ii]=dist(idle[ii].x,idle[ii].y,ax,ay);
+      _idleOrder[ii]=ii;
+    }
+    _idleOrder.sort(function(a,b){ return _idleDist[a]-_idleDist[b]; });
+    _idleCopy.length=idle.length;
+    for(var ij=0;ij<idle.length;ij++) _idleCopy[ij]=idle[_idleOrder[ij]];
+    for(var ik=0;ik<idle.length;ik++) idle[ik]=_idleCopy[ik];
     for(var pi=0;pi<idle.length&&!ok;pi++){
       var p=idle[pi];
       if(job.kind==='raw'){
@@ -683,27 +725,52 @@ function assignRawJob(p,job){
      dalej leżały bogate, osiągalne pola. */
   var refTiles=connectedRoadTilesFor(job.to);
   if(!refTiles.length) return false;
-  var prev={},seen={},q=[];
-  refTiles.forEach(function(t){
-    var k=t[0]+','+t[1];
-    if(!seen[k]){ seen[k]=true; prev[k]=null; q.push(t); }
-  });
-  var field=null, qHead=0;
-  while(qHead<q.length&&!field){
-    var cur=q[qHead++];
-    if(spiceAmt[cur[1]][cur[0]]>=5&&!isRoad(cur[0],cur[1])&&
-       (typeof fogExplored!=='function'||fogExplored(cur[0],cur[1]))){ field=cur; break; }
-    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-    for(var i=0;i<4;i++){
-      var nx=cur[0]+dirs[i][0],ny=cur[1]+dirs[i][1],k2=nx+','+ny;
-      if(!inMap(nx,ny)||seen[k2]||!porterWalk(nx,ny)) continue;
-      if(typeof fogExplored==='function'&&!fogExplored(nx,ny)) continue;
-      seen[k2]=true; prev[k2]=cur; q.push([nx,ny]);
+  /* pages33: ten sam BFS na tablicach typowanych zamiast kluczy
+     tekstowych 'x,y' w obiektach prev/seen i tablicy kierunków
+     alokowanej na każdy węzeł. Kolejność ziaren, kolejki i sąsiadów
+     (+x, −x, +y, −y) bez zmian, więc wybrane złoże i trasa out
+     są identyczne; bufory współdzielone z bfs() (nie ma rekurencji:
+     pathToBuilding wołane jest dopiero po zakończeniu tego BFS). */
+  var N=GW*GH;
+  if(_bfsWalkStamp.length!==N){
+    _bfsWalkStamp=new Int32Array(N); _bfsWalkVal=new Int8Array(N);
+    _bfsGoalStamp=new Int32Array(N); _bfsGoalVal=new Int8Array(N);
+    _bfsGoalSet=new Int32Array(N);
+  }
+  if(_bfsGen>1000000000){
+    _bfsSeen.fill(0); _bfsWalkStamp.fill(0);
+    _bfsGoalStamp.fill(0); _bfsGoalSet.fill(0); _bfsGen=0;
+  }
+  _bfsGen++;
+  var gen=_bfsGen, qHead=0, qTail=0, fieldIdx=-1;
+  for(var ti=0;ti<refTiles.length;ti++){
+    var t=refTiles[ti];
+    if(t[0]<0||t[1]<0||t[0]>=GW||t[1]>=GH) continue;
+    var tIdx=t[1]*GW+t[0];
+    if(_bfsSeen[tIdx]!==gen){
+      _bfsSeen[tIdx]=gen; _bfsPrev[tIdx]=-1; _bfsQueue[qTail++]=tIdx;
     }
   }
-  if(!field) return false;
-  var out=[],node=field;
-  while(node){ out.unshift(node); node=prev[node[0]+','+node[1]]; }
+  while(qHead<qTail&&fieldIdx<0){
+    var cur=_bfsQueue[qHead++], cx=cur%GW, cy=(cur/GW)|0;
+    if(spiceAmt[cy][cx]>=5&&!isRoad(cx,cy)&&
+       (typeof fogExplored!=='function'||fogExplored(cx,cy))){ fieldIdx=cur; break; }
+    for(var dir=0;dir<4;dir++){
+      var nx=cx, ny=cy, nIdx;
+      if(dir===0){ if(cx+1>=GW) continue; nx=cx+1; nIdx=cur+1; }
+      else if(dir===1){ if(cx<=0) continue; nx=cx-1; nIdx=cur-1; }
+      else if(dir===2){ if(cy+1>=GH) continue; ny=cy+1; nIdx=cur+GW; }
+      else { if(cy<=0) continue; ny=cy-1; nIdx=cur-GW; }
+      if(_bfsSeen[nIdx]===gen||!porterWalk(nx,ny)) continue;
+      if(typeof fogExplored==='function'&&!fogExplored(nx,ny)) continue;
+      _bfsSeen[nIdx]=gen; _bfsPrev[nIdx]=cur; _bfsQueue[qTail++]=nIdx;
+    }
+  }
+  if(fieldIdx<0) return false;
+  var field=[fieldIdx%GW,(fieldIdx/GW)|0];
+  var out=[],nodeIdx=fieldIdx;
+  while(nodeIdx!==-1){ out.push([nodeIdx%GW,(nodeIdx/GW)|0]); nodeIdx=_bfsPrev[nodeIdx]; }
+  out.reverse();
   var refTile=out[0];
   var back=pathToBuilding({x:field[0],y:field[1]},job.to,function(x,y){
     return porterWalk(x,y)&&(typeof fogExplored!=='function'||fogExplored(x,y));

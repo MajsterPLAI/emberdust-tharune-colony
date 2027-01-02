@@ -457,10 +457,39 @@ buildSelectors();
    Stary wspólny slot v4 to dziś slot kampanii; zapis wolnej gry
    albo Endless znaleziony pod starym kluczem migruje do swojego. */
 var autosaveT=0;
+/* Okresowy autosave poza krytyczną klatką: serializacja dużego
+   stanu Endless (~210–270 kB) to 7–14 ms w jednym skoku (pomiar
+   pages34), a pętla wołała ją wprost w rAF — jedna zgubiona
+   klatka co 15 s na telefonie. Teraz zapis czeka na idle slice
+   przeglądarki (limit 2 s, potem i tak się wykonuje); bez
+   requestIdleCallback (starsze Safari) setTimeout też ląduje
+   między klatkami, nie w środku rysowania. Zapisy wymuszone
+   (decyzja, wyjście, pagehide, schowanie karty) idą dalej
+   synchronicznie przez autosave() i kasują oczekujący idle,
+   żeby ten sam stan nie zapisywał się drugi raz. Format i
+   częstość bez zmian — stare zapisy wczytują się jak dotąd. */
+var _autosaveIdleId=0;
+function scheduleAutosave(){
+  if(_autosaveIdleId) return;
+  var run=function(){ _autosaveIdleId=0; autosave(); };
+  if(typeof requestIdleCallback==='function')
+    _autosaveIdleId=requestIdleCallback(run,{timeout:2000});
+  else
+    _autosaveIdleId=setTimeout(run,0);
+}
+function cancelScheduledAutosave(){
+  if(!_autosaveIdleId) return;
+  if(typeof cancelIdleCallback==='function'){
+    try{ cancelIdleCallback(_autosaveIdleId); }catch(e){}
+  }
+  clearTimeout(_autosaveIdleId);
+  _autosaveIdleId=0;
+}
 function saveModeOf(st){ return st.mission?'campaign':(st.endless?'endless':'free'); }
 function currentGameMode(){ return (S&&S.mission)?'campaign':((S&&S.endless)?'endless':'free'); }
 var _lastAutosaveAt=0,_lastAutosaveSig='';
 function autosave(force){
+  cancelScheduledAutosave(); /* zapis teraz = oczekujący idle zbędny */
   if(!S||!S.started||S.over) return;
   /* visibilitychange i pagehide przychodzą zwykle parą: drugi
      zapis tego samego stanu to drugie synchroniczne JSON.stringify

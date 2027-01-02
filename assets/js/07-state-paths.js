@@ -554,37 +554,94 @@ function warehouseAccessInfo(x,y){
    węzeł budował klucze tekstowe 'x,y', tablicę [x,y] i tablicę kierunków,
    a przydział zleceń woła BFS dziesiątki razy co 0,35 s (przy 3x co
    ~0,12 s) — to był skok obciążenia i przycinka na telefonie.
-   Kolejność sąsiadów i semantyka celu bez zmian: trasy identyczne. */
+   Kolejność sąsiadów i semantyka celu bez zmian: trasy identyczne.
+   pages33: w późnej osadzie (Endless etap 9, mapa 104×74, 113 budynków,
+   64 tragarzy) harness zmierzył klaster BFS (bfs+isRoad+pathToBuilding+
+   domknięcia walkable/isGoal) na ~25% ticka symulacji: każdy kafel był
+   pytany o walkable/isGoal do 5 razy (4 sąsiadów + zdjęcie z kolejki),
+   a isGoal z pathToBuilding skanował liniowo pola wejścia budynku.
+   Teraz wynik obu callbacków jest memoizowany pieczęcią generacji
+   (callbacki są czyste: zależą tylko od kafla), a cele będące zestawem
+   kafli (wejścia budynków) idą przez bfsToTiles z pieczęcią celu.
+   Kolejność przeszukiwania ta sama, więc trasy identyczne co do kafla. */
 var _bfsPrev=new Int16Array(GW*GH),_bfsSeen=new Int32Array(GW*GH),
     _bfsQueue=new Int16Array(GW*GH),_bfsGen=0;
-function bfs(sx,sy,walkable,isGoal){
+var _bfsWalkStamp=new Int32Array(0),_bfsWalkVal=new Int8Array(0),
+    _bfsGoalStamp=new Int32Array(0),_bfsGoalVal=new Int8Array(0),
+    _bfsGoalSet=new Int32Array(0);
+function bfsRun(sx,sy,walkable,isGoal,goalTiles){
   sx=Math.round(sx); sy=Math.round(sy);
   if(!inMap(sx,sy)) return null;
+  var N=GW*GH;
+  if(_bfsWalkStamp.length!==N){
+    _bfsWalkStamp=new Int32Array(N); _bfsWalkVal=new Int8Array(N);
+    _bfsGoalStamp=new Int32Array(N); _bfsGoalVal=new Int8Array(N);
+    _bfsGoalSet=new Int32Array(N);
+  }
+  if(_bfsGen>1000000000){
+    _bfsSeen.fill(0); _bfsWalkStamp.fill(0);
+    _bfsGoalStamp.fill(0); _bfsGoalSet.fill(0); _bfsGen=0;
+  }
   _bfsGen++;
+  var gen=_bfsGen;
+  if(goalTiles){
+    for(var gi=0;gi<goalTiles.length;gi++){
+      var gt=goalTiles[gi];
+      if(gt[0]>=0&&gt[1]>=0&&gt[0]<GW&&gt[1]<GH) _bfsGoalSet[gt[1]*GW+gt[0]]=gen;
+    }
+  }
   var qHead=0,qTail=0,start=sy*GW+sx;
-  _bfsQueue[qTail++]=start; _bfsSeen[start]=_bfsGen; _bfsPrev[start]=-1;
+  _bfsQueue[qTail++]=start; _bfsSeen[start]=gen; _bfsPrev[start]=-1;
   while(qHead<qTail){
     var cur=_bfsQueue[qHead++], cx=cur%GW, cy=(cur/GW)|0;
-    if(isGoal(cx,cy)){
+    var curGoal;
+    if(goalTiles) curGoal=_bfsGoalSet[cur]===gen;
+    else if(_bfsGoalStamp[cur]===gen) curGoal=!!_bfsGoalVal[cur];
+    else{
+      curGoal=!!isGoal(cx,cy);
+      _bfsGoalStamp[cur]=gen; _bfsGoalVal[cur]=curGoal?1:0;
+    }
+    if(curGoal){
       var path=[],node=cur;
       while(node!==-1){ path.push([node%GW,(node/GW)|0]); node=_bfsPrev[node]; }
       path.reverse();
       return path;
     }
-    if(cx+1<GW){ var n1=cur+1;
-      if(_bfsSeen[n1]!==_bfsGen&&(walkable(cx+1,cy)||isGoal(cx+1,cy))){
-        _bfsSeen[n1]=_bfsGen; _bfsPrev[n1]=cur; _bfsQueue[qTail++]=n1; } }
-    if(cx>0){ var n2=cur-1;
-      if(_bfsSeen[n2]!==_bfsGen&&(walkable(cx-1,cy)||isGoal(cx-1,cy))){
-        _bfsSeen[n2]=_bfsGen; _bfsPrev[n2]=cur; _bfsQueue[qTail++]=n2; } }
-    if(cy+1<GH){ var n3=cur+GW;
-      if(_bfsSeen[n3]!==_bfsGen&&(walkable(cx,cy+1)||isGoal(cx,cy+1))){
-        _bfsSeen[n3]=_bfsGen; _bfsPrev[n3]=cur; _bfsQueue[qTail++]=n3; } }
-    if(cy>0){ var n4=cur-GW;
-      if(_bfsSeen[n4]!==_bfsGen&&(walkable(cx,cy-1)||isGoal(cx,cy-1))){
-        _bfsSeen[n4]=_bfsGen; _bfsPrev[n4]=cur; _bfsQueue[qTail++]=n4; } }
+    /* sąsiedzi w tej samej kolejności co dawniej: +x, −x, +y, −y;
+       walkable/isGoal liczone raz na kafel, potem odczyt pieczęci */
+    for(var dir=0;dir<4;dir++){
+      var nx=cx, ny=cy, nIdx;
+      if(dir===0){ if(cx+1>=GW) continue; nx=cx+1; nIdx=cur+1; }
+      else if(dir===1){ if(cx<=0) continue; nx=cx-1; nIdx=cur-1; }
+      else if(dir===2){ if(cy+1>=GH) continue; ny=cy+1; nIdx=cur+GW; }
+      else { if(cy<=0) continue; ny=cy-1; nIdx=cur-GW; }
+      if(_bfsSeen[nIdx]===gen) continue;
+      var canWalk;
+      if(_bfsWalkStamp[nIdx]===gen) canWalk=!!_bfsWalkVal[nIdx];
+      else{
+        canWalk=!!walkable(nx,ny);
+        _bfsWalkStamp[nIdx]=gen; _bfsWalkVal[nIdx]=canWalk?1:0;
+      }
+      if(!canWalk){
+        var nGoal;
+        if(goalTiles) nGoal=_bfsGoalSet[nIdx]===gen;
+        else if(_bfsGoalStamp[nIdx]===gen) nGoal=!!_bfsGoalVal[nIdx];
+        else{
+          nGoal=!!isGoal(nx,ny);
+          _bfsGoalStamp[nIdx]=gen; _bfsGoalVal[nIdx]=nGoal?1:0;
+        }
+        if(!nGoal) continue;
+      }
+      _bfsSeen[nIdx]=gen; _bfsPrev[nIdx]=cur; _bfsQueue[qTail++]=nIdx;
+    }
   }
   return null;
+}
+function bfs(sx,sy,walkable,isGoal){
+  return bfsRun(sx,sy,walkable,isGoal,null);
+}
+function bfsToTiles(sx,sy,walkable,tiles){
+  return bfsRun(sx,sy,walkable,null,tiles);
 }
 function porterWalk(x,y){ return isRoad(x,y)||isSand(x,y); }   /* skała tylko drogą, popielisko wolny i głośny */
 function roadWalk(x,y){ return isRoad(x,y); }
@@ -600,10 +657,7 @@ function walkFor(p){
 function builderWalk(x,y){ return isRock(x,y)&&!buildingAt(x,y); }
 function pathToBuilding(unit,b,walk){
   var adj=adjacentTiles(b.x,b.y).filter(function(t){ return isRoad(t[0],t[1]); });
-  return bfs(unit.x,unit.y,walk,function(x,y){
-    for(var i=0;i<adj.length;i++) if(adj[i][0]===x&&adj[i][1]===y) return true;
-    return false;
-  });
+  return bfsToTiles(unit.x,unit.y,walk,adj);
 }
 function pathBetween(a,b,walk){
   return bfs(a[0],a[1],walk,function(x,y){ return x===b[0]&&y===b[1]; });

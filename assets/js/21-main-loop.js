@@ -278,6 +278,6 @@ function frame(now){
   }
   hudT-=dt;
   if(hudT<=0){ hudT=PERF_MOBILE?(PERF_TIER>0?0.5:0.25):0.15; updateHUD(); }
-  if(S.started&&!S.paused&&!S.over){ autosaveT+=dt; if(autosaveT>=(PERF_MOBILE?15:10)){ autosaveT=0; autosave(); } }
+  if(S.started&&!S.paused&&!S.over){ autosaveT+=dt; if(autosaveT>=(PERF_MOBILE?15:10)){ autosaveT=0; scheduleAutosave(); } }
 }
 requestAnimationFrame(frame);
