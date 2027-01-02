@@ -684,7 +684,7 @@ var currentGoal=null;
 /* Jeden slot komunikatów nad mapą: alarm > świeży rozdział kroniki > cel.
    Kronika po 14 s zwija się do ikony 📜 pod kompasem i oddaje slot celowi,
    więc banery nigdy nie piętrzą się w kolumnę zasłaniającą mapę. */
-var chipState={goal:false,story:false,storySince:0,storyKey:''};
+var chipState={goal:false,story:false,storySince:0,storyKey:'',goalPeekUntil:0};
 function syncChips(){
   var banner=document.getElementById('banner');
   var goal=document.getElementById('goalChip');
@@ -695,6 +695,17 @@ function syncChips(){
   goal.hidden=!(chipState.goal&&!alarm&&!storyFresh);
   story.hidden=!chipState.story||alarm;
   story.classList.toggle('mini',chipState.story&&!storyFresh);
+  /* pages35: podczas alarmu cel nie znika bez śladu — pod kompasem
+     (slot mini-kroniki, która w alarmie i tak jest ukryta) siedzi
+     dyskretny mini-cel 🎯 z postępem; stuknięcie rozwija pełny cel
+     na 4 s pod banerem, po alarmie wraca zwykły chip celu */
+  var mini=document.getElementById('goalMini');
+  if(mini){
+    var showMini=alarm&&chipState.goal;
+    mini.hidden=!showMini;
+    if(!showMini){ chipState.goalPeekUntil=0; mini.classList.remove('peek'); }
+    else mini.classList.toggle('peek',performance.now()<chipState.goalPeekUntil);
+  }
 }
 function refreshGoalChip(goal){
   currentGoal=goal;
@@ -708,9 +719,33 @@ function refreshGoalChip(goal){
     if(mIco) txt=txt.slice(mIco[0].length);
     var t=document.getElementById('goalTxt');
     if(t.textContent!==txt) t.textContent=txt;
+    /* mini-cel alarmu: ta sama ikona i tekst co chip, plus licznik
+       postępu wyciągnięty z tekstu celu (np. 12/40), jeśli występuje */
+    var mini=document.getElementById('goalMini');
+    if(mini){
+      var mIcoEl=mini.querySelector('.gmIco');
+      if(mIcoEl) mIcoEl.textContent=mIco?mIco[1]:'🎯';
+      var prog=txt.match(/\d+\s*\/\s*\d+/);
+      var progEl=document.getElementById('goalMiniProg');
+      var progTxt=prog?prog[0].replace(/\s+/g,''):'';
+      if(progEl&&progEl.textContent!==progTxt) progEl.textContent=progTxt;
+      var miniTxt=document.getElementById('goalMiniTxt');
+      if(miniTxt&&miniTxt.textContent!==txt) miniTxt.textContent=txt;
+      mini.classList.toggle('crisis',!!goal.crisis);
+    }
   }
   syncChips();
 }
+(function(){
+  var mini=document.getElementById('goalMini');
+  if(!mini) return;
+  mini.addEventListener('click',function(){
+    /* stuknięcie pokazuje pełny cel na 4 s; drugie zwija od razu */
+    chipState.goalPeekUntil=performance.now()<chipState.goalPeekUntil?0:performance.now()+4000;
+    syncChips();
+    if(chipState.goalPeekUntil) setTimeout(syncChips,4100);
+  });
+})();
 
 /* ---------- HUD ---------- */
 var el={};

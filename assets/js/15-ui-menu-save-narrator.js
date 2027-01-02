@@ -448,7 +448,8 @@ var AUTOSAVE_KEYS={campaign:'zaropyl-autosave-v4',
 var _autosaveCache={}, _legacyMigratedRaw=null;
 buildSelectors();
 
-/* ---------- autosave: co 10 s na tym urządzeniu ----------
+/* ---------- autosave: co ok. 15 s na telefonie, 10 s na komputerze,
+   okresowy w wolnej chwili (idle), wymuszony od razu — na tym urządzeniu ----------
    Zapisuje cały stan lenna (budynki, ludzi, złoża, czas), a referencje
    tragarz->budynek, budowniczy->zamówienie i żołnierz->cel zamienia na
    indeksy, żeby po wczytaniu wskazywały te same obiekty. Każdy tryb
