@@ -234,6 +234,73 @@ function settleUnit(u,dt){
   advanceGait(u,dt,dist(ox,oy,u.x,u.y),onSand);
   return true;
 }
+/* Indeks przestrzenny ludzików (pages39): omijanie w followPath
+   skanowało wszystkich ludzi dla każdego ludzika co tick
+   (117×117 sprawdzeń w późnej osadzie, ~0,43 z 0,59 ms/tick
+   samego followPath w harnessie).
+   Siatka komórek 1,6 pola buduje się raz na tick symulacji
+   (klucz: S.tick + tożsamości i długości grup; spawn/śmierć/
+   powrót z wyprawy w trakcie ticku wymusza przebudowę) i zwraca
+   tylko sąsiadów z promienia zapytania poszerzonego o zapas na
+   dryf pozycji w obrębie ticku (ruch ≤0,06 pola): kandydaci
+   nadmiarowi odpadają na tych samych
+   dokładnych sprawdzeniach co dawniej, a kolejność przetwarzania
+   odtwarza sortowanie po dawnym porządku grup, więc wynik jest
+   identyczny co do bitu (digest harnessu 600 ticków, też w gęstym
+   tłumie 3×3). Małe osady (<28 ludzi) idą dawnym skanem wprost —
+   siatka nie ma tam czego oszczędzać. Sprite'y bez zmian. */
+var _ugTick=-1,_ugP=null,_ugS=null,_ugR=null,_ugB=null;
+var _ugPL=-1,_ugSL=-1,_ugRL=-1;
+var _ugUnits=[],_ugCand=[],_avoidList=[];
+var _numCmp=function(a,b){ return a-b; };
+var _ugBuckets=null,_ugUsed=[],_ugCols=0,_ugRows=0,_ugGW=0,_ugGH=0;
+function unitGridEnsure(){
+  var p=S.porters,s=S.soldiers,r=S.raiders,b=S.builder||null;
+  var tick=(S.tick|0);
+  if(_ugBuckets&&_ugTick===tick&&_ugP===p&&_ugS===s&&_ugR===r&&_ugB===b&&
+     _ugPL===p.length&&_ugSL===s.length&&_ugRL===r.length)
+    return _ugUnits.length;
+  _ugTick=tick; _ugP=p; _ugS=s; _ugR=r; _ugB=b;
+  _ugPL=p.length; _ugSL=s.length; _ugRL=r.length;
+  if(!_ugBuckets||_ugGW!==GW||_ugGH!==GH){
+    _ugGW=GW; _ugGH=GH;
+    _ugCols=Math.ceil((GW+16)/1.6); _ugRows=Math.ceil((GH+16)/1.6);
+    _ugBuckets=new Array(_ugCols*_ugRows);
+    _ugUsed.length=0;
+  }
+  for(var ui=0;ui<_ugUsed.length;ui++) _ugBuckets[_ugUsed[ui]].length=0;
+  _ugUsed.length=0;
+  var units=_ugUnits;
+  units.length=0;
+  /* porządek omijania: tragarze, wojsko, banici, budowniczy */
+  var i;
+  for(i=0;i<p.length;i++) units.push(p[i]);
+  for(i=0;i<s.length;i++) units.push(s[i]);
+  for(i=0;i<r.length;i++) units.push(r[i]);
+  if(b) units.push(b);
+  for(i=0;i<units.length;i++){
+    var u=units[i];
+    var cx=Math.floor((u.x+8)/1.6); if(cx<0)cx=0; else if(cx>=_ugCols)cx=_ugCols-1;
+    var cy=Math.floor((u.y+8)/1.6); if(cy<0)cy=0; else if(cy>=_ugRows)cy=_ugRows-1;
+    var idx=cy*_ugCols+cx, bucket=_ugBuckets[idx];
+    if(!bucket){ bucket=[]; _ugBuckets[idx]=bucket; }
+    if(bucket.length===0) _ugUsed.push(idx);
+    bucket.push(i);
+  }
+  return units.length;
+}
+function unitGridQuery(x,y,radius){
+  var cand=_ugCand; cand.length=0;
+  var cx0=Math.floor((x-radius+8)/1.6); if(cx0<0)cx0=0; else if(cx0>=_ugCols)cx0=_ugCols-1;
+  var cx1=Math.floor((x+radius+8)/1.6); if(cx1<0)cx1=0; else if(cx1>=_ugCols)cx1=_ugCols-1;
+  var cy0=Math.floor((y-radius+8)/1.6); if(cy0<0)cy0=0; else if(cy0>=_ugRows)cy0=_ugRows-1;
+  var cy1=Math.floor((y+radius+8)/1.6); if(cy1<0)cy1=0; else if(cy1>=_ugRows)cy1=_ugRows-1;
+  for(var cy=cy0;cy<=cy1;cy++) for(var cx=cx0;cx<=cx1;cx++){
+    var bucket=_ugBuckets[cy*_ugCols+cx];
+    if(bucket) for(var i=0;i<bucket.length;i++) cand.push(bucket[i]);
+  }
+  return cand;
+}
 var _fpPts=new Float64Array(256), _fpSeg=new Float64Array(128);
 function followPath(u,dt,speed){
   initMotion(u);
@@ -341,15 +408,27 @@ function followPath(u,dt,speed){
   var td=Math.sqrt(tdx*tdx+tdy*tdy)||0.001;
   var dirX=tdx/td, dirY=tdy/td;
   /* omijanie predykcyjne i jazda za wolniejszym; grupy w tej samej
-     kolejności co dawniej (tragarze, wojsko, banici, budowniczy),
-     bez concat tablicy wszystkich ludzi na każdy tick każdego z nich */
+     kolejności co dawniej (tragarze, wojsko, banici, budowniczy).
+     Późna osada bierze sąsiadów z indeksu przestrzennego (promień
+     1,21 + 0,30 zapasu na dryf w ticku), mała skanuje wprost;
+     lista kandydatów jest ta sama i w tej samej kolejności. */
   var avoidX=0, avoidY=0;
   var ux=u.x, uy=u.y, uvx=u.vx, uvy=u.vy; /* ciało nie rusza się w tej pętli */
-  for(var gi=0;gi<4;gi++){
-   var grp=!S?null:(gi===0?S.porters:gi===1?S.soldiers:gi===2?S.raiders:null);
-   var gn=grp?grp.length:((S&&S.builder&&S.builder!==u)?1:0);
-   for(var oi=0;oi<gn;oi++){
-    var o=grp?grp[oi]:S.builder; if(o===u) continue;
+  var others=_avoidList; others.length=0;
+  if(S&&S.porters.length+S.soldiers.length+S.raiders.length+(S.builder?1:0)>=28){
+    unitGridEnsure();
+    var cand=unitGridQuery(ux,uy,1.51);
+    cand.sort(_numCmp);
+    for(var ci2=0;ci2<cand.length;ci2++) others.push(_ugUnits[cand[ci2]]);
+  } else if(S){
+    for(var gi=0;gi<3;gi++){
+      var grp=gi===0?S.porters:gi===1?S.soldiers:S.raiders;
+      for(var oi2=0;oi2<grp.length;oi2++) others.push(grp[oi2]);
+    }
+    if(S.builder) others.push(S.builder);
+  }
+  for(var oi=0;oi<others.length;oi++){
+    var o=others[oi]; if(o===u) continue;
     var rx=o.x-ux, ry=o.y-uy;
     if(rx>1.21||rx<-1.21||ry>1.21||ry<-1.21) continue; /* na pewno rd²>1,44 jak dawniej */
     var rd2=rx*rx+ry*ry;
@@ -379,7 +458,6 @@ function followPath(u,dt,speed){
       var followCap=Math.max(0.32,oSpeedAlong+(ahead-0.40)*2.1);
       targetSpeed=Math.min(targetSpeed,followCap);
     }
-   }
   }
   var avoidLen=Math.sqrt(avoidX*avoidX+avoidY*avoidY);
   if(avoidLen>1.15){ avoidX*=1.15/avoidLen; avoidY*=1.15/avoidLen; }
@@ -481,6 +559,11 @@ function separateCharacters(dt){
     var grp2=_sepGroups[gi2]||[];
     for(var gj=0;gj<grp2.length;gj++) list.push(grp2[gj]);
   }
+  /* separacja zostaje na pełnym skanie par (pages39): odrzucenie
+     dalekiej pary to dwa mnożenia (~0,05 ms/tick przy 117 ludziach),
+     a siatka z sortowaniem kandydatów nie była szybsza i w skrajnie
+     gęstym tłumie korekty par potrafią przesunąć ciało dalej niż
+     zapas promienia zapytania — skan jest tu i tani, i dokładny */
   for(var i=0;i<list.length;i++){
     initMotion(list[i]);
     for(var j=i+1;j<list.length;j++){

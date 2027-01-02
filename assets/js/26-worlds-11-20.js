@@ -152,13 +152,42 @@ function puzzleState(){
   if(S.puzzle.mission!==mid){
     S.puzzle={step:0,solved:false,mission:mid};
   }
+  /* uszkodzony/nieaktualny zapis nie może zablokować kampanii:
+     krok poza zakresem wraca na ostatni krok zagadki, zamiast
+     wyrzucać błąd przy każdym renderze i zostawiać martwe
+     przyciski (bloker misji 12 zgłoszony na pages38) */
+  var pz=mid?WORLD_PUZZLES[mid]:null;
+  if(pz&&!S.puzzle.solved){
+    if(!(S.puzzle.step>=0)) S.puzzle.step=0;
+    if(S.puzzle.step>=pz.steps.length) S.puzzle.step=pz.steps.length-1;
+  }
   return S.puzzle;
+}
+/* kliknięcia odpowiedzi obsługuje JEDNA delegacja na document,
+   nie listenery dopinane do przycisków przy renderze: przyciski
+   mogą zostać odtworzone (render, tłumaczenie EN, przeładowanie
+   panelu), a odpowiedź i tak trafia do puzzleAnswer. Dawny
+   handler wisiał tylko na przyciskach z ostatniego renderu —
+   gdy DOM panelu zmienił się bez zmiany cache'u html, przyciski
+   wyglądały normalnie, ale nie reagowały (misja 12, PL i EN). */
+var _puzzleClickBound=false;
+function bindPuzzleClicks(){
+  if(_puzzleClickBound) return;
+  _puzzleClickBound=true;
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    var b=(t&&t.closest)?t.closest('#puzzleBox [data-puzzle-opt]'):null;
+    if(!b) return;
+    ev.preventDefault();
+    puzzleAnswer(+b.dataset.puzzleOpt);
+  });
 }
 function renderPuzzle(){
   var box=document.getElementById('puzzleBox');
   if(!box) return;
+  bindPuzzleClicks();
   var mid=worldMissionId();
-  if(!mid||!S.started){ box.innerHTML=''; return; }
+  if(!mid||!S.started){ box.innerHTML=''; box._html=null; return; }
   var pz=WORLD_PUZZLES[mid], st=puzzleState();
   var html='<h4>'+pz.ico+' '+trW(pz.title)+'</h4><p class="fine">'+trW(pz.intro)+'</p>';
   if(st.solved){
@@ -172,11 +201,12 @@ function renderPuzzle(){
       }).join('')+'</div>'+
       '<p class="fine">'+trW('Zła odpowiedź: hałas +6 i morale −2. Zagadka jest celem głównym misji.')+'</p>';
   }
-  if(box._html!==html){
+  /* samonaprawa: cache html zgodny, ale przycisków brak w DOM
+     (panel wyczyszczony z zewnątrz) = render od nowa */
+  var wantBtns=st.solved?0:pz.steps[st.step][1].length;
+  if(box._html!==html||
+     box.querySelectorAll('[data-puzzle-opt]').length!==wantBtns){
     box._html=html; box.innerHTML=html;
-    box.querySelectorAll('[data-puzzle-opt]').forEach(function(b){
-      b.addEventListener('click',function(){ puzzleAnswer(+b.dataset.puzzleOpt); });
-    });
   }
 }
 function puzzleAnswer(i){
@@ -184,17 +214,18 @@ function puzzleAnswer(i){
   var pz=WORLD_PUZZLES[mid], st=puzzleState();
   if(st.solved) return;
   var step=pz.steps[st.step];
+  if(!step) return;
   if(i!==step[2]){
     S.noise=clamp(S.noise+6,0,100);
     S.morale=clamp(S.morale-2,18,100);
     log('🧩 Zagadka świata: zła odpowiedź. Popielisko odpowiada echem — hałas +6, morale −2.',true);
-    sfx('error',8,8,0.6); haptic(20);
+    try{ sfx('error',8,8,0.6); haptic(20); }catch(e){}
     var box=document.getElementById('puzzleBox');
     if(box){ box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
     return;
   }
   st.step++;
-  sfx('complete',8,8,0.5);
+  try{ sfx('complete',8,8,0.5); }catch(e){}
   if(st.step<pz.steps.length){
     log('🧩 Zagadka świata: dobry krok ('+st.step+'/'+pz.steps.length+').');
     renderPuzzle();
@@ -313,6 +344,7 @@ function refreshWorldTrainBtn(){
        ~1800 px pod krawędzią szuflady i wyglądała na uciętą */
     exp.insertBefore(div,exp.children[1]||null);
   }
+  bindPuzzleClicks();
   var goalCard=document.querySelector('#side .card[data-panel="cel"]');
   if(goalCard&&!document.getElementById('btnPuzzleOpen')){
     var btn=document.createElement('button');
