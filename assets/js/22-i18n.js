@@ -210,6 +210,16 @@ var EN_DICT={
 '⚠ Na pewno pominąć? Kliknij jeszcze raz — decyzji nie da się cofnąć':'⚠ Really skip it? Tap again — this cannot be undone',
 '⚠ Pominąć decyzję kasztelana? Kliknij jeszcze raz — reputacja i skutki przepadną':'⚠ Skip the castellan’s decision? Tap again — reputation and effects will be lost',
 '🌳 Decyzja kasztelana pominięta — bez reputacji i skutków dla kolejnych misji.':'🌳 The castellan’s decision was skipped — no reputation or effects for later missions.',
+'Decyzja kasztelana':'Castellan’s decision',
+'Senior Auron':'Overlord Auron',
+'lenno, danina i honor':'fief, tribute and honour',
+'kontrakty, zapasy i budulec':'contracts, supplies and stone',
+'morale, ludzie i wolne miasto':'morale, people and a free city',
+'cisza, echo i przymierze':'silence, echo and alliance',
+'▶  Obejrzyj intro z głosem':'▶  Watch the intro',
+'Obejrzyj intro z głosem':'Watch the intro',
+'Senior Auron Vey oddaje ci lenno i żąda daniny żaropyłu. Posłuchaj jego głosu, zanim zbudujesz pierwszą hutę.':'Overlord Auron Vey grants you the colony and demands a tribute of emberdust. Hear his voice before you build the first smelter.',
+'Nie udało się uruchomić głosu. Stuknij jeszcze raz, aby obejrzeć intro.':'The voice could not start. Tap again to watch the intro.',
 'Wybór jest trwały w tej kampanii i zmienia kolejne misje. Inną gałąź poznasz w nowej kampanii.':'This choice is permanent in this campaign and changes later missions. You will see another branch in a new campaign.',
 'Tryb stawiania zakończony — stuknięcie mapy wybiera obiekt.':'Placement mode ended — tapping the map selects an object.',
 'Gra jest wstrzymana. Postęp zapisuje się sam na tym urządzeniu co ok. 15 s na telefonie i co ok. 10 s na komputerze, w wolnej chwili między klatkami; przy wyjściu do menu głównego zapis następuje od razu i wrócisz przyciskiem „Kontynuuj zapis”.':'The game is paused. Progress autosaves on this device about every 15 s on a phone and every 10 s on a computer, in an idle moment between frames; exiting to the main menu saves at once and you can return with “Continue saved game”.',
@@ -1773,6 +1783,24 @@ EN_PATTERNS.unshift(
  [/polecane:/g,'recommended:'],
  [/następny cel z chipa nad mapą/g,'the next goal from the chip above the map'],
  [/Odprawa · Misja (\d+) z (\d+) · Akt ([IVX]+)/g,'Briefing · Mission $1 of $2 · Act $3'],
+ [/🌳 Decyzja kasztelana · po misji „([^”]+)”/g,'🌳 Castellan’s decision · after the mission “$1”'],
+ [/🌳 Decyzja kasztelana · (.+)/g,'🌳 Castellan’s decision · $1'],
+ [/Decyzja kasztelana · po misji „([^”]+)”/g,'Castellan’s decision · after the mission “$1”'],
+ [/🔒 Wymaga: reputacja (Seniora|Talu) co najmniej (\d+) \(masz (-?\d+)\)\./g,function(m,f,n,have){return '🔒 Requires: '+(f==='Seniora'?'Overlord':'Talu')+' reputation at least '+n+' (you have '+have+').';}],
+ [/reputacja Seniora co najmniej (\d+)/g,'Overlord reputation at least $1'],
+ [/reputacja Talu co najmniej (\d+)/g,'Talu reputation at least $1'],
+ [/danina ([+-]\d+)/g,'tribute $1'],
+ [/woda na start \+(\d+)/g,'starting water +$1'],
+ [/żywność na start \+(\d+)/g,'starting food +$1'],
+ [/budulec na start \+(\d+)/g,'starting stone +$1'],
+ [/tragarze na start \+(\d+)/g,'starting porters +$1'],
+ [/morale ([+-]\d+)/g,'morale $1'],
+ [/hałas ×([\d,]+)/g,function(m,v){return 'noise ×'+v.replace(',','.');}],
+ [/pierwszy najazd ([+-]\d+) s/g,'first raid $1 s'],
+ [/najazdy co \+(\d+) s rzadziej/g,'raids every +$1 s less often'],
+ [/rywal ×([\d,]+)/g,function(m,v){return 'rival ×'+v.replace(',','.');}],
+ [/budowa ×([\d,]+)/g,function(m,v){return 'building ×'+v.replace(',','.');}],
+ [/kasztelan \+(\d+) poziom/g,'castellan +$1 level'],
  [/Decyzja kasztelana podjęta wcześniej w tej kampanii:/g,'Castellan’s decision made earlier in this campaign:'],
  [/Decyzja kasztelana:/g,'Castellan’s decision:'],
  [/Decyzja kasztelana · po misji/g,'Castellan’s decision · after the mission'],
@@ -2036,7 +2064,7 @@ function trTextInner(s){
   if(/ ▸$/.test(core)) return m[1]+trText(core.slice(0,-2))+' ▸'+m[3];
   var prog=core.match(/^(.+?) (\d+\/\d+|\(\d+\))$/);
   if(prog&&EN_DICT[prog[1]]) return m[1]+EN_DICT[prog[1]]+' '+prog[2]+m[3];
-  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|banici|kolonii|broni|rywal|duch|remis|prowadzisz|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gwiazdek|maks|ogrodnik|fundament|rusztowanie|portret|odkryto|skutki|decyzji|mapa|lenna|gracz|gracze|wizyty|misje|gwiazdki|bram|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
+  if(!/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(core)&&!/\b(graj|kontynuuj|huta|wojsko|banici|kolonii|broni|rywal|duch|remis|prowadzisz|wolny|danina|drogami|koszary|rozpocznij|misja|tragarz|banita|sklad|woda|wody|rosa|kam|budulec|halas|poddani|budowniczy|senior|kasztelan|gwiazdek|maks|ogrodnik|fundament|rusztowanie|portret|odkryto|skutki|decyzji|decyzja|kasztelana|misji|wybierz|galaz|reputacja|seniora|talu|lud|mapa|lenna|gracz|gracze|wizyty|misje|gwiazdki|bram|alarm|koniec|pauza|tempo|muzyka|kronika|ekspedycja|brama|oddzial|rozkaz|rywal|wyzwanie|standard|plansza|kampania|wolna|cel|surowca|surowiec|stan|czeka|zadanie|wszyscy|ostatni|dziennik|wybrane|stuknij|buduj|droga|drogi|chata|chaty|piekarnia|cysterna|nie|jak|gdy|aby|jest|bedzie|mozesz|musisz|trzeba|kazdy|wszystkie|inny|nowe|nowy|pierwszy|drugi|ostatni|caly)\b/i.test(core)) return s;
   /* wzorce całych zdań najpierw na oryginale: tłumaczenie fraz
      przed nimi rozbijało zdania z liczbami (np. pościg przez wrota
      mieszał PL/EN w połowie zdania); drugi przebieg po frazach
@@ -2122,7 +2150,7 @@ function setLang(lang){
   try{ localStorage.setItem('zaropyl-lang',LANG); }catch(e){}
   document.documentElement.lang=LANG;
   document.title=LANG==='en'?'Emberdust: Tharune Colony':'Żaropył — Lenno Tharune';
-  ['btnLang','btnLangStart','btnPauseLang'].forEach(function(id){
+  ['btnLang','btnLangStart','btnPauseLang','btnLangIntroGate'].forEach(function(id){
     var b=document.getElementById(id); if(b) b.textContent=LANG==='en'?'PL':'EN';
   });
   i18nWalk(document.body);
@@ -2143,6 +2171,9 @@ function setLang(lang){
      języku („Play — mission 1” / „Graj — misja 1”), a obserwator
      tłumaczy resztę podsumowania */
   if(typeof syncModeCards==='function'){ syncModeCards(); i18nWalk(document.body); }
+  /* bramka intro i przyciski intro mówią wprost w języku gry,
+     nie tylko przez obserwator DOM (pages43) */
+  if(typeof syncIntroGateLang==='function') syncIntroGateLang();
   if(LANG==='en') i18nStart();
   else if(i18nObserver){ i18nObserver.disconnect(); i18nObserver=null; }
 }
@@ -2158,7 +2189,7 @@ function setLang(lang){
     if(!rec){ rec={}; i18nAttrRec.set(trip[0],rec); }
     rec[trip[1]]={src:trip[2],out:trip[0].getAttribute(trip[1]),lang:'en'};
   });
-  ['btnLang','btnLangStart'].forEach(function(id){
+  ['btnLang','btnLangStart','btnLangIntroGate'].forEach(function(id){
     var b=document.getElementById(id);
     if(b) b.addEventListener('click',function(){ setLang(LANG==='en'?'pl':'en'); });
   });

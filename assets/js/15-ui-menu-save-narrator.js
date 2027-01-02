@@ -11,6 +11,10 @@ function togglePause(){
   btnPause.classList.toggle('on',S.paused);
 }
 function startGame(withTutorial,forceNew){
+  /* bramka intro ma pierwszeństwo przed startem i autosave */
+  if(typeof introGatePending==='function'&&introGatePending()){
+    showIntroGate(false); return;
+  }
   var changed=S.scenario!==chosenScenario||S.mode!==chosenMode||S.opponent!==chosenOpponent||
     (S.mission||null)!==(chosenMission||null)||
     /* ♾ przełączenie endless/seeda w menu też zaczyna nową grę */
@@ -630,6 +634,9 @@ function refreshContinueBtn(){
   return d;
 }
 function loadAutosave(){
+  if(typeof introGatePending==='function'&&introGatePending()){
+    showIntroGate(false); return false;
+  }
   var d=readAutosave(currentModeCard()); if(!d) return false;
   chosenScenario=d.S.scenario; chosenMode=d.S.mode; chosenOpponent=d.S.opponent;
   chosenMission=d.S.mission||null;
@@ -898,7 +905,7 @@ document.addEventListener('visibilitychange',function(){
     _introWasPlaying=!!(ia&&!ia.paused&&!document.getElementById('ovIntro').hidden);
     if(_introWasPlaying){
       ia.pause(); introPausedAt=ia.currentTime;
-      document.getElementById('introPause').textContent='▶ Wznów';
+      syncIntroButtons(true);
     }
   } else {
     if(_acWasRunning&&AC&&AC.state==='suspended'){
@@ -911,7 +918,7 @@ document.addEventListener('visibilitychange',function(){
       if(ib&&!document.getElementById('ovIntro').hidden){
         introPausedAt=0;
         var pr2=ib.play(); if(pr2&&pr2.catch) pr2.catch(function(){});
-        document.getElementById('introPause').textContent='❚❚ Pauza';
+        syncIntroButtons(false);
       }
     }
   }
@@ -920,8 +927,11 @@ window.addEventListener('pagehide',autosave);
 refreshContinueBtn();
 /* przeładowanie na ekranie końca misji przed decyzją po misji:
    ten sam wybór wraca nad ekranem startowym (decyzja w trakcie
-   misji wraca po „Kontynuuj”, gdy autosave jest wczytany) */
-if(typeof restorePendingDecision==='function') restorePendingDecision();
+   misji wraca po „Kontynuuj”, gdy autosave jest wczytany).
+   Bramka intro ma pierwszeństwo: przy pierwszym starcie modal
+   decyzji czeka, aż gracz obejrzy albo pominie intro. */
+if(!introGatePending()&&typeof restorePendingDecision==='function')
+  restorePendingDecision();
 
 /* priorytety logistyki */
 document.querySelectorAll('#prioBtns button').forEach(function(b){
@@ -1009,6 +1019,9 @@ function frontierMissionIdx(){
   return CAMPAIGN.length-1;
 }
 function openStartMenu(wasPaused){
+  if(typeof introGatePending==='function'&&introGatePending()){
+    showIntroGate(false); return;
+  }
   if(typeof hideTooltip==='function') hideTooltip();
   /* menu proponuje front kampanii, nie ostatnio powtarzaną misję:
      po powtórce misji 1 przy zapisie na misji 11 menu znów
@@ -1357,7 +1370,87 @@ document.getElementById('btnNarrator').addEventListener('click',function(){
 syncNarratorBtn();
 if(!narratorOn) document.getElementById('btnNarrator').title='Lektor wyłączony — kliknij, by włączyć';
 
-/* intro z narratorem: animowana grafika + głos + napisy */
+/* intro z narratorem: animowana grafika + głos + napisy.
+   pages43: przy pierwszym starcie (brak flagi
+   zaropyl-intro-seen-v1) pełnoekranowa bramka zastępuje menu:
+   wielkie „Obejrzyj intro z głosem” / „Watch the intro” i wyraźne
+   „Pomiń intro” / „Skip intro” od pierwszej sekundy, przełącznik
+   PL/EN na bramce. Jedno stuknięcie odblokowuje audio (wymóg
+   przeglądarek). Obejrzenie, pominięcie i zakończenie zapisują
+   flagę i prowadzą do menu; odrzucone audio.play() nie udaje
+   odtwarzania — bramka zostaje z prośbą o ponowne stuknięcie,
+   a flaga nie jest zapisywana. Bramka ma pierwszeństwo przed
+   autosave i modalem decyzji kasztelana. Obecni gracze bez
+   flagi widzą ją raz. Intro da się puścić ponownie z menu. */
+var INTRO_SEEN_KEY='zaropyl-intro-seen-v1';
+function introGatePending(){
+  try{ return !localStorage.getItem(INTRO_SEEN_KEY); }
+  catch(e){ return document.documentElement.classList.contains('intro-gate-pending'); }
+}
+function markIntroSeen(){
+  try{ localStorage.setItem(INTRO_SEEN_KEY,'1'); }catch(e){}
+  document.documentElement.classList.remove('intro-gate-pending');
+}
+function introLangEn(){ return narratorLang()==='en'; }
+function syncIntroGateLang(){
+  var en=introLangEn();
+  var title=document.getElementById('introGateTitle');
+  var sub=document.getElementById('introGateSub');
+  var text=document.getElementById('introGateText');
+  var watch=document.getElementById('btnIntroGateWatch');
+  var skip=document.getElementById('btnIntroGateSkip');
+  var retry=document.getElementById('introGateRetry');
+  var lang=document.getElementById('btnLangIntroGate');
+  if(title) title.textContent=en?'EMBERDUST':'ŻAROPYŁ';
+  if(sub) sub.textContent=en?'Tharune Colony':'Lenno Tharune';
+  if(text) text.textContent=en
+    ?'Overlord Auron Vey grants you the colony and demands a tribute of emberdust. Hear his voice before you build the first smelter.'
+    :'Senior Auron Vey oddaje ci lenno i żąda daniny żaropyłu. Posłuchaj jego głosu, zanim zbudujesz pierwszą hutę.';
+  if(watch) watch.innerHTML=en?'▶ &nbsp;Watch the intro':'▶ &nbsp;Obejrzyj intro z głosem';
+  if(skip) skip.textContent=en?'Skip intro →':'Pomiń intro →';
+  if(retry) retry.textContent=en
+    ?'The voice could not start. Tap again to watch the intro.'
+    :'Nie udało się uruchomić głosu. Stuknij jeszcze raz, aby obejrzeć intro.';
+  if(lang) lang.textContent=en?'PL':'EN';
+  var menuBtn=document.getElementById('btnIntro');
+  if(menuBtn) menuBtn.innerHTML=en?'▶ &nbsp;Watch the intro':'▶ &nbsp;Obejrzyj intro z głosem';
+  syncIntroButtons(introPausedAt>0);
+}
+function syncIntroButtons(paused){
+  var en=introLangEn();
+  var pause=document.getElementById('introPause');
+  var skip=document.getElementById('introSkip');
+  if(pause) pause.textContent=paused
+    ?(en?'▶ Resume':'▶ Wznów')
+    :(en?'❚❚ Pause':'❚❚ Pauza');
+  if(skip) skip.textContent=en?'Skip intro →':'Pomiń intro →';
+  var t1=document.querySelector('#introTitle .t1');
+  var t2=document.querySelector('#introTitle .t2');
+  if(t1) t1.textContent=en?'EMBERDUST':'ŻAROPYŁ';
+  if(t2) t2.textContent=en?'Tharune Colony':'Lenno Tharune';
+}
+function showIntroGate(retry){
+  document.documentElement.classList.add('intro-gate-pending');
+  document.getElementById('ovIntro').hidden=true;
+  document.getElementById('ovStart').hidden=true;
+  var ovDecision=document.getElementById('ovDecision');
+  if(ovDecision) ovDecision.hidden=true;
+  var r=document.getElementById('introGateRetry');
+  if(r) r.hidden=!retry;
+  syncIntroGateLang();
+  var watch=document.getElementById('btnIntroGateWatch');
+  if(watch&&watch.focus) watch.focus({preventScroll:true});
+}
+function finishIntroGate(){
+  markIntroSeen();
+  document.getElementById('ovIntro').hidden=true;
+  document.getElementById('ovStart').hidden=false;
+  refreshContinueBtn();
+  buildSelectors();
+  /* dopiero teraz autosave/decyzja: niepodjęta decyzja kasztelana
+     wraca jako modal nad menu, zapis czeka pod „Kontynuuj” */
+  if(typeof restorePendingDecision==='function') restorePendingDecision();
+}
 var INTRO_LINES=[
   'Na krańcu świata... gdzie woda jest życiem, a popiół pamięta dawne lasy... leży lenno Tharune.',
   'Ja, Auron Vey, oddaję je w twoje ręce, kasztelanie. W zamian żądam daniny: żaropyłu.',
@@ -1380,12 +1473,18 @@ var INTRO_TIMES=[0.9,9.58,18.06,27.12,33.75,43.33];
 /* starty kwestii w angielskim nagraniu (s) — napisy idą za głosem EN */
 var INTRO_TIMES_EN=[0.9,11.68,21.64,31.44,38.44,47.33];
 var introTimer=null, introStart=0, introPausedAt=0, introLineIdx=-1;
+var introFromGate=false, introPlaying=false, introFinished=true;
 function introDuration(){
   var a=document.getElementById('narrator');
   return (a&&isFinite(a.duration)&&a.duration>5)?a.duration:(narratorLang()==='en'?59.6:52.8);
 }
-function playIntro(){
+function playIntro(fromGate){
+  introFromGate=!!fromGate;
+  introFinished=false;
+  introPlaying=false;
+  if(typeof audioInit==='function') audioInit();
   document.getElementById('ovStart').hidden=true;
+  document.documentElement.classList.remove('intro-gate-pending');
   var ov=document.getElementById('ovIntro');
   ov.hidden=false;
   var img=document.getElementById('introImg');
@@ -1393,27 +1492,53 @@ function playIntro(){
   var a=document.getElementById('narrator');
   introStart=performance.now(); introPausedAt=0; introLineIdx=-1;
   document.getElementById('introSub').textContent='';
-  document.getElementById('introPause').textContent='❚❚ Pauza';
+  document.getElementById('introBar').style.width='0%';
+  syncIntroButtons(false);
   duckGameAudio(true);
-  if(a){
-    if(narratorLang()==='en'&&!NARRATOR_EN_RECORDED){
-      /* wersja EN bez nagrania: angielskie napisy na czas intro,
-         polski głos milczy — nie udajemy angielskiego nagrania */
-      a.pause(); a.currentTime=0;
-      log('🎙 Intro EN: subtitles only — English voice recording pending (narrator-en-intro.mp3).');
-    } else {
-      a.src=narratorLang()==='en'?INTRO_AUDIO_EN:'assets/narrator-v3-intro.mp3';
-      a.currentTime=0; var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){});
-    }
+  if(!a){ introPlayRejected(); return; }
+  a.src=narratorLang()==='en'?INTRO_AUDIO_EN:'assets/narrator-v3-intro.mp3';
+  try{ a.currentTime=0; }catch(e){}
+  var pr;
+  try{ pr=a.play(); }catch(e){ pr=null; introPlayRejected(); return; }
+  if(pr&&pr.then){
+    pr.then(function(){
+      if(introFinished) return;
+      introPlaying=true;
+      introStart=performance.now();
+      if(introTimer) clearInterval(introTimer);
+      introTimer=setInterval(updateIntro,120);
+      updateIntro();
+    }).catch(function(){ introPlayRejected(); });
+  } else {
+    introPlaying=true;
+    if(introTimer) clearInterval(introTimer);
+    introTimer=setInterval(updateIntro,120);
+    updateIntro();
   }
-  if(introTimer) clearInterval(introTimer);
-  introTimer=setInterval(updateIntro,120);
-  updateIntro();
+}
+function introPlayRejected(){
+  /* głos nie ruszył: nie udajemy odtwarzania napisami, flaga
+     zostaje niezapisana, bramka wraca z prośbą o stuknięcie */
+  introPlaying=false;
+  introFinished=true;
+  if(introTimer){ clearInterval(introTimer); introTimer=null; }
+  duckGameAudio(false);
+  if(introFromGate&&introGatePending()){
+    showIntroGate(true);
+  } else {
+    document.getElementById('ovIntro').hidden=true;
+    document.getElementById('ovStart').hidden=false;
+    if(typeof hintFlash==='function')
+      hintFlash(introLangEn()
+        ?'🎙 The intro voice could not start — tap Watch the intro again.'
+        :'🎙 Głos intro nie ruszył — stuknij jeszcze raz „Obejrzyj intro z głosem”.');
+  }
 }
 function updateIntro(){
+  if(introFinished) return;
   var a=document.getElementById('narrator');
   var dur=introDuration();
-  var t=(a&&!a.paused)||(a&&a.currentTime>0)?a.currentTime:(performance.now()-introStart)/1000;
+  var t=a?a.currentTime:0;
   if(introPausedAt) t=introPausedAt;
   var times=narratorLang()==='en'?INTRO_TIMES_EN:INTRO_TIMES;
   var idx=0;
@@ -1422,29 +1547,72 @@ function updateIntro(){
     introLineIdx=idx;
     var sub=document.getElementById('introSub');
     sub.classList.add('fade');
-    (function(line){ setTimeout(function(){ sub.textContent=line; sub.classList.remove('fade'); },190); })((narratorLang()==='en'?INTRO_LINES_EN:INTRO_LINES)[idx]);
+    (function(line){ setTimeout(function(){
+      if(!introFinished){ sub.textContent=line; sub.classList.remove('fade'); }
+    },190); })((narratorLang()==='en'?INTRO_LINES_EN:INTRO_LINES)[idx]);
   }
   document.getElementById('introBar').style.width=clamp(t/dur*100,0,100)+'%';
-  if(t>=dur-0.15) endIntro();
+  if(introPlaying&&!introPausedAt&&t>=dur-0.15) endIntro();
 }
 function stopIntroAudio(){
   var a=document.getElementById('narrator');
   if(a&&a.pause) a.pause();
+  introPlaying=false;
   if(typeof duckGameAudio==='function'&&!narratorBusy) duckGameAudio(false);
   if(introTimer){ clearInterval(introTimer); introTimer=null; }
 }
 function endIntro(){
+  if(introFinished&&document.getElementById('ovIntro').hidden) return;
+  introFinished=true;
   stopIntroAudio();
   document.getElementById('ovIntro').hidden=true;
-  document.getElementById('ovStart').hidden=false;
+  if(introFromGate||introGatePending()){
+    introFromGate=false;
+    finishIntroGate();
+  } else {
+    document.getElementById('ovStart').hidden=false;
+  }
 }
-document.getElementById('btnIntro').addEventListener('click',playIntro);
+document.getElementById('btnIntro').addEventListener('click',function(){ playIntro(false); });
 document.getElementById('introSkip').addEventListener('click',endIntro);
 document.getElementById('introPause').addEventListener('click',function(){
   var a=document.getElementById('narrator');
-  if(a&&!a.paused){ a.pause(); introPausedAt=a.currentTime; this.textContent='▶ Wznów'; }
-  else if(a){ introPausedAt=0; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); this.textContent='❚❚ Pauza'; }
+  if(a&&!a.paused){
+    a.pause(); introPausedAt=a.currentTime; introPlaying=false;
+    syncIntroButtons(true);
+  } else if(a){
+    var pr;
+    try{ pr=a.play(); }catch(e){ pr=null; }
+    if(pr&&pr.catch) pr.catch(function(){
+      introPausedAt=a.currentTime||introPausedAt;
+      introPlaying=false;
+      syncIntroButtons(true);
+    });
+    if(pr&&pr.then) pr.then(function(){
+      introPausedAt=0; introPlaying=true; syncIntroButtons(false);
+    });
+    else { introPausedAt=0; introPlaying=true; syncIntroButtons(false); }
+  }
 });
+var _narratorEl=document.getElementById('narrator');
+if(_narratorEl) _narratorEl.addEventListener('ended',function(){
+  if(!document.getElementById('ovIntro').hidden) endIntro();
+});
+document.getElementById('btnIntroGateWatch').addEventListener('click',function(){
+  playIntro(true);
+});
+document.getElementById('btnIntroGateSkip').addEventListener('click',function(){
+  introFromGate=false;
+  introFinished=true;
+  stopIntroAudio();
+  finishIntroGate();
+});
+/* przełącznik PL/EN na bramce obsługuje moduł 22 (setLang),
+   który po zmianie woła syncIntroGateLang() */
+/* pierwszy start: bramka zamiast menu (klasa z <head> już ją
+   pokazuje; tu synchronizujemy język i chowamy modal decyzji) */
+if(introGatePending()) showIntroGate(false);
+else syncIntroGateLang();
 
 
 /* Licznik graczy/wizyt (darmowy, bez konta): Abacus hit counter.

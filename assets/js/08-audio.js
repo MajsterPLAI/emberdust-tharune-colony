@@ -1,14 +1,41 @@
 /* Żaropył — moduł JS 8/22: 08-audio.js
-   efekty dźwiękowe WebAudio i muzyka składana w kodzie.
+   efekty dźwiękowe WebAudio i muzyka z plików OGG (pages43);
+   synteza w kodzie zostaje jako fallback i źródło renderu stemów.
    Klasyczny skrypt ładowany w kolejności numerów (assets/ARCHITECTURE.md). */
 "use strict";
-/* ---------- dźwięk: synteza WebAudio, bez plików ----------
+/* ---------- dźwięk: efekty WebAudio, muzyka z plików OGG ----------
    Budowa (młotek/piła), kroki na skale i popielisku, walka (stal, strzała,
    róg), ambient (wiatr płaskowyżu, odległe dzwonki kupców), UI (drewno).
    AudioContext startuje dopiero po geście gracza; przycisk 🔊 wycisza. */
 var AC=null, masterGain=null, musicGain=null, musicVerb=null, musicDelay=null, noiseBuf=null, soundMuted=false, ambientOn=false;
 var musicVol=0.55, musicDuck=false, musicTimer=null, musicStep=0, musicNextT=0, musicIntensity=0.12, lastFluteFreq=0;
 var musicTempo=0.30; /* bieżąca długość ósemki, wygładzana między nastrojami */
+/* pages43: muzyka gra z zapętlonych plików OGG, nie z syntezy na
+   żywo. Diagnoza pages42: timer 80 ms na głównym wątku przy
+   lookahead 0,45 s gubił nuty na telefonie (spóźnienia
+   350–373 ms, 126–199 węzłów/s, convolver 2,8 s stereo).
+   Stemy wyrenderowano offline z tego samego scheduleMusicStep:
+   menu (16 taktów), podstawowy i bojowy (64 takty, to samo
+   tempo 0,27 s/ósemkę i długość, więc grają w fazie), ogon
+   pogłosu zawinięty na początek pętli, szczyt −1 dB.
+   Elementy audio loop idą przez MediaElementSource do gainu
+   muzyki — bez dekodowania pętli do AudioBuffer (36,6 MB RAM
+   na plik). Synteza proceduralna zostaje fallbackiem przy
+   błędzie/braku obsługi OGG, z lookahead 1,05 s. */
+var MUSIC_FILE_VERSION='?v=20270102-pages43';
+var MUSIC_FILES={
+  menu:'assets/music-menu.ogg'+MUSIC_FILE_VERSION,
+  base:'assets/music-base.ogg'+MUSIC_FILE_VERSION,
+  combat:'assets/music-combat.ogg'+MUSIC_FILE_VERSION
+};
+/* wzmocnienia stemów po normalizacji szczytu do −1 dB: odtwarzają
+   względne poziomy z renderu (menu ciszej, warstwa bojowa dokłada
+   ogień, nie przykrywa tematu) — liczby z pomiaru renderu pages43 */
+var MUSIC_STEM_GAIN={menu:0.53,base:0.92,combat:0.80};
+var musicMode='file'; /* 'file' | 'synth' (fallback) */
+var musicStems={}, musicStemTimer=null, musicFilesStarted=false;
+var musicFileFailed=false, musicCombatWanted=false;
+var MUSIC_RENDER_LAYER='full'; /* full|menu|base|combat — render offline */
 /* preferencje dźwięku przeżywają odświeżenie strony (ten sam magazyn co autosave) */
 var AUDIO_PREFS={muted:false,music:0.55,narrator:true};
 try{
@@ -119,6 +146,9 @@ function setMusicVolume(v){
   musicVol=clamp(v,0,1);
   if(AC&&musicGain)
     musicGain.gain.setTargetAtTime(musicGainValue(),AC.currentTime,0.06);
+  /* suwak na zero pauzuje dekodowanie plików; powrót głośności
+     wznawia stemy w fazie (sync w updateMusicStems) */
+  if(musicMode==='file'&&musicFilesStarted) updateMusicStems(true);
 }
 function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
 function musicOut(pan,echoAmt){
@@ -441,6 +471,14 @@ function scheduleMusicStep(step,t){
   var menu=(typeof S==='undefined'||!S||!S.started||S.paused||S.over)&&combat<0.4;
   var breakdown=(bar===60||bar===61)&&combat<0.4; /* oddech przed finałem */
   var build=bar===62;
+  /* warstwy renderu offline (pages43): 'combat' to tylko dokładka
+     bojowa na stem podstawowy (bęben wojenny, ostinato, gęstszy
+     bęben, flet oktawę wyżej, jaśniejsze smyczki) w tym samym
+     tempie i długości co baza; 'menu'/'base' grają pełny układ
+     spokojny, 'full' to dawna synteza fallbacku z bojową dynamiką */
+  var layer=(typeof MUSIC_RENDER_LAYER!=='undefined'&&MUSIC_RENDER_LAYER)||'full';
+  var layerCombat=layer==='combat';
+  if(layerCombat){ combat=1; menu=false; night=false; breakdown=false; }
   /* frazowa dynamika: crescendo przez część, kulminacja w moście
      i na wschodzie bramy, noc i menu ciszej */
   var swell=(0.84+0.26*Math.sin(Math.PI*((bar%8)+beat/6)/8))*
@@ -458,7 +496,14 @@ function scheduleMusicStep(step,t){
   var tg=t+groove+hum*0.010;
   var velK=0.94+hum*0.12;
   /* --- smyczki, wiolonczela i chór: harmonia pod lutnią --- */
-  if(beat===0){
+  if(beat===0&&layerCombat){
+    /* dokładka bojowa: jaśniejsze smyczki i wiolonczela pod tematem */
+    bowedPad(chord,t,sd*6,0.020*swell,1);
+    celloNote(chord[0],t,sd*3.7,0.045*swell);
+    if(bar%8===0) harpCascade(chord,t+0.02,0.10*swell);
+    if(bar===32||bar===56) cymbalSwell(t,0.016*swell);
+  }
+  if(beat===0&&!layerCombat){
     var barDur=sd*6;
     if(!breakdown)
       bowedPad(chord,t,barDur,(menu?0.030:(night?0.026:0.034))*
@@ -473,7 +518,7 @@ function scheduleMusicStep(step,t){
   if(beat===3&&(section===4||combat>0.3)&&!breakdown)
     celloNote(chord[1],t,sd*2.6,0.06*swell*(0.7+combat*0.6));
   /* --- lutnia: bas chodzi, arpeggio tańczy, akord na początku części --- */
-  if(beat===0){
+  if(beat===0&&!layerCombat){
     lutePluck(chord[0],t,0.42*swell*(1+combat*0.3),-0.10);
     if(bar%8===0||bar===63){ /* rozłożony akord jak uderzenie w struny */
       lutePluck(chord[1],t+0.02,0.27*swell,-0.16);
@@ -481,14 +526,14 @@ function scheduleMusicStep(step,t){
       lutePluck(chord[3],t+0.06,0.23*swell,0.05);
     }
   }
-  if(beat===3&&!breakdown&&!night)
+  if(beat===3&&!breakdown&&!night&&!layerCombat)
     lutePluck(chord[1],tg,0.31*swell*velK*(1+combat*0.25),-0.10);
-  if(beat===5&&!breakdown&&!menu){ /* dźwięk prowadzący do następnego akordu */
+  if(beat===5&&!breakdown&&!menu&&!layerCombat){ /* dźwięk prowadzący do następnego akordu */
     var lead=next[0]+(next[0]>chord[0]?-1:(next[0]<chord[0]?1:7));
     lutePluck(lead,tg,0.22*swell*velK,-0.08);
   }
   var arpPat=section%2===0?[2,3,2,1,3,2]:[3,2,1,2,3,1];
-  if(beat!==0&&beat!==3){
+  if(beat!==0&&beat!==3&&!layerCombat){
     var sparse=breakdown||menu&&beat!==2&&beat!==4||
       night&&(beat===1||beat===5)||
       (beat===1&&section===0&&bar%2===1&&combat<0.3);
@@ -506,7 +551,9 @@ function scheduleMusicStep(step,t){
     var n=MUSIC_LEAD[i];
     if(n[0]!==bar||n[1]!==beat) continue;
     var dur=n[3]*sd*0.96, vel=(0.105+combat*0.035)*swell;
-    if((section===2||section===6)&&combat<0.6){
+    if(layerCombat){
+      if(n[3]>=3) fluteNote(n[2]+12,t+sd*2,sd*0.9,0.045);
+    } else if((section===2||section===6)&&combat<0.6){
       lutePluck(n[2],t,0.42*swell,0.10);
       if(n[3]>=2) lutePluck(n[2],t+sd*1.5,0.16*swell,0.16); /* echo karawany */
       fluteNote(n[2]-4,t,dur,vel*0.55);                      /* harmonia tercją niżej */
@@ -526,7 +573,23 @@ function scheduleMusicStep(step,t){
   /* --- bęben ramowy: galop karawany, shaker trzyma puls.
      Menu i noc: tylko serce bębna, bez galopu. --- */
   var peace=1-combat*0.45;
-  if(menu||night){
+  if(layerCombat){
+    /* tylko dokładka: bęben wojenny, gęstszy galop, shaker na „i”,
+       przejścia na końcu części i narastanie przed finałem */
+    if(beat===0){ warDrum(t,0.30*swell); frameDrum('dum',t,0.16*swell); }
+    if(beat===3){ warDrum(tg,0.18); frameDrum('tek',tg,0.13*swell*velK); }
+    if(beat===5) frameDrum('dum',tg,0.15*swell*velK);
+    if(beat===2) frameDrum('tek',tg,0.12*swell*velK);
+    if(beat===4) frameDrum('tek',tg,0.18);
+    if(beat===1) frameDrum('dum',tg,0.16);
+    frameDrum('shaker',tg,0.028*swell*velK);
+    frameDrum('shaker',tg+sd/2,0.020*swell);
+    if(bar%8===7&&beat>=3){
+      frameDrum('tek',tg,0.16+0.05*(beat-3));
+      frameDrum('tek',tg+sd/2,0.19+0.05*(beat-3));
+    }
+    if(build&&beat%2===0) warDrum(t,0.10+0.03*beat);
+  } else if(menu||night){
     if(beat===0) frameDrum('dum',t,0.17*swell);
     if(beat===3&&bar%2===1) frameDrum('tek',tg,0.08*swell);
   } else if(!breakdown){
@@ -561,24 +624,194 @@ function scheduleMusicStep(step,t){
     frameDrum('dum',t,0.16); /* w oddechu tylko serce bębna */
   }
 }
+/* ---------- muzyka z plików OGG (pages43) ----------
+   Trzy zapętlone stemy w tym samym tempie: menu (16 taktów,
+   preload od razu), podstawowy (64 takty) i bojowy (64 takty,
+   ładowany leniwie przy starcie gry). Elementy loop grają
+   w fazie przez MediaElementSource do gainu muzyki; crossfade
+   menu↔gra i rampa stemu bojowego idą z musicTargetIntensity,
+   ducking lektora i suwak działają na wspólnym musicGain jak
+   dotąd. Żaden stem nie jest dekodowany do AudioBuffer. */
+function musicOggSupported(){
+  try{
+    var a=document.createElement('audio');
+    return !!(a.canPlayType&&a.canPlayType('audio/ogg; codecs="vorbis"'));
+  }catch(e){ return false; }
+}
+function makeMusicStem(name){
+  var el=document.createElement('audio');
+  el.src=MUSIC_FILES[name];
+  el.loop=true;
+  el.preload=name==='combat'?'none':(name==='menu'?'auto':'metadata');
+  el.setAttribute('playsinline','');
+  el.dataset.musicStem=name;
+  var stem={name:name,el:el,src:null,gain:null,started:false,wanted:false,
+    loadStarted:name!=='combat',failed:false};
+  el.addEventListener('error',function(){
+    stem.failed=true;
+    /* błąd pliku = fallback proceduralny, nie cisza i nie
+       podwójna muzyka: pliki pauzują, synteza przejmuje */
+    if(musicMode==='file'&&musicFilesStarted) fallbackToSynthMusic();
+    else musicFileFailed=true;
+  });
+  el.addEventListener('canplay',function(){
+    if(musicMode==='file'&&musicFilesStarted&&stem.wanted)
+      playMusicStem(stem,true);
+  });
+  musicStems[name]=stem;
+  return stem;
+}
+function ensureMusicStems(){
+  ['menu','base','combat'].forEach(function(name){
+    if(!musicStems[name]) makeMusicStem(name);
+  });
+  return musicStems;
+}
+/* menu preloaduje się od razu po załadowaniu modułu, zanim gracz
+   stuknie cokolwiek; baza dociąga metadane, bojowy czeka */
+ensureMusicStems();
+function connectMusicStem(stem){
+  if(stem.src||!AC||!musicGain) return;
+  stem.src=AC.createMediaElementSource(stem.el);
+  stem.gain=AC.createGain();
+  stem.gain.gain.value=0;
+  stem.src.connect(stem.gain);
+  stem.gain.connect(musicGain);
+}
+function musicStemTargetTime(stem){
+  var base=musicStems.base;
+  if(!base||stem===base||!isFinite(base.el.currentTime)) return null;
+  var dur=stem.el.duration;
+  if(!isFinite(dur)||dur<=0) return null;
+  return base.el.currentTime%dur;
+}
+function syncMusicStem(stem,force){
+  var target=musicStemTargetTime(stem);
+  if(target==null) return;
+  var dur=stem.el.duration;
+  var drift=Math.abs(stem.el.currentTime-target);
+  drift=Math.min(drift,Math.abs(dur-drift));
+  if(force||drift>0.09){
+    try{ stem.el.currentTime=target; }catch(e){}
+  }
+}
+function playMusicStem(stem,syncFirst){
+  if(!stem||stem.failed||musicMode!=='file') return;
+  if(stem.name==='combat'&&!stem.loadStarted){
+    stem.loadStarted=true;
+    stem.el.preload='auto';
+    try{ stem.el.load(); }catch(e){}
+  }
+  if(syncFirst&&stem.el.paused) syncMusicStem(stem,true);
+  if(!stem.el.paused){ stem.started=true; return; }
+  var pr;
+  try{ pr=stem.el.play(); }catch(e){ pr=null; }
+  if(pr&&pr.then){
+    pr.then(function(){ stem.started=true; }).catch(function(err){
+      stem.started=false;
+      /* odmowa autoplay nie jest błędem pliku: następne stuknięcie
+         gracza (audioInit) spróbuje jeszcze raz, bez fallbacku */
+      if(err&&err.name==='NotAllowedError') return;
+      if(musicMode==='file'&&musicFilesStarted) fallbackToSynthMusic();
+    });
+  } else stem.started=true;
+}
+function setStemGain(stem,value,tau){
+  if(!stem||!stem.gain||!AC) return;
+  var g=stem.gain.gain, t=AC.currentTime;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(value,t,tau||0.45);
+}
+function updateMusicStems(immediate){
+  if(musicMode!=='file'||!AC||!musicFilesStarted) return;
+  var target=musicTargetIntensity();
+  musicIntensity+=(target-musicIntensity)*(immediate?0.35:0.16);
+  var inGame=typeof S!=='undefined'&&S&&S.started&&!S.paused&&!S.over;
+  var combat=clamp((musicIntensity-0.22)/0.78,0,1);
+  var audible=musicVol>0.005&&!document.hidden;
+  var menu=musicStems.menu, base=musicStems.base, war=musicStems.combat;
+  /* bojowy leniwie: dopiero gra (albo rosnąca intensywność)
+     ściąga plik; do tego czasu menu+baza grają w fazie */
+  if(inGame||combat>0.05) musicCombatWanted=true;
+  [menu,base].forEach(function(stem){
+    stem.wanted=audible;
+    if(audible) playMusicStem(stem,false);
+    else if(!stem.el.paused) stem.el.pause();
+  });
+  if(war){
+    war.wanted=audible&&musicCombatWanted;
+    if(war.wanted) playMusicStem(war,true);
+    else if(!war.el.paused) war.el.pause();
+  }
+  /* crossfade menu↔gra: menu ciszej i rzadszy układ, baza pełna;
+     bojowy dokłada się rampą od intensywności (alarm = pełna) */
+  setStemGain(menu,inGame?0:MUSIC_STEM_GAIN.menu,0.65);
+  setStemGain(base,inGame?MUSIC_STEM_GAIN.base:0,0.65);
+  setStemGain(war,inGame?MUSIC_STEM_GAIN.combat*Math.pow(combat,0.8):0,0.35);
+  /* dryf elementów loop korygujemy tylko na wyciszonych stemach,
+     żeby seek nie był słyszalny; baza jest zegarem odniesienia */
+  if(menu&&inGame) syncMusicStem(menu,false);
+  if(war&&combat<0.03) syncMusicStem(war,false);
+}
+function startFileMusic(){
+  ensureMusicStems();
+  ['menu','base','combat'].forEach(function(name){
+    connectMusicStem(musicStems[name]);
+  });
+  musicFilesStarted=true;
+  /* baza ma grać w fazie od pierwszego taktu menu: dociągnij ją
+     od razu po geście gracza, bojowy nadal leniwie */
+  if(musicStems.base.el.preload!=='auto'){
+    musicStems.base.el.preload='auto';
+    try{ musicStems.base.el.load(); }catch(e){}
+  }
+  updateMusicStems(true);
+  if(!musicStemTimer){
+    /* sterowanie stemami co 250 ms: zero planowania nut na
+       głównym wątku, tylko rampy gainów i crossfade */
+    musicStemTimer=setInterval(function(){ updateMusicStems(false); },250);
+  }
+}
+function fallbackToSynthMusic(){
+  if(musicMode==='synth') return;
+  musicMode='synth';
+  musicFileFailed=true;
+  if(musicStemTimer){ clearInterval(musicStemTimer); musicStemTimer=null; }
+  Object.keys(musicStems).forEach(function(name){
+    var stem=musicStems[name];
+    stem.wanted=false;
+    try{ stem.el.pause(); }catch(e){}
+    setStemGain(stem,0,0.05);
+  });
+  startSynthMusic();
+}
 function startMusic(){
+  if(!AC) return;
+  if(musicMode==='file'&&!musicFileFailed&&musicOggSupported()){
+    startFileMusic();
+    return;
+  }
+  musicMode='synth';
+  startSynthMusic();
+}
+/* synteza proceduralna: fallback przy błędzie pliku / braku OGG.
+   Lookahead podniesiony z 0,45 s do 1,05 s, żeby spóźniony
+   timer głównego wątku nie planował nut po czasie. */
+function startSynthMusic(){
   if(!AC||musicTimer) return;
   musicNextT=AC.currentTime+0.08;
-  /* rekurencyjny timer zamiast stałego interwału: widoczna gra
-     planuje nuty co 80 ms, schowana karta budzi się tylko co
-     sekundę, żeby sprawdzić powrót — telefon nie pracuje w tle */
   var tick=function(){
-    musicTimer=setTimeout(tick,document.hidden?1000:80);
-    if(!AC) return;
+    musicTimer=setTimeout(tick,document.hidden?1000:100);
+    if(!AC||musicMode!=='synth') return;
     var target=musicTargetIntensity();
-    musicIntensity+=(target-musicIntensity)*0.075;
+    musicIntensity+=(target-musicIntensity)*0.09;
     if(document.hidden||AC.state!=='running'){
       musicNextT=AC.currentTime+0.08;
       return;
     }
     if(musicNextT<AC.currentTime-0.05) musicNextT=AC.currentTime+0.05;
     var guard=0;
-    while(musicNextT<AC.currentTime+0.45&&guard++<4){
+    while(musicNextT<AC.currentTime+1.05&&guard++<14){
       /* tempo podąża za nastrojem bez skoku: menu najwolniej,
          noc Talu wolniej, gra żwawo, bój najszybciej */
       var barNow=Math.floor(musicStep/6)%64;
@@ -593,8 +826,33 @@ function startMusic(){
       musicNextT+=MUSIC_STEP;
     }
   };
-  musicTimer=setTimeout(tick,80);
+  musicTimer=setTimeout(tick,60);
 }
+/* schowana karta: pliki pauzują razem z kontekstem (moduł 15
+   usypia AC), powrót wznawia je w fazie z bazą */
+document.addEventListener('visibilitychange',function(){
+  if(musicMode!=='file'||!musicFilesStarted) return;
+  if(document.hidden){
+    Object.keys(musicStems).forEach(function(name){
+      var stem=musicStems[name];
+      if(!stem.el.paused) stem.el.pause();
+    });
+  } else {
+    updateMusicStems(true);
+  }
+});
+/* diagnostyka dla testów telefonu: tryb, faza i gainy stemów */
+window.__musicDebug=function(){
+  var out={mode:musicMode,intensity:musicIntensity,vol:musicVol,
+    duck:musicDuck,gain:musicGain?musicGain.gain.value:null,stems:{}};
+  Object.keys(musicStems).forEach(function(name){
+    var stem=musicStems[name];
+    out.stems[name]={paused:stem.el.paused,currentTime:stem.el.currentTime,
+      duration:stem.el.duration,readyState:stem.el.readyState,
+      gain:stem.gain?stem.gain.gain.value:null,src:stem.el.currentSrc||stem.el.src};
+  });
+  return out;
+};
 function panVolFor(x,y){
   if(x==null||typeof iso!=='function') return {pan:0,vol:1};
   try{
