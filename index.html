@@ -43,11 +43,11 @@ window.__startLang='pl';
 <link rel="preload" as="image" href="assets/tex-rock.webp">
 <link rel="preload" as="image" href="assets/tex-sand.webp">
 <link rel="preload" as="image" href="assets/tex-road.webp">
-<link rel="stylesheet" href="assets/css/01-base.css?v=20270102-pages35">
-<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20270102-pages35">
-<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20270102-pages35">
-<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20270102-pages35">
-<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20270102-pages35">
+<link rel="stylesheet" href="assets/css/01-base.css?v=20270102-pages38">
+<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20270102-pages38">
+<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20270102-pages38">
+<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20270102-pages38">
+<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20270102-pages38">
 </head>
 <body>
 <div id="app">
@@ -165,6 +165,7 @@ window.__startLang='pl';
             <button type="button" data-order="hold">🛡 Trzymaj <span class="fine">H</span></button>
           </div>
         </div>
+        <div class="milbtns" style="margin-top:8px"><button type="button" id="btnGateRaidJump">◉ Wyprawy łupieżcze przez wrota (od misji 5) — panel Bramy ▸</button></div>
         <p class="fine" style="margin-top:7px">Stuknij żołnierza, wybierz rozkaz nad mapą, stuknij cel. <b>Idź</b> nie ściga, <b>Atakuj</b> walczy po drodze, <b>Trzymaj</b> broni miejsca — przy składzie ranni leczą się sami.</p>
       </div>
       <div class="card" id="selCard"><button type="button" id="selClose" hidden aria-label="Zamknij opis wybranego obiektu">✕</button><h3>Wybrane</h3><div class="selFlex"><div id="selPortrait" hidden></div><div style="min-width:0"><div class="selName" id="selName">Nic nie wybrano</div><div class="selBody" id="selBody">Stuknij budynek, tragarza, żołnierza albo pole żaropyłu, aby zobaczyć szczegóły. Przeciąganie przesuwa mapę, szczypanie przybliża.</div><button type="button" id="btnRally" hidden>⚑ Ustaw punkt zbiórki rekrutów</button></div></div></div>
@@ -174,7 +175,7 @@ window.__startLang='pl';
         <button type="button" id="btnRulesOpen">Kodeks zasad</button></div>
       </div>
       <div class="card" id="expCard" data-panel="wiecej" data-more="brama" hidden><h3>◉ Brama Popielisk — ekspedycje</h3>
-        <p id="expInfo">Starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach. Wybierz adres i drużynę: ekspedycja wraca z wiedzą, sojusznikami i zapasami — daninę nadal noszą tragarze.</p>
+        <p id="expInfo">Starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach. Wybierz adres i drużynę: ekspedycja pokojowa wraca z wiedzą, sojusznikami i zapasami, a od misji 5 wojsko może też grabić inne światy — łup z żaropyłem liczy się wprost do daniny.</p>
         <div class="dialRow" aria-label="Znaki adresu bramy"><span class="dialLab">ADRES</span><span class="dialGlyph" data-dial="0">◉</span><span class="dialGlyph" data-dial="1">△</span><span class="dialGlyph" data-dial="2">≋</span><span class="dialGlyph" data-dial="3">♜</span></div>
         <div class="priobtns" id="expDest"></div>
         <div class="teamBtns" id="expTeam" role="tablist" aria-label="Drużyna ekspedycji">
@@ -183,6 +184,26 @@ window.__startLang='pl';
           <button type="button" data-team="nauka" role="tab" aria-selected="false">🔭 Naukowcy<small>110 s · wiedza</small></button>
         </div>
         <div class="milbtns" style="margin-top:8px"><button type="button" id="btnExpedition">◉ Wybierz adres i wyślij drużynę (15 wody, 20 żywności)</button></div>
+        <div class="raidBox">
+          <h4>⚔ Wyprawy łupieżcze przez wrota</h4>
+          <p id="raidInfo">Od misji 5 kampanii wojsko może grabić inne światy przez bramę: łup z żaropyłem do daniny może zastąpić ekonomię, ale oddział wraca z ranami, a ograbiony świat może się zemścić.</p>
+          <div class="teamBtns" id="raidSize" role="tablist" aria-label="Rozmiar oddziału łupieżczego">
+            <button type="button" data-raid-size="2" role="tab" aria-selected="false">2 żołnierzy<small>szybki wypad</small></button>
+            <button type="button" data-raid-size="4" class="on" role="tab" aria-selected="true">4 żołnierzy<small>oddział łupieżczy</small></button>
+            <button type="button" data-raid-size="6" role="tab" aria-selected="false">6 żołnierzy<small>pełna siła</small></button>
+          </div>
+          <div class="milbtns" style="margin-top:8px"><button type="button" id="btnGateRaid">⚔ Wyślij oddział na grabież</button></div>
+          <div id="raidArenaBox" hidden>
+            <canvas id="raidArena" width="640" height="372" role="img" aria-label="Arena bitwy wyprawy łupieżczej na innym świecie"></canvas>
+            <p id="raidArenaInfo" class="fine"></p>
+            <div class="teamBtns" id="raidOrders">
+              <button type="button" id="btnRaidAssault">🔥 Szturm<small>więcej łupu, więcej strat</small></button>
+              <button type="button" id="btnRaidRetreat">↩ Odwrót<small>wcześniejszy powrót, mniej łupu i strat</small></button>
+              <button type="button" id="btnRaidHide">🏰 Wróć do osady<small>bitwa toczy się dalej sama</small></button>
+            </div>
+          </div>
+          <div class="milbtns" style="margin-top:8px"><button type="button" id="btnRaidWatch" hidden>👁 Oglądaj arenę bitwy</button></div>
+        </div>
         <div id="discBox"></div>
         <div class="echoBox">
           <h4>◉ Echo Talu — eksperyment</h4>
@@ -610,7 +631,8 @@ window.__startLang='pl';
       <h3>8. Tryby i rywal</h3>
       <ul>
         <li><b>Kampania</b>: 20 misji z historią, celami głównymi i dwoma celami dodatkowymi na gwiazdki (★). Danina kończy misję dopiero, gdy wszystkie cele główne są spełnione. Misje tworzą drzewo: akty II–VI mają gałęzie równoległe, a ukończenie misji odblokowuje kolejne gałęzie grafu i plansze w wolnej grze; postęp zapisuje się na tym urządzeniu. Misja 10 to samotny sygnał i ratunek kolonii, a akty IV–VI prowadzą przez światy za bramą (lód, ogień, morze, burza, głębia, miasto Gildii, oblężenie, ogrody Talu, wojna frakcji) do finału na Tronie światów: każda z tych misji ma własną planszę, unikalny budynek, unikalną jednostkę, zagadkę świata w panelu Więcej → Brama i filmik intro z lektorem.</li>
-        <li><b>Brama Popielisk</b>: starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach (cztery znaki przy nazwie planszy). Kampania odblokowuje adresy kolejnych plansz, a w panelu <b>Więcej → Brama</b> wybierzesz adres znak po znaku i wyślesz drużynę na odblokowany świat: koszt 15 wody i 20 żywności. Zwiad wraca po 60 s z mapą złoża i ciszą, handel po 90 s z zapasami budulca albo żywności, naukowcy po 110 s z wiedzą. Żaropyłu do daniny brama nie przywozi — noszą go tragarze. Tam też odpowiada echo Talu: powtórz trzy tony, by uczyć się wspólnego języka.</li>
+        <li><b>Brama Popielisk</b>: starożytny pierścień na końcu wschodniej drogi łączy światy o znanych adresach (cztery znaki przy nazwie planszy). Kampania odblokowuje adresy kolejnych plansz, a w panelu <b>Więcej → Brama</b> wybierzesz adres znak po znaku i wyślesz drużynę na odblokowany świat: koszt 15 wody i 20 żywności. Zwiad wraca po 60 s z mapą złoża i ciszą, handel po 90 s z zapasami budulca albo żywności, naukowcy po 110 s z wiedzą. Ekspedycje pokojowe żaropyłu do daniny nie przywożą — noszą go tragarze. Tam też odpowiada echo Talu: powtórz trzy tony, by uczyć się wspólnego języka.</li>
+        <li><b>Wyprawy łupieżcze (od misji 5):</b> w panelu <b>Więcej → Brama</b> wyślesz oddział 2, 4 albo 6 żołnierzy (najsilniejszych, bez kasztelana) na świat o wybranym adresie. Prowiant to 3 żywności i 2 wody na żołnierza, wyprawa trwa ok. 95–120 s, a garnizon lenna jest wtedy słabszy. Oddział wraca z łupem — <b>żaropył z grabieży liczy się wprost do daniny, więc droga grabieży może zastąpić ekonomię</b> — albo z ranami i poległymi, gdy obrona świata okaże się silniejsza. Każda grabież podnosi czujność światów (kolejne obrony są silniejsze), pierwsza w misji zmienia reputację kampanii (Senior +1 przy łupie, Lud −1, Talu −1), a ograbiony świat może wysłać zapowiedziany odwet banitów. Brama obsługuje jedną wyprawę naraz: ekspedycja i grabież wykluczają się, po powrocie oddziału brama stygnie 45 s. Bitwę widać na <b>arenie innego świata</b> w panelu Bramy: toczy się sama, a rozkazy <b>szturm</b> (więcej łupu, więcej strat) i <b>odwrót</b> (wcześniejszy powrót, mniej łupu i strat) zmieniają łup, rany i poległych; możesz też wrócić do osady, a bitwa pójdzie dalej sama. Niespodzianki za wrotami: pusty świat bez łupu i walki, pościg wroga wracający za oddziałem przez wrota do osady, skarbiec bez straży, burza popiołu, zasadzka, jeńcy dołączający jako tragarze i artefakt bramy.</li>
         <li><b>Synergie wrót:</b> brama jest rdzeniem lenna, nie tylko przyciskiem ekspedycji. Pary łańcucha postawione przy pierścieniu budzą <b>rezonans</b> (przebudzona → rezonująca → śpiewająca): skład+targ (Karawana bramna), wieża rosy+cysterna (Rosa wrót), oranżeria+piekarnia (Spichlerz światów), huta+kuźnia (Kuźnia pierścienia), kaplica+domy (Pieśń Talu) i wieża+koszary (Straż wrót) wzmacniają produkcję, tragarzy, ciszę i obronę. Ekspedycje ładują <b>ładunek adresu</b>: w endless adres znaków otwiera bogatszy chunk mapy, a aktywacja wrót przyciąga handel, sojusznika Talu albo zwiadowców Seweryna — dyrektor SI stawia wtedy decyzję. Stan synergii widać w panelu Więcej → Brama.</li>
         <li><b>Dziedziczenie i odkrycia:</b> misje 1–3 uczą podstaw, <b>misja 4 otwiera pierwszy inny świat</b>, a <b>misja 9 łączy światy w jedno lenno</b> — wtedy część zapasów, tragarzy i budynków z dawnych światów przechodzi pod jeden sztandar. Każda misja i chunk endless losuje <b>2–3 karty odkryć tylko na ten etap</b>: wyjątkowe budynki, jednostki (jeźdźcy, procarze Talu, strażnicy wrót, medycy), <b>łańcuch broni</b> ruda → huta → kuźnia → zbrojownia → koszary oraz <b>światy przez wrota</b> — wodny, zielony, lodowy i wulkaniczny, każdy z własną ekonomią, zagrożeniem i synergią z bramą. Karty i <b>kodeks odkryć</b> znajdziesz w panelu Więcej → Brama; odkrywaj świat Żaropyłu, bo następny etap losuje inne karty.</li>
         <li><b>Plansze</b> (20): Płaskowyż Tharune, Dolina rosy, Popielne równiny, Wyspy popielisk, Granica seniora, Kanion Seweryna, Twierdza Kazimira, Krater ryjowca, Korona Aurona, Archipelag sygnału oraz światy aktów IV–VI: Cisza lodu, Kuźnia głębi, Morze Rosy, Pustynia burz, Kopalnie głębin, Miasto Gildii, Oblężenie twierdzy, Ogrody Talu, Wojna frakcji i Tron światów — każda misja kampanii ma własną planszę, z innym układem skały, dolin, grobli i złóż oraz własną barwą ziemi i roślinnością. <b>Spokojny rozwój</b>: bez banitów, ryjowiec śpi głębiej. <b>Wyzwanie</b>: banici wcześniej i hałas ×1,2; danina +20% tylko w wolnej grze (w kampanii cel misji jest stały).</li>
@@ -688,33 +710,34 @@ window.camHomeSoon=function(){
   });
 };
 </script>
-<script src="assets/js/01-core.js?v=20270102-pages35"></script>
-<script src="assets/js/02-art-sprites.js?v=20270102-pages35"></script>
-<script src="assets/js/03-art-characters.js?v=20270102-pages35"></script>
-<script src="assets/js/04-data-scenarios.js?v=20270102-pages35"></script>
-<script src="assets/js/04b-decisions.js?v=20270102-pages35"></script>
-<script src="assets/js/05-world-terrain.js?v=20270102-pages35"></script>
-<script src="assets/js/06-data-buildings.js?v=20270102-pages35"></script>
-<script src="assets/js/07-state-paths.js?v=20270102-pages35"></script>
-<script src="assets/js/08-audio.js?v=20270102-pages35"></script>
-<script src="assets/js/09-units.js?v=20270102-pages35"></script>
-<script src="assets/js/10-commands-economy.js?v=20270102-pages35"></script>
-<script src="assets/js/11-ai-combat.js?v=20270102-pages35"></script>
-<script src="assets/js/12-story-simulation.js?v=20270102-pages35"></script>
-<script src="assets/js/13-input-camera.js?v=20270102-pages35"></script>
-<script src="assets/js/14-ui-build-hud.js?v=20270102-pages35"></script>
-<script src="assets/js/15-ui-menu-save-narrator.js?v=20270102-pages35"></script>
-<script src="assets/js/16-render-terrain.js?v=20270102-pages35"></script>
-<script src="assets/js/17-render-props.js?v=20270102-pages35"></script>
-<script src="assets/js/18-render-walls.js?v=20270102-pages35"></script>
-<script src="assets/js/19-render-buildings.js?v=20270102-pages35"></script>
-<script src="assets/js/20-render-draw.js?v=20270102-pages35"></script>
-<script src="assets/js/20b-fog-exploration.js?v=20270102-pages35"></script>
-<script src="assets/js/21-main-loop.js?v=20270102-pages35"></script>
-<script src="assets/js/22-i18n.js?v=20270102-pages35"></script>
-<script src="assets/js/23-endless-multiplayer.js?v=20270102-pages35"></script>
-<script src="assets/js/24-gate-synergy.js?v=20270102-pages35"></script>
-<script src="assets/js/25-discoveries.js?v=20270102-pages35"></script>
-<script src="assets/js/26-worlds-11-20.js?v=20270102-pages35"></script>
+<script src="assets/js/01-core.js?v=20270102-pages38"></script>
+<script src="assets/js/02-art-sprites.js?v=20270102-pages38"></script>
+<script src="assets/js/03-art-characters.js?v=20270102-pages38"></script>
+<script src="assets/js/04-data-scenarios.js?v=20270102-pages38"></script>
+<script src="assets/js/04b-decisions.js?v=20270102-pages38"></script>
+<script src="assets/js/05-world-terrain.js?v=20270102-pages38"></script>
+<script src="assets/js/06-data-buildings.js?v=20270102-pages38"></script>
+<script src="assets/js/07-state-paths.js?v=20270102-pages38"></script>
+<script src="assets/js/08-audio.js?v=20270102-pages38"></script>
+<script src="assets/js/09-units.js?v=20270102-pages38"></script>
+<script src="assets/js/10-commands-economy.js?v=20270102-pages38"></script>
+<script src="assets/js/11-ai-combat.js?v=20270102-pages38"></script>
+<script src="assets/js/12-story-simulation.js?v=20270102-pages38"></script>
+<script src="assets/js/13-input-camera.js?v=20270102-pages38"></script>
+<script src="assets/js/14-ui-build-hud.js?v=20270102-pages38"></script>
+<script src="assets/js/15-ui-menu-save-narrator.js?v=20270102-pages38"></script>
+<script src="assets/js/16-render-terrain.js?v=20270102-pages38"></script>
+<script src="assets/js/17-render-props.js?v=20270102-pages38"></script>
+<script src="assets/js/18-render-walls.js?v=20270102-pages38"></script>
+<script src="assets/js/19-render-buildings.js?v=20270102-pages38"></script>
+<script src="assets/js/20-render-draw.js?v=20270102-pages38"></script>
+<script src="assets/js/20b-fog-exploration.js?v=20270102-pages38"></script>
+<script src="assets/js/21-main-loop.js?v=20270102-pages38"></script>
+<script src="assets/js/22-i18n.js?v=20270102-pages38"></script>
+<script src="assets/js/23-endless-multiplayer.js?v=20270102-pages38"></script>
+<script src="assets/js/24-gate-synergy.js?v=20270102-pages38"></script>
+<script src="assets/js/25-discoveries.js?v=20270102-pages38"></script>
+<script src="assets/js/26-worlds-11-20.js?v=20270102-pages38"></script>
+<script src="assets/js/27-gate-raids.js?v=20270102-pages38"></script>
 </body>
 </html>
