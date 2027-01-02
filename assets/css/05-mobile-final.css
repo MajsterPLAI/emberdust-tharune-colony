@@ -820,3 +820,33 @@ body.ctrl-open #ctrls #btnCtrlMenu{display:none!important}
   body:has(.overlay:not([hidden])) #goalMini{display:none!important}
 }
 body.ctrl-open #goalMini{display:none!important}
+
+/* ===== ekran zwycięstwa: następna misja widoczna od razu =====
+   Pasek przycisków stoi tuż pod decyzją (moduł 12 przenosi go
+   przed epilog), a do wyboru gałęzi przycisk następnej misji
+   jest wyłączony z wyjaśnieniem zamiast nie istnieć. */
+#endBtns{margin-top:10px}
+#endNextBtns .endNextNote{margin:0 0 2px;color:#ffd9a0;font-weight:700}
+#endNextBtns .bigbtn[disabled]{opacity:.45;filter:grayscale(.35);
+  cursor:not-allowed;box-shadow:none}
+@media (max-width:700px){
+  #endBtns{gap:8px;margin-top:8px}
+  #endNextBtns .bigbtn{min-height:50px}
+}
+@media (max-width:700px){
+  /* decyzja + następna misja mieszczą się na 390×844 bez przewijania */
+  #ovEnd h1{font-size:20px}
+  #ovEnd h2{font-size:11px;margin-bottom:4px}
+  #endDecision .decisionPanel{padding:8px}
+  #endDecision .decisionGate{font-size:12.5px;margin-bottom:2px}
+  #endDecision .decisionPanel h3{font-size:15px;margin:2px 0}
+  #endDecision .decisionWho{font-size:11px;margin:2px 0}
+  #endDecision .decisionPanel p{font-size:12.5px;line-height:1.3;margin:3px 0}
+  #endDecision .decisionOpts{gap:5px;margin-top:6px}
+  #endDecision .decisionOpt{padding:7px 9px;font-size:12.5px;line-height:1.28}
+  #endDecision .decisionOpt b{font-size:13.5px}
+  #endDecision .decisionMods,#endDecision .decisionRep{font-size:11px}
+  #endDecision .decisionSkip{min-height:40px;padding:6px;font-size:12.5px}
+  #btnDecisionSkip{margin-top:6px}
+  .endNextNote{font-size:12.5px}
+}
