@@ -812,3 +812,70 @@ stars as before.
   of blocking the campaign. Applies to all mission 11–20
   riddles, not only the valves. Balance, sprites and narrator
   unchanged.
+- **Recruitment/riddle goal chip and Guild cipher (pages41):**
+  two bugs from the pages40 inspection. (1) Dead goal chip: a
+  `unit`/`puzzle` mission objective carried only the warehouse
+  `at`, so tapping the chip merely centred the camera on the
+  store. The goal now carries `objKind`/`unitType` and no map
+  position, and the chip handler serves these goals before any
+  centring: `unit` opens the Army drawer (tall), selects the
+  required recruitment unit (`S.trainType` + the `#trainBtns`
+  button marked and scrolled into view), `puzzle` opens
+  More→Gate, expands the drawer (`side-tall`) and scrolls to
+  `#puzzleBox`. The water/food crisis chip and the build chip
+  behave as before. (2) Guild chronicle cipher (mission 16,
+  step 3): the options summed to 13, 8 and 18 with sun=10,
+  wave=3, tower=5, yet only the third was accepted although 8
+  is also even. The second option is now ☀+♜=15, so the sums
+  are 13/15/18 and exactly one is even — consistently in the
+  PL and EN data, other steps unchanged. Balance, economy,
+  sprites and narrator unchanged.
+- **“Caravan of Worlds” music and pages42 fixes:** the
+  procedural composition grows from 32 to 64 bars of 6/8
+  (about a 1:45 loop): theme in D harmonic minor, variation,
+  bridge in F major, Talu night in A minor (wordless choir,
+  half-time drum), gate dawn in G minor, theme return, second
+  bridge and a finale with a breath. Strings (chord pad),
+  cello (chord root), Talu choir, harp cascades at section
+  entries, a cymbal at turning points and a war drum in the
+  battle layer join the lute, flute and frame drum; the flute
+  gets a rhythmic rock echo (1.5-eighth delay), the hall
+  reverb is longer and darker, and tempo eases between menu
+  (slower, no drum gallop), night, play and battle (fastest).
+  6/8 groove and deterministic humanisation from the step
+  number. PL/EN narrator and sprites unchanged. Riddles: the
+  mission 12 valves accept both roads to six
+  (red→brass→red and brass→brass→red; a step may have several
+  correct answers), the mission 19 banner hint matches the
+  required overlord→People→Talu order (the Guild pays at the
+  gate and does not walk in the procession), and keyboard
+  focus after an answer returns to the same-index button or
+  the solved message. Late-mission economy: porter priorities
+  are computed from time until water/food runs out (not the
+  raw stock), the tribute reserve yields in a survival
+  crisis, recommended buildings scale with population and
+  outrank the mission goal, the crisis chip calls for a
+  second greenhouse even with a bakery, a dew tower yields a
+  barrel every 9 s (buffer 4), a greenhouse a grain crate
+  every 12 s (buffer 3, irrigation down to stock over 2), a
+  food crate is 10 (bakery: 1 grain crate → 2 crates of 10),
+  and mission 12/19/20 starting stocks are raised. The army
+  limit (3 per barracks) blocking a specialist shows a clear
+  warning in the Army panel, over the barracks, on recruit
+  selection and on the goal chip, which then leads to
+  building another barracks. Victory screen: the next-mission
+  button is visible right under the decision (disabled with
+  an explanation until a branch is chosen), one tap on an
+  option unlocks it, skipping the decision is only the
+  explicit panel button, and the decision panel is compact
+  on phones so decision and next mission fit 390×844 without
+  scrolling. Building: clearance from other buildings is only
+  a scoring penalty (not a hard filter), auto-road validation
+  is adaptive, and on a cramped map with no auto-road spot
+  the ghost stands on a buildable tile with a no-road warning;
+  the ghost-moved message names both tiles plainly (“fog
+  there — explored ground by a road here ✓”). The building
+  tooltip is positioned from its real content size, above the
+  pointer in the lower half of the stage, reserving room for
+  the bottom bar. EN: the new army-limit, economy, building
+  and victory-screen messages have translation patterns.

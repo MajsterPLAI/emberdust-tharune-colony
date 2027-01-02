@@ -1187,3 +1187,39 @@ and a corrupt saved step (99 → last step). Every path ends with
 the riddle solved, zero page errors. Asset version `pages40` in
 all 34 CSS/JS links. Nothing published externally, no GitHub
 Pages. Sprites and narrator unchanged.
+
+## Round pages41 — unit/puzzle goal chip and mission 16 Guild cipher (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Two bugs from the pages40 inspection fixed in one package
+(details: LOGIC_EN.md, pages41): the recruitment goal chip
+opens Army with the required unit selected, the riddle chip
+opens More→Gate with the riddle in frame, and the mission 16
+cipher step 3 sums to 13/15/18 with exactly one even answer
+in PL and EN.
+
+Phone-view test at 390×844 (touch, real taps, campaign
+unlocked in the test save), 40/40 checks: mission 11 — the
+"Train 2 ice scouts (0/2)" chip opens the Army drawer,
+`trainType=frostscout`, unit button marked and in frame
+([19,452,132,543]); after adding the scouts the riddle chip
+opens More→Gate, `#puzzleBox` with 3 options in frame
+([19,232,371,588]). Mission 16 PL and EN, step 3: options
+☀+≋ / ☀+♜ / ☀+♜+≋, sums 13/15/18, wrong option rejected
+(noise +6, step unchanged), correct one solves. Regression:
+mission 12 lava valves PL and EN solved by taps and still
+solved after page reload and Continue; mission 1 — build chip
+arms the smelter, build queued (1), camera tap-rotate +45°
+(Δ0.785 rad); building and road placement in fog blocked with
+the fog-of-war message; food crisis chip arms the greenhouse,
+water crisis chip the dew tower, as before;
+save→reload→Continue returns to mission 1; old save without
+cam/discoveries/biome/gateCharge fields loads and game time
+advances; free play (lenno board) and Endless (seed
+pages41-test) start; EN smoke (?lang=en): title Emberdust:
+Tharune Colony. Overflow X 0 px, zero page errors; harness
+console shows only ERR_INTERNET_DISCONNECTED for Google Fonts
+(sandbox without network), no app errors. Asset version
+`pages41` in all 34 CSS/JS links in index.html, no pages40
+link left. Nothing published externally, no GitHub Pages.
+Mar's physical phone: unconfirmed — real FPS, heating and
+audio still need his check. Sprites and narrator unchanged.

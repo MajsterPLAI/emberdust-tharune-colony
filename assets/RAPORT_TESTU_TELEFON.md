@@ -1202,3 +1202,39 @@ krok). Wszystkie ścieżki kończą się rozwiązaną zagadką, zero
 błędów strony. Wersja plików `pages40` we wszystkich 34 linkach
 CSS/JS. Nic nie publikowano na zewnątrz, bez GitHub Pages.
 Sprite'y i lektor bez zmian.
+
+## Runda pages41 — chip celu unit/puzzle i szyfr Gildii misji 16 (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Dwa błędy z inspekcji pages40 naprawione jedną paczką (szczegóły:
+LOGIKA_GRY.md, pages41): chip celu rekrutacji otwiera Wojsko
+z wybraną jednostką, chip zagadki otwiera Więcej→Brama
+z zagadką w kadrze, a szyfr misji 16 krok 3 ma sumy 13/15/18
+i dokładnie jedną parzystą odpowiedź w PL i EN.
+
+Test na widoku telefonu 390×844 (dotyk, prawdziwe tapnięcia,
+kampania odblokowana w zapisie testowym), 40/40 sprawdzeń:
+misja 11 — chip „Wyszkol 2 lodowych zwiadowców (0/2)” otwiera
+szufladę Wojsko, `trainType=frostscout`, przycisk jednostki
+zaznaczony i w kadrze ([19,452,132,543]); po dodaniu zwiadowców
+chip zagadki otwiera Więcej→Brama, `#puzzleBox` z 3 opcjami
+w kadrze ([19,232,371,588]). Misja 16 PL i EN, krok 3: opcje
+☀+≋ / ☀+♜ / ☀+♜+≋, sumy 13/15/18, zła opcja odrzucona
+(hałas +6, krok bez zmian), poprawna rozwiązuje. Regresja:
+zawory lawy misji 12 PL i EN rozwiązane tapnięciami i nadal
+rozwiązane po przeładowaniu strony i Kontynuuj; misja 1 — chip
+budowy uzbraja hutę, budowa zamówiona (kolejka 1), obrót kamery
+stuknięciem +45° (Δ0,785 rad); budowa budynku i drogi w mgle
+zablokowana komunikatem o mgle wojny; chip kryzysu żywności
+uzbraja oranżerię, chip kryzysu wody wieżę rosy, jak dotychczas;
+zapis→przeładowanie→Kontynuuj wraca do misji 1; stary zapis bez
+pól cam/discoveries/biome/gateCharge wczytuje się i czas gry
+idzie dalej; wolna gra (plansza lenno) i Endless (seed
+pages41-test) startują; smoke EN (?lang=en): tytuł Emberdust:
+Tharune Colony. Overflow X 0 px, zero błędów strony (pageerror);
+w konsoli harnessu tylko ERR_INTERNET_DISCONNECTED dla fontów
+Google (sandbox bez sieci), bez błędów aplikacji. Wersja plików
+`pages41` we wszystkich 34 linkach CSS/JS w index.html, żaden
+link pages40 nie został. Nic nie publikowano na zewnątrz, bez
+GitHub Pages. Fizyczny telefon Mar: niepotwierdzony — realne FPS,
+nagrzewanie i audio nadal wymagają jego sprawdzenia. Sprite'y
+i lektor bez zmian.

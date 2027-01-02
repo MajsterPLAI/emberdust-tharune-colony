@@ -75,8 +75,8 @@ danina + cele misji = wygrana;  brak wody 45 s albo rywal pierwszy = porażka
 
 | Zasób | Skąd | Dokąd / na co | Limit |
 |---|---|---|---|
-| Woda | wieża rosy: beczka **8 co 10 s** (bufor 3 beczki); dodatki dają stały dopływ | picie ludzi, koszt budowy, oranżeria (1/skrzynię), ekspedycja | 80 + 60/skład + 90/cysterna (+ dodatki); start 140 |
-| Żywność | oranżeria: skrzynia **7 co 14 s** (bufor 2); przez piekarnię: 1 skrzynia kłosów → **2 skrzynie po 7** | jedzenie ludzi, szkolenie wojska (3–4/os.), ekspedycja | 80 (+ spichlerz/wędzarnia) |
+| Woda | wieża rosy: beczka **8 co 9 s** (bufor 4 beczki); dodatki dają stały dopływ | picie ludzi, koszt budowy, oranżeria (1/skrzynię), ekspedycja | 80 + 60/skład + 90/cysterna (+ dodatki); start 140 |
+| Żywność | oranżeria: skrzynia kłosów **co 12 s** (bufor 3, żywność 10 bez piekarni); przez piekarnię: 1 skrzynia kłosów → **2 skrzynie po 10** | jedzenie ludzi, szkolenie wojska (3–4/os.), ekspedycja | 80 (+ spichlerz/wędzarnia) |
 | Budulec (kamień) | kamieniołom: blok **4 co 16 s** (bufor 2) | koszt budowy budynków | bez limitu; zlecenia transportu gasną przy ≥ 80 |
 | Żaropył surowy | złoże na popielisku: tragarz zbiera **5** w 3,4 s kopania | huta | bufor huty: zamówienia do ~16 w potoku |
 | Żaropył gotowy (danina) | huta: **5 surowca → 5 gotowego w 7,5 s** (bufor 15) | skład kupiecki = postęp misji | limit = cel daniny; dostawy gotowej daniny gasną po osiągnięciu celu |
@@ -91,7 +91,7 @@ oznacza, że budynek bez odbioru tragarzy szybko staje.
 - Picie: co 19 s ubywa tyle wody, ilu jest ludzi (tragarze + żołnierze
   z kasztelanem + 1). Start: 6/19 s ≈ **19 wody/min**.
 - Jedzenie: co 26 s ubywa tyle żywności, ilu jest ludzi. Start ≈ **14/min**.
-- Jedna wieża rosy produkuje do 48 wody/min, jedna oranżeria do 30
+- Jedna wieża rosy produkuje do 53 wody/min, jedna oranżeria do 50 żywności/min bez piekarni (100 przez piekarnię); wąskim gardłem są kursy tragarzy, więc priorytety dostaw liczą czas do wyczerpania zapasów. Dawniej: wieża 48/min, oranżeria 30
   żywności/min (60/min przez piekarnię) — **produkcja z zapasem pokrywa
   zużycie; prawdziwym kosztem wody jest budowa** (6–20 wody/budynek).
 - Morale dąży co sekundę do celu: baza 88; woda < 30: −10, woda < 15: −28;
@@ -130,11 +130,11 @@ składu nie da się rozebrać.
 | Budynek | Woda | Kamień | Czas | Działanie |
 |---|---:|---:|---:|---|
 | Droga | 0 | 0 | 0,8 s | tragarze chodzą po skale tylko drogami |
-| Wieża rosy | 12 | 2 | 8 s | beczka wody 8 co 10 s |
+| Wieża rosy | 12 | 2 | 8 s | beczka wody 8 co 9 s (bufor 4) |
 | Cysterna | 8 | 2 | 7 s | +90 pojemności wody |
 | Kamieniołom | 6 | 1 | 8 s | blok budulca 4 co 16 s |
 | Huta żaropyłu | 16 | 3 | 10 s | 5 surowca → 5 daniny w 7,5 s |
-| Oranżeria kłosów | 10 | 2 | 8 s | skrzynia kłosów co 14 s (koszt 1 wody, tylko gdy wody > 8) |
+| Oranżeria kłosów | 10 | 2 | 8 s | skrzynia kłosów co 12 s (koszt 1 wody, tylko gdy wody > 2; bufor 3) |
 | Piekarnia | 10 | 2 | 8 s | 1 skrzynia kłosów → 2 skrzynie żywności w 9 s |
 | Chaty poddanych | 10 | 2 | 8 s | +2 tragarzy (piją i jedzą) |
 | Wieża rycerza | 12 | 3 | 9 s | strzała co 1,1 s, zasięg 4,6 pola, obrażenia 1 |
@@ -1465,3 +1465,68 @@ zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
   zapis) wraca na ostatni krok zamiast blokować kampanię.
   Działa dla wszystkich zagadek misji 11–20, nie tylko zaworów.
   Balans, sprite'y i lektor bez zmian.
+- **Chip celu rekrutacji/zagadki i szyfr Gildii (pages41):** dwa
+  błędy z inspekcji pages40. (1) Martwy chip celu: cel misji typu
+  `unit`/`puzzle` dostawał tylko `at` składu, więc stuknięcie chipa
+  jedynie centrowało kamerę na składzie. Teraz cel niesie
+  `objKind`/`unitType` i nie ma miejsca na mapie, a handler chipa
+  obsługuje te cele przed centrowaniem: `unit` otwiera szufladę
+  Wojsko (wysoką), wybiera wymaganą jednostkę rekrutacji
+  (`S.trainType` + przycisk w `#trainBtns` zaznaczony i przewinięty
+  w kadr), `puzzle` otwiera Więcej→Brama, rozwija szufladę
+  (`side-tall`) i przewija do `#puzzleBox`. Chip kryzysu
+  wody/żywności i chip budowy działają jak dotychczas. (2) Szyfr
+  kroniki Gildii (misja 16, krok 3): opcje dawały sumy 13, 8 i 18
+  przy słońce=10, fala=3, wieża=5, a uznawana była tylko trzecia,
+  choć 8 też jest parzysta. Druga opcja to teraz ☀+♜=15, więc
+  sumy to 13/15/18 i dokładnie jedna jest parzysta — spójnie
+  w danych PL i EN, pozostałe kroki bez zmian. Balans, ekonomia,
+  sprite'y i lektor bez zmian.
+- **Muzyka „Karawana światów” i naprawy pages42:** kompozycja
+  proceduralna rośnie z 32 do 64 taktów 6/8 (ok. 1:45 pętli):
+  temat w d-moll harmonicznym, wariacja, most w F-dur, noc Talu
+  w a-moll (chór bez słów, połowiczny bęben), wschód bramy
+  w g-moll, powrót tematu, drugi most i finał z oddechem.
+  Do lutni, fletu i bębna ramowego dochodzą smyczki (podkład
+  akordowy), wiolonczela (korzeń akordu), chór Talu, kaskada
+  harfy na wejścia części, talerz na przełomy i bęben wojenny
+  w warstwie bojowej; flet ma rytmiczne echo skał (delay 1,5
+  ósemki), pogłos sali jest dłuższy i ciemniejszy, a tempo
+  wygładza się między menu (wolniej, bez galopu bębna), nocą,
+  grą i bojem (najszybciej). Groove 6/8 i deterministyczna
+  humanizacja z numeru kroku. Lektor PL/EN i sprite'y bez zmian.
+  Zagadki: zawory misji 12 przyjmują obie drogi do szóstki
+  (czerwony→mosiężny→czerwony i mosiężny→mosiężny→czerwony,
+  krok może mieć kilka poprawnych odpowiedzi), wskazówka
+  sztandarów misji 19 zgadza się z wymaganą kolejnością
+  senior→lud→Talu (Gildia płaci przy bramie, nie idzie
+  w pochodzie), a fokus klawiatury po odpowiedzi wraca na
+  przycisk o tym samym indeksie albo komunikat rozwiązania.
+  Ekonomia późnych misji: priorytety tragarzy liczone z czasu
+  do wyczerpania wody/żywności (nie z samej liczby zapasu),
+  rezerwa daniny ustępuje w kryzysie przetrwania, polecane
+  budynki skalują się z ludnością i przebijają cel misji,
+  chip kryzysu woła o drugą oranżerię także przy piekarni,
+  wieża rosy daje beczkę co 9 s (bufor 4), oranżeria skrzynię
+  kłosów co 12 s (bufor 3, podlewanie do zapasu ponad 2),
+  skrzynia żywności to 10 (piekarnia: 1 skrzynia kłosów →
+  2 skrzynie po 10), zapasy startowe misji 12/19/20 podniesione.
+  Limit wojska (3 na koszary) blokujący specjalistę pokazuje
+  wyraźne ostrzeżenie w panelu Wojsko, nad koszarami, przy
+  wyborze rekruta i na chipie celu, który prowadzi wtedy do
+  budowy kolejnych koszar. Ekran zwycięstwa: przycisk
+  następnej misji widać od razu pod decyzją (wyłączony
+  z wyjaśnieniem do wyboru gałęzi), jedno stuknięcie opcji
+  odblokowuje go, pominięcie decyzji tylko świadomym
+  przyciskiem w panelu, a panel decyzji jest kompaktowy na
+  telefonie, więc decyzja i następna misja mieszczą się na
+  390×844 bez przewijania. Budowa: luz od brył jest tylko
+  karą w punktacji kandydatów (nie twardym filtrem), walidacja
+  auto-drogi jest adaptacyjna, a na ciasnej mapie bez miejsca
+  z auto-drogą duch staje na budowalnym polu z ostrzeżeniem
+  o braku drogi; komunikat po przesunięciu ducha mówi wprost
+  o dwóch polach („tam mgła — tu odkryte pole przy drodze ✓”).
+  Tooltip budynku pozycjonowany z rzeczywistego rozmiaru
+  treści, nad wskaźnikiem w dolnej połowie sceny, z rezerwą
+  na dolny pasek. EN: nowe komunikaty limitu wojska,
+  ekonomii, budowy i ekranu zwycięstwa mają wzorce tłumaczeń.
