@@ -1147,3 +1147,58 @@ Zero błędów strony. Wersja plików `pages38` we wszystkich 34 linkach
 CSS/JS. Nic nie publikowano na zewnątrz, bez GitHub Pages. Realne
 FPS, nagrzewanie i audio na fizycznym telefonie Mar nadal wymagają
 jego sprawdzenia.
+
+## Runda pages39 — indeks przestrzenny omijania ludzików (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Diagnoza z pomiaru (Chromium 390×844, tłum 117 ludzików: 64 tragarzy,
+37 żołnierzy, 16 banitów + budowniczy, trasy przez planszę misji 1):
+`followPath` kosztował 0,59 ms/tick, z czego samo omijanie innych
+ludzi ~0,43 ms (117×117 sprawdzeń co tick; solo bez sąsiadów
+0,14 ms), a separacja ciał tylko 0,05 ms/tick. Naprawa: siatka
+komórek 1,6 pola budowana raz na tick symulacji (klucz `S.tick` +
+tożsamości i długości grup, więc spawn/śmierć/powrót z wyprawy
+w trakcie ticku wymusza przebudowę); omijanie bierze sąsiadów
+z promienia 1,21 + 0,30 zapasu na dryf pozycji w ticku, kandydaci
+nadmiarowi odpadają na tych samych dokładnych sprawdzeniach,
+a kolejność przetwarzania odtwarza sortowanie po dawnym porządku
+grup. Małe osady (<28 ludzi) idą dawnym skanem wprost. Separacja
+została na pełnym skanie par: siatka z sortowaniem nie była
+szybsza (odrzucenie dalekiej pary to dwa mnożenia), a w skrajnie
+gęstym tłumie korekty par przesuwają ciała dalej niż zapas
+promienia zapytania. Sprite'y i lektor bez zmian, balans bez zmian.
+
+Pomiar przed → po (mediana ms/tick, ten sam harness, powtórki):
+`followPath` 0,59 → 0,17–0,18 (−70%), `followPath`+separacja
+0,67 → 0,24–0,25 (−63%), separacja 0,049 → 0,047–0,049 (bez zmian).
+Digest pozycji/prędkości po 600 tickach identyczny przed i po
+(`6171b225`), także w gęstym tłumie 3×3 pola (`ab9b5b33`) — wynik
+co do bitu ten sam. Smoke: misja 1 (3600 ticków), wolna gra
+(3600) i Endless (1800) z digestami identycznymi jak przed zmianą,
+autosave → wczytanie → dalsze 600 ticków, spawn i śmierć ludzików
+w trakcie ticku przy aktywnej siatce bez błędów i NaN. Wersja
+plików `pages39` we wszystkich 34 linkach CSS/JS. Nic nie
+publikowano na zewnątrz, bez GitHub Pages. Realne FPS, nagrzewanie
+i audio na fizycznym telefonie Mar nadal wymagają jego sprawdzenia.
+
+## Runda pages40 — handler zagadki zaworów lawy, misja 12 (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Bloker z testu live pages38: przyciski czerwony/czarny/mosiężny
+w misji 12 „Kuźnia głębi” nie reagowały w PL ani EN. Handler
+przepisany na delegację kliknięć na `document` z samonaprawą
+renderu panelu (szczegóły: LOGIKA_GRY.md, pages40).
+
+Test na widoku telefonu 390×844 (dotyk, prawdziwe tapnięcia
+w przyciski, kampania odblokowana do misji 10 w zapisie testowym):
+misja 12 PL — mosiężny (+1) → mosiężny (+1) → czerwony (×2),
+zagadka rozwiązana, +16 budulca; misja 12 EN — brass → brass →
+red, „Riddle solved”. Dodatkowo: ręczne otwarcie szuflady
+Więcej → Brama bez skrótu z karty celu, przejście misji 11
+i od razu misji 12, przeładowanie strony i kontynuacja
+z autosave, zła odpowiedź (czerwony: hałas +6, krok bez zmian)
+i przełączenie PL→EN w trakcie zagadki, odtworzenie DOM panelu
+bez listenerów oraz wyczyszczenie panelu z zewnątrz (render
+odtwarza 3 przyciski), uszkodzony krok zapisu (99 → ostatni
+krok). Wszystkie ścieżki kończą się rozwiązaną zagadką, zero
+błędów strony. Wersja plików `pages40` we wszystkich 34 linkach
+CSS/JS. Nic nie publikowano na zewnątrz, bez GitHub Pages.
+Sprite'y i lektor bez zmian.

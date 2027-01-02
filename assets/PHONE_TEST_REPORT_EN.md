@@ -1132,3 +1132,58 @@ numbers do not mix languages). Zero page errors. Asset version
 `pages38` in all 34 CSS/JS links. Nothing published externally, no
 GitHub Pages. Real FPS, heating and audio on Mar's physical phone
 still need his check.
+
+## Round pages39 — spatial index for unit avoidance (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Measured diagnosis (Chromium 390×844, crowd of 117 people: 64
+porters, 37 soldiers, 16 raiders + builder, paths across the
+mission 1 board): `followPath` cost 0.59 ms/tick, of which
+avoiding other people was ~0.43 ms (117×117 checks every tick;
+solo with no neighbours 0.14 ms), while body separation was only
+0.05 ms/tick. Fix: a 1.6-tile cell grid built once per simulation
+tick (keyed by `S.tick` plus group identities and lengths, so a
+mid-tick spawn/death/raid return forces a rebuild); avoidance
+takes neighbours within radius 1.21 + 0.30 slack for intra-tick
+position drift, surplus candidates fall out on the same exact
+checks, and processing order is restored by sorting on the old
+group order. Small colonies (<28 people) keep the direct scan.
+Separation stayed on the full pair scan: the grid with candidate
+sorting was not faster (rejecting a distant pair is two
+multiplications), and in an extremely dense crowd pair corrections
+move bodies further than the query-radius slack. Sprites and
+narrator unchanged, balance unchanged.
+
+Before → after (median ms/tick, same harness, repeated runs):
+`followPath` 0.59 → 0.17–0.18 (−70%), `followPath`+separation
+0.67 → 0.24–0.25 (−63%), separation 0.049 → 0.047–0.049
+(unchanged). Position/velocity digest after 600 ticks identical
+before and after (`6171b225`), also in a dense 3×3-tile crowd
+(`ab9b5b33`) — bit-identical result. Smoke: mission 1 (3600
+ticks), free game (3600) and Endless (1800) with digests identical
+to before the change, autosave → load → 600 more ticks, mid-tick
+spawn and death with the grid active, no errors or NaN. Asset
+version `pages39` in all 34 CSS/JS links. Nothing published
+externally, no GitHub Pages. Real FPS, heating and audio on Mar's
+physical phone still need his check.
+
+## Round pages40 — lava valve riddle handler, mission 12 (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Blocker from the pages38 live test: the red/black/brass buttons
+in mission 12 "Deep Forge" did not respond in PL or EN. The
+handler was rewritten as delegated clicks on `document` with a
+self-healing panel render (details: LOGIC_EN.md, pages40).
+
+Phone-view test at 390×844 (touch, real taps on the buttons,
+campaign unlocked through mission 10 in the test save): mission
+12 PL — brass (+1) → brass (+1) → red (×2), riddle solved,
++16 building material; mission 12 EN — brass → brass → red,
+"Riddle solved". Also covered: opening the drawer manually via
+More → Gate without the goal-card shortcut, finishing mission 11
+then mission 12 right after, page reload and continue from
+autosave, a wrong answer (red: noise +6, step unchanged) and a
+PL→EN switch mid-riddle, panel DOM recreated without listeners
+and panel cleared externally (render restores the 3 buttons),
+and a corrupt saved step (99 → last step). Every path ends with
+the riddle solved, zero page errors. Asset version `pages40` in
+all 34 CSS/JS links. Nothing published externally, no GitHub
+Pages. Sprites and narrator unchanged.

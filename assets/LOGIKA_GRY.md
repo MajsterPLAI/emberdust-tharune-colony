@@ -1435,3 +1435,33 @@ zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
   stary zapis bez pól cam/discoveries/biome/gateCharge wczytuje
   się i gra dalej, idle zapisuje dokładnie raz i nie synchronicznie.
   Sprite'y, lektor PL/EN i mgła wojny bez zmian.
+- **Indeks przestrzenny omijania (pages39):** omijanie w `followPath`
+  nie skanuje już wszystkich ludzi dla każdego ludzika (117×117
+  sprawdzeń/tick w późnej osadzie, ~0,43 z 0,59 ms/tick samego
+  `followPath` w harnessie 390×844). Siatka komórek 1,6 pola
+  buduje się raz na tick (`S.tick` + tożsamości/długości grup;
+  spawn/śmierć/powrót z wyprawy w trakcie ticku = przebudowa),
+  zapytanie ma promień 1,21 + 0,30 zapasu na dryf pozycji,
+  kandydaci są sortowani do dawnego porządku grup, więc wynik jest
+  identyczny co do bitu (digest 600 ticków `6171b225`, gęsty tłum
+  3×3 `ab9b5b33`). Po zmianie `followPath` 0,17–0,18 ms/tick
+  (−70%), razem z separacją 0,24–0,25 ms/tick (−63%). Separacja
+  ciał świadomie została na pełnym skanie par (~0,05 ms/tick):
+  siatka nie była szybsza, a w skrajnym tłumie korekty par
+  przekraczają zapas promienia. Małe osady (<28 ludzi) skanują
+  wprost. Balans, sprite'y i lektor bez zmian.
+- **Handler zagadek światów (pages40):** krytyczny bloker z testu
+  live pages38 — przyciski zagadki zaworów lawy w misji 12
+  „Kuźnia głębi” (czerwony/czarny/mosiężny) nie reagowały w PL
+  ani EN, także po przeładowaniu i restarcie misji. Przyczyna
+  w konstrukcji handlera: listenery były dopinane tylko do
+  przycisków z ostatniego renderu panelu, a render był pomijany,
+  gdy cache html się zgadzał — przyciski odtworzone/wyczyszczone
+  poza renderem wyglądały normalnie, ale były martwe. Teraz
+  kliknięcia odpowiedzi obsługuje jedna delegacja na `document`
+  (`#puzzleBox [data-puzzle-opt]`), render sam się naprawia, gdy
+  w DOM brakuje przycisków mimo zgodnego cache'u, czyszczenie
+  panelu kasuje cache, a krok zagadki spoza zakresu (uszkodzony
+  zapis) wraca na ostatni krok zamiast blokować kampanię.
+  Działa dla wszystkich zagadek misji 11–20, nie tylko zaworów.
+  Balans, sprite'y i lektor bez zmian.

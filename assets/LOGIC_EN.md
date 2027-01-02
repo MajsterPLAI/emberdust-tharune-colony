@@ -781,3 +781,34 @@ stars as before.
   without cam/discoveries/biome/gateCharge fields loads and
   plays on, idle saves exactly once and not synchronously.
   Sprites, PL/EN narrator and fog of war unchanged.
+- **Spatial avoidance index (pages39):** avoidance in `followPath`
+  no longer scans everyone for every person (117×117 checks/tick
+  in a late colony, ~0.43 of `followPath`'s 0.59 ms/tick in the
+  390×844 harness). A 1.6-tile cell grid is built once per tick
+  (`S.tick` + group identities/lengths; a mid-tick spawn, death or
+  raid return forces a rebuild), queries use radius 1.21 + 0.30
+  slack for position drift, and candidates are sorted back into
+  the old group order, so the result is bit-identical (600-tick
+  digest `6171b225`, dense 3×3 crowd `ab9b5b33`). After the change
+  `followPath` is 0.17–0.18 ms/tick (−70%), 0.24–0.25 ms/tick with
+  separation (−63%). Body separation deliberately stayed on the
+  full pair scan (~0.05 ms/tick): the grid was not faster, and in
+  an extreme crowd pair corrections exceed the radius slack. Small
+  colonies (<28 people) scan directly. Balance, sprites and
+  narrator unchanged.
+- **World riddle handler (pages40):** critical blocker from the
+  pages38 live test — the lava valve riddle buttons in mission 12
+  "Deep Forge" (red/black/brass) did not respond in PL or EN,
+  even after reload and mission restart. Root cause in the
+  handler design: listeners were attached only to the buttons
+  from the panel's last render, and rendering was skipped when
+  the html cache matched — buttons recreated/cleared outside the
+  render looked normal but were dead. Answer clicks are now
+  handled by a single delegated listener on `document`
+  (`#puzzleBox [data-puzzle-opt]`), the render self-heals when
+  buttons are missing from the DOM despite a matching cache,
+  clearing the panel resets the cache, and an out-of-range
+  riddle step (corrupt save) falls back to the last step instead
+  of blocking the campaign. Applies to all mission 11–20
+  riddles, not only the valves. Balance, sprites and narrator
+  unchanged.
