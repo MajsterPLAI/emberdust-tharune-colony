@@ -415,7 +415,7 @@
 .puzzleBox h4{margin:0 0 6px}
 .puzzleStep{font-weight:600;margin:8px 0}
 .puzzleOpts{display:flex;flex-direction:column;gap:8px}
-.puzzleOpts button{width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:left;border:1px solid rgba(232,172,92,.55);border-radius:12px;padding:11px 12px;background:rgba(58,36,18,.8);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.puzzleOpts button{width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:left;border:1px solid rgba(232,172,92,.55);border-radius:12px;padding:11px 12px;background:rgba(58,36,18,.8);color:inherit;font:inherit;cursor:pointer;min-height:44px;touch-action:manipulation;pointer-events:auto;position:relative;z-index:1;-webkit-tap-highlight-color:rgba(232,172,92,.35)}
 .puzzleOpts button:hover,.puzzleOpts button:focus-visible{border-color:var(--turq)}
 .puzzleDone{color:#82e28d;font-weight:600}
 .puzzleBox.shake{animation:puzzleShake .4s ease}
