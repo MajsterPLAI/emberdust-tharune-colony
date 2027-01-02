@@ -95,3 +95,13 @@ queued in sufficient number no longer arms the tool: the
 "under construction" chip shows the construction site and the
 dock ★ recommends the next building instead of a second copy
 of the same one.
+
+Update 2027-01-02 (pages32, gestures): pinch and two-finger
+twist have no dead states. Lifting one finger out of a pinch
+turns into panning with the remaining finger (releasing it does
+not select anything), and a third finger does not kill the
+gesture — when one of the pair lifts, the pinch continues on
+the remaining two with no camera jump. A system-cancelled touch
+and window blur clear the gesture and the tooltip timer, and
+the second finger cancels the first finger's long-press timer,
+so no tooltip pops up mid-pinch.

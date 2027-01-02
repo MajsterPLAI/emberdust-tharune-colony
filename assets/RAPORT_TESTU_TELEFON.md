@@ -866,3 +866,119 @@ logistyki, typ rekruta, efekty, muzykę, lektora i kamerę.
 Wersja plików `pages31` we wszystkich 33 linkach CSS/JS.
 Sprite'y i głos lektora nietknięte. Nic nie publikowano
 na zewnątrz, bez wgrywania na GitHub Pages.
+
+## Runda pages32 — gesty dwóch palców bez martwych stanów (2027-01-02, emulator/harness — NIE fizyczny telefon Mar)
+
+Diagnoza kodu wejścia (`13-input-camera.js`) przed zmianą:
+podniesienie jednego palca ze szczypania kasowało gest, więc
+pozostały palec był martwy do podniesienia ręki; trzeci palec
+zostawiał szczypanie w stanie, w którym ruchy były ignorowane,
+a podniesienie dowolnego palca zabijało gest; `pointercancel`
+nie gasił timera długiego dotknięcia, drugi palec też go nie
+gasił (dymek mógł wyskoczyć w środku szczypania), a blur okna
+zostawiał martwy gest. Do tego ruch palca alokował obiekt
+pozycji, a szczypanie listy `Object.keys` 60–120×/s.
+
+Naprawione: śledzenie palców tablicą id z pozycjami mutowanymi
+w miejscu; podniesienie palca ze szczypania przechodzi
+w przesuwanie mapy pozostałym palcem (puszczenie nie wybiera
+obiektu); trzeci palec nie kończy gestu, po podniesieniu
+jednego z pary szczypanie trwa na pozostałych dwóch bez skoku
+kamery; `pointercancel` i blur czyszczą gest z timerem dymka;
+drugi palec gasi timer długiego dotknięcia pierwszego. Kafel
+pod palcem liczy się tylko dla myszy i malowania, pasek
+stawiania myszy odświeża się przy zmianie pola, igła kompasu
+cache'owana, edge-pan bez `querySelector` co klatkę.
+
+Testy: harness Node na wyciągniętym kodzie pomocników gestu
+(pinch → pan, trzeci palec i ponowna para bez skoku, podniesienie
+dodatkowego palca, czyszczenie timera) — OK; składnia wszystkich
+modułów JS OK. Sonda 390×844: menu z mapą bohaterem, misja 1
+(duch huty, `✓ Postaw`, chip oranżerii, obrót kamery), decyzja
+wydarzeniowa zastosowana raz (żywność 38→32, poddani 6→7,
+danina płynęła 15/40), menu ☰ → wolna gra startuje z duchem
+huty. Zero błędów konsoli, overflow X 0 px, audyt pass. Sonda
+nie umie gestów dwoma palcami — przejścia gestu potwierdza
+harness, nie kadr; pinch/twist na fizycznym telefonie Mar,
+realne FPS, nagrzewanie i audio na ucho nadal niepotwierdzone.
+Wersja plików `pages32` we wszystkich 33 linkach CSS/JS.
+Sprite'y i lektor bez zmian; nic nie publikowano na zewnątrz,
+bez wgrywania na GitHub Pages.
+
+## Runda pages33 — koszt symulacji późnej osady (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Pomiar przed zmianą (harness CDP, headless Chrome 390×844, duży stan
+Endless etap 9: mapa 104×74, 113 budynków, 1533 drogi, 64 tragarzy,
+37 żołnierzy, 16 banitów; rozgrzewka 180 ticków, pomiar 600 ticków
+1/60): mediana 2,24 ms/tick; profil samplujący 1800 ticków 3,78
+ms/tick, największy klaster pathfinding (bfs 10,5% + isRoad 7,9% +
+pathToBuilding 2,8% + domknięcia callbacków 12,6%), BFS 11,6
+wywołań/tick i 0,54 ms/tick, assignJobs 0,114 ms/tick (skok ~2,9 ms
+co 0,35 s). Autosave dużego stanu ~268 kB i 12–17 ms, serializacja
+mgły ~0,1 ms — nie były wąskim gardłem.
+
+Zmiana (bez zasad/ekonomii/prędkości/balansu): BFS memoizuje
+walkable/isGoal pieczęcią generacji, cele-kafele przez bfsToTiles,
+assignRawJob na tablicach typowanych zamiast kluczy tekstowych,
+assignJobs jednym przebiegiem po budynkach i odległościami liczonymi
+raz na zlecenie. Po zmianie tym samym harnessem: mediana 1,64
+ms/tick (−27%), BFS 0,33 ms/tick (−39%), assignJobs 0,081 ms/tick,
+profil 1800 ticków 2,73 ms/tick. Równoważność ze starą implementacją:
+0 różnic na 1200 BFS, 300 pathToBuilding i 40 assignRawJob; stan po
+600 tickach identyczny jak przed zmianą.
+
+Testy: sonda 390×844 — misja 1 (start, duch huty, ✓ Postaw, obrót
+kamery klawiszem E, budowniczy na fundamentach), menu ☰ → wolna gra
+startuje z duchem huty; harness — duży stan Endless (obrót kamery
+0°/46°/90°/180° rysuje bez błędów, zapis/wczytanie zachowuje
+budynki, ludzi, drogi, mgłę 7696 pól, etap 9/seed/chunki ESESESES,
+kamerę 0,7 rad i zoom 1,4, tempo 3×, priorytet wody, typ rekruta;
+stary zapis bez pól cam/discoveries/biome/gateCharge wczytuje się
+i gra dalej), smoke EN (?lang=en: Emberdust, misja 1, duch huty).
+Zero błędów konsoli, overflow X 0 px, audyt pass. To sonda/harness,
+nie fizyczny telefon Mar — realne FPS, nagrzewanie, gesty w ręku
+i audio nadal niepotwierdzone. Wersja plików `pages33` we wszystkich
+33 linkach CSS/JS. Sprite'y i lektor bez zmian; nic nie publikowano
+na zewnątrz, bez wgrywania na GitHub Pages.
+
+## Runda pages34 — koszt renderu i skok autosave (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Pomiar przed zmianą (harness Playwright, headless Chrome 390×844,
+DPR 1,75, duży stan Endless etap 9: mapa 104×74, 113 budynków,
+1136 dróg, 64 tragarzy, 37 żołnierzy, 16 banitów, mgła odkryta
+7696 pól; rasteryzacja CPU zawyża liczby bezwzględne, proporcje
+miarodajne): render klatki przy zoomie 1,78 mediana 119 ms
+(obrót kamery 0°), 93 ms (45°), 105 ms (90°); symulacja mediana
+1,3 ms/tick; autosave 211 kB, mediana 6,6 ms, p95 13,5 ms, co
+15 s na telefonie (zapis do localStorage ~0,5 ms, mgła ~0,1 ms,
+reszta JSON.stringify). Warianty krańcowe: byty ~78 ms, propy
+~19 ms, grunt ~11 ms, mgła ~10 ms, atmosfera ~12 ms, a samo
+`imageSmoothingQuality='high'` na klatce podwajało koszt
+(124 → 66 ms 'low', 87 ms 'medium'; diff pikseli medium vs high:
+średnia 0,5/255, 0% powyżej 16/255).
+
+Zmiana (bez zasad/ekonomii/prędkości/balansu, format zapisu bez
+zmian): klatka na telefonie skaluje 'medium', wypieki kompozytów
+budynków/propów dalej 'high' (kompozyty w rozdzielczości bliskiej
+urządzeniu, blit ~1:1), desktop dalej 'high'; okresowy autosave
+czeka na idle slice (`requestIdleCallback`, limit 2 s, fallback
+`setTimeout`) zamiast działać w środku klatki rAF, zapisy
+wymuszone (decyzja, wyjście, pagehide, schowanie karty) dalej
+synchroniczne i kasują oczekujący idle. Po zmianie tym samym
+harnessem: render 87/66/73 ms (−28% w każdym obrocie), hash stanu
+po 600 tickach identyczny, autosave 211441 B jak przed.
+
+Testy: zapis/wczytanie dużego stanu 1:1 (budynki, ludzie, drogi,
+mgła, etap/seed/chunki ESESESES), stary zapis bez pól
+cam/discoveries/biome/gateCharge wczytuje się i gra dalej, idle
+zapisuje dokładnie raz i nie synchronicznie, zapis wymuszony
+kasuje pending; sonda 390×844 — misja 1 (start, duch huty,
+✓ Postaw, fundament i budowniczy), wolna gra startuje z duchem
+huty (obrót kamery 0°/45°/90° potwierdza harness, sonda nie
+wykonała gestu obrotu), smoke EN (?lang=en: Emberdust, HUD EN).
+Zero błędów konsoli, overflow X 0 px, audyt pass. To
+sonda/harness, nie fizyczny telefon Mar — realne FPS, nagrzewanie,
+gesty w ręku i audio nadal niepotwierdzone. Wersja plików
+`pages34` we wszystkich 33 linkach CSS/JS. Sprite'y i lektor bez
+zmian; nic nie publikowano na zewnątrz, bez wgrywania na
+GitHub Pages.

@@ -599,3 +599,89 @@ stars as before.
   cottages), the tool stays for ordering the missing one.
   Balance, sprites, narrator, save slots and EN counters
   unchanged.
+- **Gestures with no dead states (pages32):** touch input
+  (`13-input-camera.js`) tracks fingers in an id array with
+  positions mutated in place — a finger move (60–120×/s) no
+  longer allocates a position object or `Object.keys` lists
+  during a pinch, and the tile under the finger is computed
+  only for the mouse and painting, not for plain map panning.
+  The mouse placement bar refreshes on tile change (resources
+  come from the HUD refresh), the compass needle element is
+  cached, and edge-pan no longer runs `querySelector` per
+  frame. Dead states fixed: lifting a finger out of a pinch
+  turns into panning with the remaining finger, a third finger
+  does not end the gesture (the pinch continues on the
+  remaining pair with no jump), `pointercancel` and window blur
+  clear the gesture with its tooltip timer, and the second
+  finger cancels the first finger's long-press timer. Balance,
+  sprites and narrator unchanged.
+- **Late-settlement simulation cost (pages33):** measured with a
+  CDP harness (headless Chrome, 390×844 viewport — not a physical
+  phone) in a large Endless stage-9 state: max map 104×74, 113
+  buildings (all connected), 1533 road tiles, 64 porters, 37
+  soldiers including the hero, 16 raiders; 180-tick warmup,
+  600 measured ticks at 1/60. Before the change the median was
+  2.24 ms/tick (at 3× speed that is 180 ticks/s, ~0.40 s of CPU
+  per second of game already on desktop Chrome), and the sampling
+  profile put the biggest cluster in pathfinding: `bfs` 10.5% +
+  `isRoad` 7.9% + `pathToBuilding` 2.8% + callback closures
+  (anonymous 12.6%), at 11.6 BFS calls per tick and 0.54 ms/tick
+  in BFS alone; `assignJobs` cost 0.114 ms/tick, a ~2.9 ms spike
+  every 0.35 s. Autosaving the large state (~268 kB JSON) takes
+  12–17 ms every 15 s on a phone and fog serialization ~0.1 ms —
+  neither was the bottleneck. Fixed in one package with no change
+  to rules, economy, unit speeds or balance: (1) `bfs` memoizes
+  the `walkable`/`isGoal` callback results with a generation stamp
+  on typed arrays (the callbacks are pure — they depend only on the
+  tile; each tile used to be asked up to 5 times), and tile-set
+  goals (building entrances in `pathToBuilding`) go through
+  `bfsToTiles` with a goal stamp instead of a linear entrance scan;
+  (2) `assignRawJob` searches for a deposit with the same typed-array
+  BFS instead of `'x,y'` string keys in objects; (3) `assignJobs`
+  collects building lists in a single pass instead of eight
+  `buildingsOf()` calls and a `nearestWarehouse()` filtering
+  warehouses per generated job, and idle-porter sorting computes
+  distances once per job instead of two `dist()` calls per
+  comparison. Search order, job order and tie-breaking unchanged:
+  a comparison harness against the old implementation showed 0
+  differences over 1200 BFS runs, 300 `pathToBuilding` calls and
+  40 `assignRawJob` calls, and the state after 600 ticks is
+  identical to before the change. After: median 1.64 ms/tick
+  (−27%), BFS 0.33 ms/tick (−39%), `assignJobs` 0.081 ms/tick
+  (~2.0 ms spike), 1800-tick profile 3.78 → 2.73 ms/tick. Next
+  candidate for a separate round: `followPath` (~20% self-time)
+  and body separation (~7%) — a spatial index for units. Balance,
+  sprites and narrator unchanged.
+- **Render cost and the autosave spike (pages34):** measured with
+  the same harness (headless Chrome 390×844, DPR 1.75 — not a
+  physical phone; CPU rasterization inflates absolute numbers,
+  proportions are meaningful) in a large Endless stage-9 state:
+  104×74 map, 113 buildings, 1136 roads, 64 porters, 37 soldiers,
+  16 raiders, fog fully explored (7696 tiles). Frame render at a
+  typical phone view (zoom 1.78): median 119 ms (camera 0°),
+  93 ms (45°), 105 ms (90°) — many times the simulation cost
+  (median 1.3 ms/tick) and the autosave (median 6.6 ms, p95
+  13.5 ms, 211 kB, every 15 s on a phone; the localStorage write
+  itself ~0.5 ms, fog serialization ~0.1 ms, the rest is
+  JSON.stringify). Marginal variants (layers switched off):
+  entities ~78 ms, props ~19 ms, ground ~11 ms, fog ~10 ms,
+  atmosphere ~12 ms, and `imageSmoothingQuality='high'` on the
+  frame context alone doubled the cost (124 → 66 ms at 'low',
+  87 ms at 'medium'). Fixed in one package, no change to rules,
+  economy, balance or save format: (1) the phone frame draws with
+  'medium' scaling quality while building/prop composite bakes
+  stay 'high' — composites are baked near device resolution
+  (renderSS), so the per-frame blit is ~1:1 and 'high' added no
+  sharpness (pixel diff medium vs high: mean 0.5/255, 0% of
+  pixels above 16/255; desktop unchanged, still 'high');
+  (2) the periodic autosave waits for an idle slice
+  (`requestIdleCallback`, 2 s limit; `setTimeout` fallback)
+  instead of running inside the rAF frame — forced saves
+  (decision, exit, pagehide, tab hidden) stay synchronous and
+  cancel the pending idle. After the change, same harness:
+  render 87/66/73 ms (−28% at every rotation), state hash after
+  600 ticks identical to before, autosave same size (211441 B)
+  and format, large-state save/load roundtrip 1:1, an old save
+  without cam/discoveries/biome/gateCharge fields loads and
+  plays on, idle saves exactly once and not synchronously.
+  Sprites, PL/EN narrator and fog of war unchanged.

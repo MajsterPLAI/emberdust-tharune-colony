@@ -848,3 +848,121 @@ priority, recruit type, effects, music, narrator and camera.
 Asset version `pages31` in all 33 CSS/JS links. Sprites and the
 narrator voice untouched. Nothing published externally, no
 GitHub Pages upload.
+
+## Round pages32 — two-finger gestures with no dead states (2027-01-02, emulator/harness — NOT Mar's physical phone)
+
+Input code diagnosis (`13-input-camera.js`) before the change:
+lifting one finger out of a pinch deleted the gesture, so the
+remaining finger was dead until the hand lifted; a third finger
+left the pinch ignoring moves, and lifting any finger killed
+the gesture; `pointercancel` did not cancel the long-press
+timer, neither did the second finger (a tooltip could pop up
+mid-pinch), and window blur left a dead gesture behind. Finger
+moves also allocated a position object, and pinch allocated
+`Object.keys` lists 60–120×/s.
+
+Fixed: fingers tracked in an id array with positions mutated
+in place; lifting a finger out of a pinch turns into panning
+with the remaining finger (releasing it selects nothing); a
+third finger does not end the gesture — when one of the pair
+lifts, the pinch continues on the remaining two with no camera
+jump; `pointercancel` and blur clear the gesture with its
+tooltip timer; the second finger cancels the first finger's
+long-press timer. The tile under the finger is computed only
+for the mouse and painting, the mouse placement bar refreshes
+on tile change, the compass needle is cached, and edge-pan
+no longer runs `querySelector` per frame.
+
+Tests: Node harness over the extracted gesture helpers
+(pinch → pan, third finger and re-pairing with no jump, extra
+finger lift, timer cleanup) — OK; syntax of all JS modules OK.
+390×844 probe: menu with the map as hero, mission 1 (smelter
+ghost, `✓ Build`, greenhouse chip, camera rotation), the event
+decision applied once (food 38→32, subjects 6→7, tribute
+flowing 15/40), ☰ menu → free play starts with the smelter
+ghost. Zero console errors, overflow X 0 px, audit pass. The
+probe cannot do two-finger gestures — gesture transitions are
+confirmed by the harness, not a screenshot; pinch/twist on
+Mar's physical phone, real FPS, heat and audio by ear remain
+unconfirmed. Asset version `pages32` in all 33 CSS/JS links.
+Sprites and narrator unchanged; nothing published externally,
+no GitHub Pages upload.
+
+## Round pages33 — late-settlement simulation cost (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Measured before the change (CDP harness, headless Chrome 390×844,
+large Endless stage-9 state: map 104×74, 113 buildings, 1533 roads,
+64 porters, 37 soldiers, 16 raiders; 180-tick warmup, 600 measured
+ticks at 1/60): median 2.24 ms/tick; 1800-tick sampling profile
+3.78 ms/tick with the biggest cluster in pathfinding (bfs 10.5% +
+isRoad 7.9% + pathToBuilding 2.8% + callback closures 12.6%), BFS
+at 11.6 calls/tick and 0.54 ms/tick, assignJobs 0.114 ms/tick
+(a ~2.9 ms spike every 0.35 s). Autosaving the large state is
+~268 kB and 12–17 ms, fog serialization ~0.1 ms — neither was the
+bottleneck.
+
+Change (no rules/economy/speeds/balance touched): BFS memoizes
+walkable/isGoal with a generation stamp, tile-set goals go through
+bfsToTiles, assignRawJob runs on typed arrays instead of string
+keys, assignJobs scans buildings in one pass and computes distances
+once per job. After, same harness: median 1.64 ms/tick (−27%), BFS
+0.33 ms/tick (−39%), assignJobs 0.081 ms/tick, 1800-tick profile
+2.73 ms/tick. Equivalence against the old implementation: 0
+differences over 1200 BFS runs, 300 pathToBuilding calls and 40
+assignRawJob calls; state after 600 ticks identical to before.
+
+Tests: 390×844 probe — mission 1 (start, smelter ghost, ✓ Build,
+camera rotation with the E key, builder on the foundations), ☰ menu
+→ free play starts with the smelter ghost; harness — large Endless
+state (camera rotation 0°/46°/90°/180° draws without errors,
+save/load preserves buildings, people, roads, fog at 7696 tiles,
+stage 9/seed/chunks ESESESES, camera 0.7 rad and zoom 1.4, speed
+3×, water priority, recruit type; an old save without the
+cam/discoveries/biome/gateCharge fields loads and plays on), EN
+smoke (?lang=en: Emberdust, mission 1, smelter ghost). Zero console
+errors, overflow X 0 px, audit pass. This is a probe/harness, not
+Mar's physical phone — real FPS, heat, in-hand gestures and audio
+remain unconfirmed. Asset version `pages33` in all 33 CSS/JS links.
+Sprites and narrator unchanged; nothing published externally, no
+GitHub Pages upload.
+
+## Round pages34 — render cost and the autosave spike (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Measured before the change (Playwright harness, headless Chrome
+390×844, DPR 1.75, large Endless stage-9 state: 104×74 map, 113
+buildings, 1136 roads, 64 porters, 37 soldiers, 16 raiders, fog
+explored 7696 tiles; CPU rasterization inflates absolute numbers,
+proportions are meaningful): frame render at zoom 1.78 median
+119 ms (camera 0°), 93 ms (45°), 105 ms (90°); simulation median
+1.3 ms/tick; autosave 211 kB, median 6.6 ms, p95 13.5 ms, every
+15 s on a phone (localStorage write ~0.5 ms, fog ~0.1 ms, the
+rest JSON.stringify). Marginal variants: entities ~78 ms, props
+~19 ms, ground ~11 ms, fog ~10 ms, atmosphere ~12 ms, and
+`imageSmoothingQuality='high'` on the frame alone doubled the
+cost (124 → 66 ms 'low', 87 ms 'medium'; pixel diff medium vs
+high: mean 0.5/255, 0% above 16/255).
+
+Change (no rules/economy/speed/balance change, save format
+unchanged): the phone frame scales at 'medium', building/prop
+composite bakes stay 'high' (composites near device resolution,
+blit ~1:1), desktop stays 'high'; the periodic autosave waits
+for an idle slice (`requestIdleCallback`, 2 s limit, `setTimeout`
+fallback) instead of running inside the rAF frame, forced saves
+(decision, exit, pagehide, tab hidden) stay synchronous and
+cancel the pending idle. After the change, same harness: render
+87/66/73 ms (−28% at every rotation), state hash after 600 ticks
+identical, autosave 211441 B as before.
+
+Tests: large-state save/load roundtrip 1:1 (buildings, people,
+roads, fog, stage/seed/chunks ESESESES), old save without
+cam/discoveries/biome/gateCharge loads and plays on, idle saves
+exactly once and not synchronously, forced save cancels pending;
+390×844 probe — mission 1 (start, smelter ghost, ✓ Place,
+foundation and builder), free game starts with the smelter ghost
+(camera rotation 0°/45°/90° covered by the harness, the probe did
+not perform a rotation gesture), EN smoke (?lang=en: Emberdust,
+EN HUD). Zero console errors, overflow X 0 px, audit pass. This
+is a probe/harness, not Mar's physical phone — real FPS, heat,
+in-hand gestures and audio remain unconfirmed. Asset version
+`pages34` in all 33 CSS/JS links. Sprites and narrator unchanged;
+nothing published externally, no GitHub Pages upload.

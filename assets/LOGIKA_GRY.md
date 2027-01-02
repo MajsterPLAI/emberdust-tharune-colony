@@ -1259,3 +1259,85 @@ zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
   (oranżerię). Gdy kolejka nie domyka celu (np. 1 z 2 chat),
   narzędzie zostaje do domówienia brakującej sztuki. Balans,
   sprite'y, lektor, sloty zapisu i liczniki EN bez zmian.
+- **Gesty bez martwych stanów (pages32):** wejście dotykowe
+  (`13-input-camera.js`) śledzi palce tablicą id z pozycjami
+  mutowanymi w miejscu — ruch palca (60–120×/s) nie alokuje już
+  obiektu pozycji ani list `Object.keys` w szczypaniu, a kafel
+  pod palcem liczy się tylko dla myszy i malowania, nie przy
+  samym przesuwaniu mapy. Pasek stawiania myszy odświeża się
+  przy zmianie pola (zasoby nanosi HUD), igła kompasu jest
+  cache'owana, edge-pan nie robi `querySelector` co klatkę.
+  Naprawione stany martwe: podniesienie palca ze szczypania
+  przechodzi w przesuwanie pozostałym palcem, trzeci palec nie
+  kończy gestu (szczypanie trwa na pozostałej parze bez skoku),
+  `pointercancel` i blur czyszczą gest wraz z timerem dymka,
+  a drugi palec gasi timer długiego dotknięcia pierwszego.
+  Balans, sprite'y i lektor bez zmian.
+- **Koszt symulacji późnej osady (pages33):** pomiar harnessu CDP
+  (headless Chrome, widok 390×844 — nie fizyczny telefon) w dużym
+  stanie Endless etap 9: mapa maks. 104×74, 113 budynków (wszystkie
+  podłączone), 1533 pola dróg, 64 tragarzy, 37 żołnierzy z bohaterem,
+  16 banitów; rozgrzewka 180 ticków, pomiar 600 ticków kroku 1/60.
+  Przed zmianą mediana 2,24 ms/tick (przy 3× to 180 ticków/s, czyli
+  ~0,40 s CPU na sekundę gry już na desktopowym Chrome), a profil
+  samplujący pokazał największy klaster w pathfindingu: `bfs` 10,5%
+  + `isRoad` 7,9% + `pathToBuilding` 2,8% + domknięcia callbacków
+  (anonimowe 12,6%), przy 11,6 wywołaniach BFS na tick i 0,54 ms/tick
+  w samym BFS; `assignJobs` kosztował 0,114 ms/tick, czyli ~2,9 ms
+  skoku co 0,35 s. Autosave dużego stanu (~268 kB JSON) to 12–17 ms
+  co 15 s na telefonie, serializacja mgły ~0,1 ms — nie one były
+  wąskim gardłem. Naprawa jedną paczką, bez zmiany zasad, ekonomii,
+  prędkości ani balansu: (1) `bfs` memoizuje wyniki callbacków
+  `walkable`/`isGoal` pieczęcią generacji na tablicach typowanych
+  (callbacki są czyste — zależą tylko od kafla; wcześniej każdy kafel
+  był pytany do 5 razy), a cele będące zestawem kafli (wejścia
+  budynków w `pathToBuilding`) idą przez `bfsToTiles` z pieczęcią
+  celu zamiast liniowego skanu pól wejścia; (2) `assignRawJob` szuka
+  złoża tym samym BFS na tablicach typowanych zamiast kluczy
+  tekstowych `'x,y'` w obiektach; (3) `assignJobs` zbiera listy
+  budynków jednym przebiegiem zamiast ośmiu `buildingsOf()` i
+  `nearestWarehouse()` filtrującego składy przy każdym zleceniu,
+  a sortowanie wolnych tragarzy liczy odległości raz na zlecenie
+  zamiast dwóch `dist()` na każde porównanie. Kolejność przeszukiwania,
+  zleceń i remisów bez zmian: harness porównawczy ze starą
+  implementacją dał 0 różnic na 1200 BFS, 300 `pathToBuilding`
+  i 40 `assignRawJob`, a stan po 600 tickach jest identyczny jak
+  przed zmianą. Po zmianie mediana 1,64 ms/tick (−27%), BFS
+  0,33 ms/tick (−39%), `assignJobs` 0,081 ms/tick (skok ~2,0 ms),
+  profil 1800 ticków 3,78 → 2,73 ms/tick. Następny kandydat na
+  osobną rundę: `followPath` (~20% self-time) i separacja ciał
+  (~7%) — indeks przestrzenny jednostek. Balans, sprite'y i lektor
+  bez zmian.
+- **Koszt renderu i skok autosave (pages34):** pomiar tym samym
+  harnessem (headless Chrome 390×844, DPR 1,75 — nie fizyczny
+  telefon; rasteryzacja CPU zawyża liczby bezwzględne, proporcje
+  są miarodajne) w dużym stanie Endless etap 9: mapa 104×74,
+  113 budynków, 1136 dróg, 64 tragarzy, 37 żołnierzy, 16 banitów,
+  mgła odkryta w całości (7696 pól). Render klatki przy typowym
+  kadrze telefonu (zoom 1,78): mediana 119 ms (obrót 0°), 93 ms
+  (45°), 105 ms (90°) — wielokrotnie droższy niż symulacja
+  (mediana 1,3 ms/tick) i autosave (mediana 6,6 ms, p95 13,5 ms,
+  211 kB, co 15 s na telefonie; sam zapis do localStorage
+  ~0,5 ms, serializacja mgły ~0,1 ms, reszta to JSON.stringify).
+  Warianty krańcowe (wyłączanie warstw): byty ~78 ms, propy
+  ~19 ms, grunt ~11 ms, mgła ~10 ms, atmosfera ~12 ms, a samo
+  `imageSmoothingQuality='high'` na kontekście klatki podwajało
+  koszt (124 → 66 ms przy 'low', 87 ms przy 'medium').
+  Naprawa jedną paczką, bez zmiany zasad/ekonomii/balansu i bez
+  zmiany formatu zapisu: (1) klatka na telefonie rysuje z jakością
+  skalowania 'medium', a wypieki kompozytów budynków/propów
+  zostają 'high' — kompozyty są wypiekane w rozdzielczości
+  bliskiej urządzeniu (renderSS), więc blit co klatkę jest ~1:1
+  i 'high' nie dokładał ostrości (diff pikseli medium vs high:
+  średnia 0,5/255, 0% pikseli powyżej 16/255; desktop bez zmian,
+  dalej 'high'); (2) okresowy autosave czeka na idle slice
+  (`requestIdleCallback`, limit 2 s; fallback `setTimeout`)
+  zamiast wykonywać się w środku klatki rAF — zapisy wymuszone
+  (decyzja, wyjście, pagehide, schowanie karty) dalej synchroniczne
+  i kasują oczekujący idle. Po zmianie tym samym harnessem:
+  render 87/66/73 ms (−28% w każdym obrocie), hash stanu po
+  600 tickach identyczny jak przed zmianą, autosave ten sam
+  rozmiar (211441 B) i format, zapis/wczytanie dużego stanu 1:1,
+  stary zapis bez pól cam/discoveries/biome/gateCharge wczytuje
+  się i gra dalej, idle zapisuje dokładnie raz i nie synchronicznie.
+  Sprite'y, lektor PL/EN i mgła wojny bez zmian.

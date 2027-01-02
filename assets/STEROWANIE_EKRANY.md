@@ -91,3 +91,13 @@ o żywności przebijają wyścig z rywalem. Cel budowy już
 zamówiony w wystarczającej liczbie nie uzbraja narzędzia:
 chip „w budowie” pokazuje plac budowy, a ★ w docku poleca
 następny budynek zamiast drugiej kopii tego samego.
+
+Aktualizacja 02.01.2027 (pages32, gesty): szczypanie i skręt
+dwoma palcami nie mają martwych stanów. Podniesienie jednego
+palca ze szczypania przechodzi w przesuwanie mapy pozostałym
+palcem (bez wyboru obiektu przy puszczeniu), trzeci palec nie
+zabija gestu — po podniesieniu jednego z pary szczypanie trwa
+dalej na pozostałych dwóch bez skoku kamery. Anulowanie dotyku
+przez system i utrata fokusu okna czyszczą gest i timer dymka,
+a drugi palec gasi timer długiego dotknięcia pierwszego, więc
+dymek nie wyskakuje w środku szczypania.
