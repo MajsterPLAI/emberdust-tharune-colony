@@ -92,6 +92,7 @@ function spriteReady(name){
    zoomie wraca oryginał. Cache ma limit i czyści się przy zmianie
    kubełków zooma, więc nie rośnie bez końca. */
 var _scaledSpriteCache=(typeof Map!=='undefined')?new Map():null; /* LRU 200, bez czyszczenia całości */
+var _scaledUseSeq=0; /* stempel użycia kopii: trafienie nie rusza Mapy (delete+set na ludzika co klatkę) */
 function scaledSprite(name,img,destW,destH){
   if(!PERF_MOBILE||!img||!img.naturalWidth) return img;
   var zoom=(typeof cam!=='undefined'&&cam&&cam.zoom)||1;
@@ -105,16 +106,23 @@ function scaledSprite(name,img,destW,destH){
   var key=name+'|'+bw+'x'+bh;
   var hit=_scaledSpriteCache?_scaledSpriteCache.get(key):null;
   if(hit&&(!hit.width||!hit.height)){ _scaledSpriteCache.delete(key); hit=null; }
-  if(hit){ _scaledSpriteCache.delete(key); _scaledSpriteCache.set(key,hit); return hit; }
+  if(hit){ hit._used=++_scaledUseSeq; return hit; }
   var c=document.createElement('canvas'); c.width=bw; c.height=bh;
   var g=c.getContext('2d');
   g.imageSmoothingEnabled=true;
   try{ g.imageSmoothingQuality='high'; }catch(e){}
   g.drawImage(img,0,0,bw,bh);
+  c._used=++_scaledUseSeq;
   if(_scaledSpriteCache){
     _scaledSpriteCache.set(key,c);
     while(_scaledSpriteCache.size>200){
-      var _ok=_scaledSpriteCache.keys().next().value;
+      /* najstarsza kopia po stemplu użycia; skan tylko przy
+         wypieku nowej kopii ponad limit, nie przy trafieniu */
+      var _ok=null,_ou=Infinity;
+      _scaledSpriteCache.forEach(function(v,k){
+        if((v._used||0)<_ou){ _ou=v._used||0; _ok=k; }
+      });
+      if(_ok==null) break;
       var _oc=_scaledSpriteCache.get(_ok);
       if(_oc){ _oc.width=0; _oc.height=0; }
       _scaledSpriteCache.delete(_ok);
@@ -242,7 +250,7 @@ function drawFigureSprite(name, x, y, heightTW, dir, bob, lean, alpha, pose){
   var h = TW * heightTW * depthK(x, y);
   var w = h * img.naturalWidth / img.naturalHeight * ((pose && pose.widthK) || 1);
   img = scaledSprite(name,img,w,h);
-  var srcSize = spriteSourceSize(img), srcW = srcSize[0], srcH = srcSize[1];
+  var srcW = img.naturalWidth||img.width, srcH = img.naturalHeight||img.height;
   ctx.save();
   if(alpha != null) ctx.globalAlpha = alpha;
   var fFilter = PERF_MOBILE ? null : ((pose && pose.filter) || depthFilter(x, y));
@@ -453,8 +461,12 @@ function drawGroundShadow(u, c, wTW, hTW, baseAlpha){
   var screenVx = (u.vx || 0) - (u.vy || 0);
   /* długi cień postaci przeciwnie do słońca: wydłuża się w locie kroku
      i przy ładunku, skraca przy kontakcie stopy z ziemią */
-  if(typeof lightScreen === 'function'){
-    var ls0 = lightScreen(), ll = Math.sqrt(ls0[0]*ls0[0] + ls0[1]*ls0[1]) || 1;
+  var lsSh=(typeof lightScreen==='function')?lightScreen():[-0.6,0];
+  /* tryb termiczny: długi cień postaci znika, cień kontaktowy
+     zostaje — ludzik nadal stoi na ziemi, ubywa drawImage na byt */
+  if(typeof lightScreen === 'function'&&
+     !(PERF_MOBILE&&typeof PERF_TIER!=='undefined'&&PERF_TIER>0)){
+    var ls0 = lsSh, ll = Math.sqrt(ls0[0]*ls0[0] + ls0[1]*ls0[1]) || 1;
     var castLen = TW * (0.42 + air * 0.22) * (0.85 + mass * 0.15);
     ctx.save();
     ctx.translate(c[0], c[1] + TW * 0.10 + (u.elev || 0) * TW * 0.14);
@@ -468,7 +480,6 @@ function drawGroundShadow(u, c, wTW, hTW, baseAlpha){
   }
   ctx.save();
   /* cień pada przeciwnie do słońca i obraca się razem z kamerą */
-  var lsSh=(typeof lightScreen==='function')?lightScreen():[-0.6,0];
   ctx.translate(c[0] - lsSh[0] * TW * 0.13 + screenVx * TW * 0.016, c[1] + TW * 0.10 + (u.elev || 0) * TW * 0.14 + Math.abs(lsSh[1]) * TW * 0.03);
   ctx.rotate(clamp(screenVx * 0.030, -0.11, 0.11));
   var stretch = 1 + clamp(spd / 3, 0, 1) * 0.20;

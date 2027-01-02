@@ -320,33 +320,46 @@ function drawIdleIcon(key,x,y,r){
    i rysowane jednym drawImage zamiast czterech warstw co klatkę.
    Błysk po zbudowaniu i obrót kamery wracają do ścieżki na żywo. */
 var _buildingFullCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
-var _buildingFullOrder=[]; /* LRU kompozytów: budżet pikselowy (niżej) */
+var _buildingFullOrder=[]; /* budynki z kompozytem: budżet pikselowy (niżej) */
 var _buildingFullPx=0;
+var _buildingUseSeq=0; /* stempel ostatniego użycia kompozytu (LRU bez splice co klatkę) */
+var _bldGeom={cx:0,cy:0,roofY:0,w:0,h:0}; /* reużywana geometria: drawBuilding czyta ją od razu */
+var _bldPt=[0,0];
 function drawBuildingFull(b){
-  var cx=b.x+0.5, cy=b.y+0.5, c=iso(cx,cy);
+  var cx=b.x+0.5, cy=b.y+0.5;
+  isoInto(cx,cy,_bldPt);
+  var ccx=_bldPt[0], ccy=_bldPt[1];
   var ent=entranceTile(b);
   var ss=renderSS(3.5,4); /* budynek: ss rośnie z zoomem — koniec miękkich sprite'ów */
-  /* OX/OY w kluczu: kompozyt wypiekany jest w współrzędnych
-     planszy z początkiem iso() — zmiana wysokości viewportu
-     (pasek przeglądarki, obrót, pierwszy kadr przed ustaleniem
-     rozmiaru) przesuwała OY przy tym samym TW i budynki lądowały
-     kilkaset pikseli nad terenem, choć kamera była poprawna */
-  var key=b.type+'|'+(b.seed||0.4)+'|'+(ent?ent[0]+','+ent[1]:'-')+'|'+
-    cam.angle.toFixed(3)+'|'+Math.round(TW*2)+'|'+ss+'|'+
-    Math.round(OX)+'x'+Math.round(OY);
+  /* Składowe klucza porównywane liczbowo, bez stringa na budynek
+     w każdej klatce. OX/OY w kluczu: kompozyt wypiekany jest
+     w współrzędnych planszy z początkiem iso() — zmiana wysokości
+     viewportu (pasek przeglądarki, obrót, pierwszy kadr przed
+     ustaleniem rozmiaru) przesuwała OY przy tym samym TW
+     i budynki lądowały kilkaset pikseli nad terenem, choć kamera
+     była poprawna */
+  var kSeed=b.seed||0.4, kEntX=ent?ent[0]:-1, kEntY=ent?ent[1]:-1;
+  var kAng=Math.round(cam.angle*1000), kTw=Math.round(TW*2);
+  var kOx=Math.round(OX), kOy=Math.round(OY);
   var img=SPRITES[b.type];
-  var corners=[[cx-1,cy-1],[cx+1,cy-1],[cx+1,cy+1],[cx-1,cy+1]].map(function(p){ return iso(p[0],p[1]); });
-  var xs=corners.map(function(p){ return p[0]; });
-  var projW=Math.max.apply(null,xs)-Math.min.apply(null,xs);
+  var minCx=1e18, maxCx=-1e18;
+  for(var ci=0;ci<4;ci++){
+    isoInto(cx+((ci===1||ci===2)?1:-1),cy+(ci>=2?1:-1),_bldPt);
+    if(_bldPt[0]<minCx)minCx=_bldPt[0];
+    if(_bldPt[0]>maxCx)maxCx=_bldPt[0];
+  }
+  var projW=maxCx-minCx;
   var rotK=0.72+0.28*clamp(projW/(2*TW),0.7,1.15);
   var profileK=0.80+0.20*Math.abs(Math.cos(cam.angle));
   var dk=depthK(cx,cy);
   var w=TW*(SPRITE_W[b.type]||2.55)*rotK*profileK*dk;
   var h=w*img.naturalHeight/img.naturalWidth;
-  var baseY=c[1]+TW*0.54;
+  var baseY=ccy+TW*0.54;
   var hit=_buildingFullCache?_buildingFullCache.get(b):null;
   if(hit&&(!hit.canvas||!hit.canvas.width)) hit=null;
-  if(!hit||hit.key!==key){
+  if(!hit||hit.kType!==b.type||hit.kSeed!==kSeed||hit.kEntX!==kEntX||
+     hit.kEntY!==kEntY||hit.kAng!==kAng||hit.kTw!==kTw||hit.ss!==ss||
+     hit.kOx!==kOx||hit.kOy!==kOy){
     if(hit&&hit.canvas){ hit.canvas.width=0; hit.canvas.height=0; }
     var minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
     [[cx-1.45,cy-1.45],[cx+1.45,cy-1.45],[cx+1.45,cy+1.45],[cx-1.45,cy+1.45],
@@ -356,8 +369,8 @@ function drawBuildingFull(b){
       if(q[1]<minY)minY=q[1]; if(q[1]>maxY)maxY=q[1];
     });
     var pad=TW*0.55, cast=clamp(h*0.34,TW*0.35,TW*1.15);
-    minX=Math.min(minX-pad,c[0]-w/2-cast*0.75-4);
-    maxX=Math.max(maxX+pad,c[0]+w/2+cast*0.75+4);
+    minX=Math.min(minX-pad,ccx-w/2-cast*0.75-4);
+    maxX=Math.max(maxX+pad,ccx+w/2+cast*0.75+4);
     minY=Math.min(minY-pad,baseY-h-4);
     maxY=maxY+pad;
     var canvas=document.createElement('canvas');
@@ -372,7 +385,7 @@ function drawBuildingFull(b){
       drawBuildingGroundShadow(b);
       var shA=iso(cx+0.85,cy+0.68), shB=iso(cx,cy);
       ctx.save();
-      ctx.translate(c[0],baseY-TW*0.06);
+      ctx.translate(ccx,baseY-TW*0.06);
       ctx.rotate(Math.atan2(shA[1]-shB[1],shA[0]-shB[0]));
       ctx.drawImage(buildingShadowSprite(),-w*0.10,-w*0.20,cast+w*0.62,w*0.40);
       ctx.restore();
@@ -380,22 +393,21 @@ function drawBuildingFull(b){
       /* lekkie wyostrzenie malowanego sprite'a przy wypieku (raz, nie co
          klatkę): kontrast + nasycenie podbijają krawędzie dachów i okien */
       try{ ctx.filter='contrast(1.07) saturate(1.06)'; }catch(e){}
-      ctx.translate(c[0],0);
+      ctx.translate(ccx,0);
       ctx.scale(Math.cos(cam.angle)<0?-1:1,1);
       ctx.drawImage(img,-w/2,baseY-h,w,h);
       ctx.restore();
-      ctx.drawImage(haloSprite(),c[0]-TW*1.35,c[1]-TW*1.30,TW*2.7,TW*1.9);
+      ctx.drawImage(haloSprite(),ccx-TW*1.35,ccy-TW*1.30,TW*2.7,TW*1.9);
     }finally{ ctx=realCtx; }
-    hit={key:key,canvas:canvas,minX:minX,minY:minY,ss:ss,
-      px:canvas.width*canvas.height};
+    hit={kType:b.type,kSeed:kSeed,kEntX:kEntX,kEntY:kEntY,kAng:kAng,
+      kTw:kTw,kOx:kOx,kOy:kOy,canvas:canvas,minX:minX,minY:minY,ss:ss,
+      px:canvas.width*canvas.height,used:++_buildingUseSeq};
     if(_buildingFullCache){
       var prevHit=_buildingFullCache.get(b);
       if(prevHit&&prevHit.px) _buildingFullPx-=prevHit.px;
       _buildingFullCache.set(b,hit);
       _buildingFullPx+=hit.px;
-      var oi=_buildingFullOrder.indexOf(b);
-      if(oi>=0) _buildingFullOrder.splice(oi,1);
-      _buildingFullOrder.push(b);
+      if(!prevHit) _buildingFullOrder.push(b);
       /* Budżet pikselowy zamiast sztywnego limitu 16 sztuk: późna
          osada przy oddaleniu ma 60+ budynków w kadrze i limit 16
          wypiekał kompozyty od nowa co klatkę (LRU bez trafień) —
@@ -403,11 +415,22 @@ function drawBuildingFull(b){
          właśnie w spoczynku. Kompozyt na telefonie to ~20–150 tys.
          px zależnie od zooma i TW, więc budżet 14 Mpx trzyma całą
          widoczną osadę, a na dużym ekranie przy zbliżeniu (kompozyt
-         ~0,4 Mpx) nadal ogranicza pamięć. Trafienie też odświeża
-         kolejność LRU (niżej), inaczej widoczne budynki wypadały
-         z cache'u w kolejności rysowania. */
+         ~0,4 Mpx) nadal ogranicza pamięć. Kolejność LRU niesie
+         stempel użycia (hit.used), nie pozycja na liście: trafienie
+         w cache nie robi już indexOf+splice na każdy budynek
+         w każdej klatce (przy 113 budynkach to był skan O(n²)
+         z przesuwaniem tablicy), a najstarszy kompozyt szuka się
+         tylko przy wypieku ponad budżet. */
       while(_buildingFullPx>14000000&&_buildingFullOrder.length>16){
-        var ob=_buildingFullOrder.shift(), oh=_buildingFullCache.get(ob);
+        var oi2=0, oUsed=Infinity;
+        for(var oj=0;oj<_buildingFullOrder.length;oj++){
+          var oh2=_buildingFullCache.get(_buildingFullOrder[oj]);
+          var ou=oh2?oh2.used:0;
+          if(ou<oUsed){ oUsed=ou; oi2=oj; }
+        }
+        var ob=_buildingFullOrder[oi2];
+        _buildingFullOrder.splice(oi2,1);
+        var oh=_buildingFullCache.get(ob);
         if(oh){
           if(oh.px) _buildingFullPx-=oh.px;
           if(oh.canvas){ oh.canvas.width=0; oh.canvas.height=0; }
@@ -415,15 +438,13 @@ function drawBuildingFull(b){
         _buildingFullCache.delete(ob);
       }
     }
-  } else if(_buildingFullCache){
-    var hi=_buildingFullOrder.indexOf(b);
-    if(hi>=0&&hi<_buildingFullOrder.length-1){
-      _buildingFullOrder.splice(hi,1);
-      _buildingFullOrder.push(b);
-    }
+  } else {
+    hit.used=++_buildingUseSeq;
   }
   ctx.drawImage(hit.canvas,hit.minX,hit.minY,hit.canvas.width/hit.ss,hit.canvas.height/hit.ss);
-  return {cx:c[0],cy:c[1],roofY:baseY-h,w:w,h:h};
+  _bldGeom.cx=ccx; _bldGeom.cy=ccy; _bldGeom.roofY=baseY-h;
+  _bldGeom.w=w; _bldGeom.h=h;
+  return _bldGeom;
 }
 function drawBuildingGroundShadow(b){
   var cx=b.x+0.5, cy=b.y+0.5;
@@ -474,7 +495,9 @@ function lifePuffs(x,y,t,seed,n,rise,drift,r0,col,alpha){
 function drawBuildingLife(b,g,ent,working){
   if(REDUCED_MOTION||DETAIL<=0||!working) return;
   var t=S.t, seed=hash(b.x*3.1,b.y*7.7), U=TW/44;
-  var n=PERF_MOBILE?3:5;
+  /* tryb termiczny zdejmuje też cząstki życia budynków (dym/iskry):
+     sprite i ikona przestoju zostają, ubywa tylko drobnicy */
+  var n=PERF_MOBILE?((typeof PERF_TIER!=='undefined'&&PERF_TIER>0)?2:3):5;
   var sm=LIFE_SMOKE[b.type];
   if(sm) lifePuffs(g.cx+g.w*sm[0]*0.5,g.roofY+g.h*sm[1],t,seed,n,1.15,0.35,TW*0.07,sm[2],0.34*sm[3]+0.10);
   if(b.type==='refinery'||b.type==='kuznia'||b.type==='zbrojownia'||b.type==='latarnia'){
@@ -854,6 +877,8 @@ function drawConstruction(q){
 /* Poza postaci z fizyki: faza kroku, prędkość, przechył, ładunek.
    Kontakt stopy (sin fazy = 0) = ciało najniżej i kolana ugięte;
    środek kroku = tułów najwyżej, nogi wyprostowane, cień jaśniejszy. */
+var _pose={bob:0,sway:0,roll:0,air:0,move:0,gait:0,elevY:0,face:1,
+  squash:1,legScale:1,legSkew:0,heading:null,widthK:0,filter:null};
 function figurePose(u,liftScale){
   var U=TW/30;
   var gait=u.gait!=null?u.gait:(u.bob||0);
@@ -870,15 +895,20 @@ function figurePose(u,liftScale){
   sway+=(u.cargoSway||0)*3.2*U+(u.lean||0)*2.6*U; /* przechył skrętu przesuwa biodra */
   var roll=Math.sin(gait)*0.040*move*(1+load*0.8)
     +(u.lean||0)*0.24+(u.tilt||0)*(u.dir||1)*0.17;
-  return {
-    bob:bob, sway:sway, roll:roll, air:air, move:move, gait:gait,
-    elevY:(u.elev||0)*TW*0.14,
-    face:u.face!=null?u.face:(u.dir||1),
-    squash:1-(1-air)*0.034*move-land*0.060+air*0.018+(u.bobZ||0)*0.55
-      +clamp(spd-1.6,0,1.4)*0.012*move, /* rozciągnięcie przy szybkim biegu */
-    legScale:1+(air-0.45)*0.046*move-land*0.050-(u.bobZ||0)*0.35,
-    legSkew:Math.sin(gait)*0.030*move+(u.lean||0)*0.05
-  };
+  /* poza w reużywanym obiekcie: rysunek woła to dla każdego
+     ludzika w każdej klatce, a wywołujący zużywa pozę od razu
+     (dokłada heading/widthK/filter — resetowane tutaj, żeby
+     błysk jednego ludzika nie przeszedł na następnego) */
+  var P=_pose;
+  P.bob=bob; P.sway=sway; P.roll=roll; P.air=air; P.move=move;
+  P.gait=gait; P.elevY=(u.elev||0)*TW*0.14;
+  P.face=u.face!=null?u.face:(u.dir||1);
+  P.squash=1-(1-air)*0.034*move-land*0.060+air*0.018+(u.bobZ||0)*0.55
+    +clamp(spd-1.6,0,1.4)*0.012*move; /* rozciągnięcie przy szybkim biegu */
+  P.legScale=1+(air-0.45)*0.046*move-land*0.050-(u.bobZ||0)*0.35;
+  P.legSkew=Math.sin(gait)*0.030*move+(u.lean||0)*0.05;
+  P.heading=null; P.widthK=0; P.filter=null;
+  return P;
 }
 function easeInOut(t){ return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2; }
 /* Narzędzie pracy rysowane nad sprite'em w tej samej fazie cyklu,
@@ -955,6 +985,8 @@ function drawWorkTool(u,c,hh){
   }
   ctx.restore();
 }
+var CARGO_BADGE_COL={water:'#35d8c6',food:'#9ed06a',stone:'#d8c8ec',
+  grain:'#e8c96a',raw:'#c96a28',spice:'#ff8f2e'};
 function drawUnit(u,isBuilder){
   var c=iso(u.x,u.y), U=TW/30;
   var spd=u.speedCur||0;
@@ -965,7 +997,9 @@ function drawUnit(u,isBuilder){
   var leanX=(u.lean||0)*5.2*U+(u.tilt||0)*(u.dir||1)*7*U;
   var sprName=isBuilder?'builder':'porter';
   if(true){ /* malowana postać: własna twarz, fryzura, strój i sylwetka */
-    var scaleVar=0.94+hash((u.name||'x').length*3.1,(u.name||'x').charCodeAt(0)||7)*0.12;
+    if(u._figScale==null)
+      u._figScale=0.94+hash((u.name||'x').length*3.1,(u.name||'x').charCodeAt(0)||7)*0.12;
+    var scaleVar=u._figScale;
     var hh=(isBuilder?1.16:1.12)*scaleVar;
     drawGroundShadow(u,c,0.32,0.125,0.45);
     ctx.strokeStyle=isBuilder?'rgba(255,180,70,0.85)':'rgba(53,216,198,0.75)';
@@ -1010,7 +1044,9 @@ function drawUnit(u,isBuilder){
     }
     var shownCargo=u.cargo||(u.setDownT>0?u.lastCargo:null);
     pose.heading=(u.facing!=null?u.facing:u.heading);
-    pose.widthK=0.92+hash((u.name||'x').charCodeAt(0)||7,(u.name||'x').length*5.3)*0.18;
+    if(u._figWidth==null)
+      u._figWidth=0.92+hash((u.name||'x').charCodeAt(0)||7,(u.name||'x').length*5.3)*0.18;
+    pose.widthK=u._figWidth;
     if(u.flash>0) pose.filter='brightness('+(1+0.6*clamp(u.flash,0,1)).toFixed(2)+')';
     var figureName=figureSpriteFor(u,sprName);
     if(spriteReady(figureName)){
@@ -1023,7 +1059,7 @@ function drawUnit(u,isBuilder){
       drawWorkTool(u,c,hh);
     if(!isBuilder&&shownCargo){
       /* znak ładunku nad skrzynią; kołysze się z opóźnieniem za ciałem */
-      var cargoCol={water:'#35d8c6',food:'#9ed06a',stone:'#d8c8ec',grain:'#e8c96a',raw:'#c96a28',spice:'#ff8f2e'}[shownCargo]||'#ff8f2e';
+      var cargoCol=CARGO_BADGE_COL[shownCargo]||'#ff8f2e';
       var badgeA=u.cargo?1:clamp(u.setDownT/0.45,0,1);
       var bx2=c[0]-dir*TW*0.30+pose.sway+(u.cargoSway||0)*TW*0.07;
       var by2=c[1]-TW*hh-pose.bob-TW*0.06+Math.sin(gait-0.7)*1.6*U*pose.move;
@@ -1180,6 +1216,12 @@ function drawUnit(u,isBuilder){
     ctx.beginPath(); ctx.moveTo(c[0]+4*U,c[1]-10*U); ctx.lineTo(c[0]+9*U,c[1]-3*U+dig); ctx.stroke();
   }
 }
+var SOLDIER_PALETTE={
+  hero:{cloak:'#7a3b2e',armor:'#e8dcc4',tabard:'#1d8f84',shield:'#e8ac5c',plume:'#ffd9a0'},
+  knight:{cloak:'#7a3b2e',armor:'#c9ccd2',tabard:'#1d8f84',shield:'#35d8c6',plume:'#c05a2e'},
+  spearman:{cloak:'#5d4a2e',armor:'#a8845a',tabard:'#8a3b30',shield:'#c9a84e',plume:'#e8ac5c'},
+  archer:{cloak:'#1d5f4a',armor:'#2a6e5e',tabard:'#14524a',shield:'#35d8c6',plume:'#35d8c6'}
+};
 function drawSoldier(s){
   var c=iso(s.x,s.y), U=TW/30;
   var gaitS=s.gait!=null?s.gait:s.bob;
@@ -1188,12 +1230,7 @@ function drawSoldier(s){
   var leg=Math.sin(gaitS)*(2.6+(s.speedCur||0)*0.75)*U*pose.move;
   c=[c[0]+(s.tilt||0)*(s.dir||1)*5*U,c[1]];
   var dir=s.dir||1, type=s.type||'knight';
-  var palette={
-    hero:{cloak:'#7a3b2e',armor:'#e8dcc4',tabard:'#1d8f84',shield:'#e8ac5c',plume:'#ffd9a0'},
-    knight:{cloak:'#7a3b2e',armor:'#c9ccd2',tabard:'#1d8f84',shield:'#35d8c6',plume:'#c05a2e'},
-    spearman:{cloak:'#5d4a2e',armor:'#a8845a',tabard:'#8a3b30',shield:'#c9a84e',plume:'#e8ac5c'},
-    archer:{cloak:'#1d5f4a',armor:'#2a6e5e',tabard:'#14524a',shield:'#35d8c6',plume:'#35d8c6'}
-  }[type];
+  var palette=SOLDIER_PALETTE[type]||SOLDIER_PALETTE.knight;
   if(true){ /* żołnierz 3D: hełm, tabard, tarcza i broń w rzucie świata */
     /* malowany żołnierz; w walce wypada do przodu z każdym ciosem */
     if(s.hero) ringAt(s.x,s.y,1.15+0.08*Math.sin(S.t*4),'rgba(255,217,160,0.9)',2.6);
@@ -1210,7 +1247,9 @@ function drawSoldier(s){
     if(s.state==='fight'&&!s.attackT) pose.squash*=0.985; /* gotowość bojowa */
     var sH=type==='hero'?1.42:(type==='knight'?1.22:1.18);
     pose.heading=(s.facing!=null?s.facing:s.heading);
-    pose.widthK=0.94+hash((s.name||'x').charCodeAt(0)||7,(s.name||'x').length*4.1)*0.14;
+    if(s._figWidth==null)
+      s._figWidth=0.94+hash((s.name||'x').charCodeAt(0)||7,(s.name||'x').length*4.1)*0.14;
+    pose.widthK=s._figWidth;
     if(s.flash>0) pose.filter='brightness('+(1+0.6*clamp(s.flash,0,1)).toFixed(2)+')';
     else if(s.hero) pose.filter='brightness(1.10) saturate(1.08)';
     var soldierSprite=figureSpriteFor(s,type);
@@ -1559,7 +1598,7 @@ function drawPortal(){
   var gx=(sc.roadEnd||20)+1, gy=9;
   if(!inMap(gx,gy)) return;
   var c=iso(gx,gy), U=TW/44;
-  var active=!!S.expedition;
+  var active=!!S.expedition||!!S.gateRaid;
   var gateTier=(typeof gateSynergy==='function')?gateSynergy().tier:0;
   var pulse=0.5+0.5*Math.sin(S.t*(active?5:1.6+gateTier*0.7));
   ctx.save();
@@ -1595,8 +1634,9 @@ function drawPortal(){
   ctx.fillStyle=active?'#befff0':'rgba(255,217,160,0.85)';
   ctx.font='700 '+Math.round(11*U)+'px "Chakra Petch",sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  var glyphs=((active&&S.expedition?SCENARIOS[S.expedition.dest].addr:sc.addr)||'◉ △ ≋ ♜').split(' ');
-  var lockedN=active?dialLockedCount():0;
+  var glyphs=((S.expedition?SCENARIOS[S.expedition.dest].addr:
+    (S.gateRaid?SCENARIOS[S.gateRaid.dest].addr:sc.addr))||'◉ △ ≋ ♜').split(' ');
+  var lockedN=S.expedition?dialLockedCount():(S.gateRaid?4:0);
   for(var gi=0;gi<8;gi++){
     var ga=gi/8*Math.PI*2+(active&&lockedN>=4?S.t*0.7:0);
     var isLocked=active&&(gi%4)<lockedN;

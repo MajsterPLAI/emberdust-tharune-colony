@@ -46,6 +46,8 @@ function newGame(scenarioId,modeId,opponentId,missionId){
     opponent:opponentId||chosenOpponent, mission:mission?mission.id:null,
     endless:endlessInit,
     missionDone:{}, maxNoise:0, expedition:null, expeditionCd:0,
+    gateRaid:null, gateRaidCd:0, gateRaids:0, raidRepApplied:false,
+    raidRetaliationT:0, raidRetaliationN:0, raidPursuit:false, /* wyprawy łupieżcze + pościg przez wrota (moduł 27) */
     rival:{spice:0,influence:34,strategy:'rozpoznanie',difficulty:1,thinkT:4,actT:14,feast:0,
       tributeUses:0,tributeCd:0,convoyT:0,warn50:false,warn75:false,warn90:false},
     metrics:{builds:0,roads:0,towers:0,economy:0,firstSpiceT:null,style:'nieznany',skill:0.5},
@@ -61,7 +63,7 @@ function newGame(scenarioId,modeId,opponentId,missionId){
     worm:{state:'sleep', x:GW-2, y:10, tx:GW-6, ty:10, trail:[], timer:0},
     respawn:[], drinkT:0, eatT:0, jobT:0, connT:0, moraleT:0,
     nextRaidT:Math.round(sc.raidT*(md.raidMul||1)), raidWarned:false, harvestPaused:false, raidCount:0, lastHurtT:-999,
-    stats:{loads:0, eaten:0, built:0, raids:0, stolen:0, raidersStopped:0, rawDelivered:0, foodDelivered:0},
+    stats:{loads:0, eaten:0, built:0, raids:0, stolen:0, raidersStopped:0, rawDelivered:0, foodDelivered:0, gateRaids:0, gateLootSpice:0, gateFallen:0, gateEvents:0},
     flags:{refinery:false, firstRaw:false, firstSpice:false, warned70:false, half:false},
     alarm:false, lastAttack:null, idleIdx:0, milestoneTier:0,
     heroRespawn:0, heroLevel:1, heroXp:0, popularity:52, popWhy:'', popT:0,

@@ -180,6 +180,7 @@ function dialLockedCount(){
 }
 function sendExpedition(){
   if(!S.started||S.over||S.expedition) return;
+  if(S.gateRaid){ hintFlash('◉ Brama zajęta: oddział łupieżczy jest za bramą. Poczekaj na jego powrót.'); return; }
   var dest=expDest&&expeditionDests().indexOf(expDest)>=0?expDest:expeditionDests()[0];
   if(!dest){ hintFlash('◉ Brama milczy: najpierw odblokuj kolejną planszę w kampanii, by poznać jej adres.'); return; }
   if((S.expeditionCd||0)>0){ hintFlash('◉ Brama stygnie po poprzedniej ekspedycji — poczekaj '+Math.ceil(S.expeditionCd)+' s.'); return; }
@@ -256,9 +257,10 @@ function renderExpedition(force){
   var box=document.getElementById('expDest'); if(!box||!S) return;
   var dests=expeditionDests();
   if(!expDest||dests.indexOf(expDest)<0) expDest=dests[0]||null;
-  var locked=S.expedition?dialLockedCount():0;
+  var locked=S.expedition?dialLockedCount():(S.gateRaid?4:0);
   var key=[S.scenario,dests.join(','),expDest,expTeam,locked,
     S.expedition?Math.ceil(S.expedition.t/5):0,
+    S.gateRaid?Math.ceil(S.gateRaid.t/5):0,
     Math.ceil((S.expeditionCd||0)/5),S.water>=15,S.food>=20].join('|');
   if(!force&&box._k===key) return;
   box._k=key;
@@ -276,10 +278,11 @@ function renderExpedition(force){
   document.querySelectorAll('#expTeam button').forEach(function(b){
     var on=b.dataset.team===expTeam;
     b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false');
-    b.disabled=!!S.expedition;
+    b.disabled=!!S.expedition||!!S.gateRaid;
   });
   var glyphs=((S.expedition?SCENARIOS[S.expedition.dest].addr:
-    (expDest?SCENARIOS[expDest].addr:SCENARIOS[S.scenario].addr))||'◉ △ ≋ ♜').split(' ');
+    (S.gateRaid?SCENARIOS[S.gateRaid.dest].addr:
+    (expDest?SCENARIOS[expDest].addr:SCENARIOS[S.scenario].addr)))||'◉ △ ≋ ♜').split(' ');
   document.querySelectorAll('.dialGlyph').forEach(function(g,i){
     g.textContent=glyphs[i]||'◉';
     g.classList.toggle('locked',i<locked);
@@ -293,6 +296,11 @@ function renderExpedition(force){
     info.textContent='Brama otwarta na adres '+SCENARIOS[S.expedition.dest].addr+
       ' ('+SCENARIOS[S.expedition.dest].name+'), drużyna: '+(EXP_TEAMS[S.expedition.team]||{}).name+
       '. Pierścień na końcu wschodniej drogi świeci turkusem.';
+  } else if(S.gateRaid){
+    btn.disabled=true;
+    btn.textContent='⚔ Brama zajęta wyprawą łupieżczą — powrót za '+Math.ceil(S.gateRaid.t)+' s';
+    info.textContent='Oddział grabi świat „'+SCENARIOS[S.gateRaid.dest].name+
+      '”. Ekspedycja pokojowa poczeka na powrót wojska.';
   } else if((S.expeditionCd||0)>0){
     btn.disabled=true;
     btn.textContent='◉ Brama stygnie — '+Math.ceil(S.expeditionCd)+' s';
@@ -301,10 +309,11 @@ function renderExpedition(force){
     btn.disabled=!dests.length;
     btn.textContent='◉ Wybierz adres i wyślij drużynę (15 wody, 20 żywności)';
     info.textContent='Adres tego świata: '+(SCENARIOS[S.scenario].addr||'')+
-      '. Zwiad wraca z mapą i ciszą, handel z zapasami, naukowcy z wiedzą. Daniny brama nie przywozi — noszą ją tragarze.';
+      '. Zwiad wraca z mapą i ciszą, handel z zapasami, naukowcy z wiedzą. Ekspedycje pokojowe daniny nie przywożą — żaropył do daniny daje dopiero grabież wojska (od misji 5).';
   }
   if(typeof gateSynergySummary==='function')
     info.textContent+=' '+gateSynergySummary();
+  if(typeof renderGateRaid==='function') renderGateRaid();
 }
 /* ---------- Echo Talu: eksperyment komunikacyjny ----------
    Samotna misja i obcy sojusznik: Talu odpowiada trzema tonami,
@@ -399,6 +408,7 @@ function storyTick(dt){
   if(typeof checkMissionEvent==='function') checkMissionEvent();
   if(typeof worldTick==='function') worldTick(0.8);
   expeditionTick(0.8);
+  if(typeof gateRaidTick==='function') gateRaidTick(0.8);
   renderExpedition();
   if(buildingsOf('refinery').length) storyUnlock('huta');
   if(S.flags.firstSpice) storyUnlock('pierwszy');

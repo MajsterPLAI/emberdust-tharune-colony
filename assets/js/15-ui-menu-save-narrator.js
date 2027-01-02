@@ -685,6 +685,70 @@ function loadAutosave(){
   }
   if(typeof S.biome!=='string') S.biome=null;
   if(typeof S.gateCharge!=='number'||!isFinite(S.gateCharge)) S.gateCharge=0;
+  /* wyprawy łupieżcze (moduł 27): stary zapis bez pól wraca czysty,
+     uszkodzona wyprawa nie może zgubić żołnierzy ani wysadzić panelu */
+  ['gateRaidCd','gateRaids','raidRetaliationT','raidRetaliationN'].forEach(function(k){
+    if(typeof S[k]!=='number'||!isFinite(S[k])||S[k]<0) S[k]=0; });
+  S.raidRepApplied=!!S.raidRepApplied;
+  S.raidPursuit=!!S.raidPursuit&&S.raidRetaliationT>0;
+  if(S.gateRaid){
+    var _gr=S.gateRaid;
+    if(!SCENARIOS[_gr.dest]||!Array.isArray(_gr.units)||!_gr.units.length||
+       !isFinite(_gr.t)||!isFinite(_gr.total)||!isFinite(_gr.power)||
+       !isFinite(_gr.defense)) S.gateRaid=null;
+    else{
+      _gr.units=_gr.units.filter(function(u){
+        return u&&typeof u.name==='string'&&UNIT_TYPES[u.type]&&
+          isFinite(u.hp)&&isFinite(u.maxhp)&&u.maxhp>0; });
+      if(!_gr.units.length) S.gateRaid=null;
+      else{
+        _gr.t=clamp(_gr.t,1,600); _gr.total=clamp(_gr.total,_gr.t,600);
+        /* arena bitwy jedzie z wyprawą; uszkodzona odpada i moduł 27
+           odtwarza ją w ticku, żołnierze nie giną przez zapis */
+        var _ar=_gr.arena;
+        /* niespodzianka areny (pages38): pusty świat ma pustą listę
+           obrońców i defMax 0 — to poprawny zapis, nie uszkodzenie;
+           arena pages37 bez pól zdarzenia wraca jako 'none' */
+        if(!_ar||!Array.isArray(_ar.atk)||!Array.isArray(_ar.def)||
+           _ar.atk.length!==_gr.units.length||
+           (!_ar.def.length&&_ar.event!=='empty')||
+           !isFinite(_ar.loot)||!isFinite(_ar.defMax)||_ar.defMax<0)
+          delete _gr.arena;
+        else{
+          _ar.loot=clamp(_ar.loot,0,1);
+          if(['approach','fight','retreat','done','empty'].indexOf(_ar.phase)<0)
+            _ar.phase='fight';
+          if(_ar.stance!=='assault') _ar.stance='advance';
+          _ar.retreated=!!_ar.retreated;
+          if(['none','empty','pursuit','vault','storm','ambush',
+              'settlers','artifact'].indexOf(_ar.event)<0){
+            _ar.event='none'; _ar.eventShown=true;
+          }
+          _ar.eventShown=!!_ar.eventShown;
+          if(_ar.event==='empty'&&_ar.eventShown){
+            _ar.def=[]; _ar.defMax=0; _ar.loot=0;
+            if(_ar.phase!=='retreat') _ar.phase='empty';
+          }
+          _ar.lootMul=clamp(isFinite(_ar.lootMul)?_ar.lootMul:1,0.2,3);
+          _ar.defDmgMul=clamp(isFinite(_ar.defDmgMul)?_ar.defDmgMul:1,0.2,3);
+          _ar.speedMul=clamp(isFinite(_ar.speedMul)?_ar.speedMul:1,0.2,2);
+          _ar.settlers=clamp(Math.round(isFinite(_ar.settlers)?_ar.settlers:0),0,2);
+          if(!(isFinite(_ar.defHp)&&_ar.defHp>0))
+            _ar.defHp=_ar.def.length?_ar.defMax/_ar.def.length:10;
+          _ar.atk.concat(_ar.def).forEach(function(u){
+            if(!u||!isFinite(u.hp)||!isFinite(u.maxhp)||u.maxhp<=0){
+              if(u){ u.hp=1; u.maxhp=1; u.dead=false; }
+            }
+            if(u){
+              u.x=clamp(isFinite(u.x)?u.x:0.5,0,1);
+              u.y=clamp(isFinite(u.y)?u.y:0.7,0,1);
+              u.cool=0; u.flash=0; u.dead=!!u.dead||u.hp<=0;
+            }
+          });
+        }
+      }
+    }
+  }
   ['missionDone','storySeen','connRoads'].forEach(function(k){
     if(!S[k]||typeof S[k]!=='object') S[k]={}; });
   if(!S.rival||typeof S.rival!=='object')

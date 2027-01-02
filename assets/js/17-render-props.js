@@ -93,6 +93,8 @@ function buildPropCache(){
    9 rodzajów × 2 odbicia × 3 kąty. */
 var _propCompCache=(typeof Map!=='undefined')?new Map():null;
 var PROP_COMP_MAX=54;
+var _propUseSeq=0; /* stempel użycia kompozytu: trafienie nie rusza Mapy na każdy prop */
+var _propPt=[0,0];
 function propComposite(p){
   var angQ=Math.round(cam.angle/0.09)*0.09;
   /* ss z zooma: prop rysowany w skali TW/44, więc potrzeba
@@ -101,10 +103,7 @@ function propComposite(p){
   var key=p.kind+'|'+p.flip+'|'+angQ.toFixed(3)+'|'+ssB;
   var hit=_propCompCache?_propCompCache.get(key):null;
   if(hit&&(!hit.canvas||!hit.canvas.width)){ _propCompCache.delete(key); hit=null; }
-  if(hit){
-    _propCompCache.delete(key); _propCompCache.set(key,hit);
-    return hit;
-  }
+  if(hit){ hit.used=++_propUseSeq; return hit; }
   var img=PROPIMG[p.kind];
   var tall=(p.kind==='pine'||p.kind==='acacia'||p.kind==='deadtree'||p.kind==='spire');
   var w0=44*PROP_W[p.kind], h0=w0*img.naturalHeight/img.naturalWidth;
@@ -131,11 +130,15 @@ function propComposite(p){
     ctx.drawImage(img,-w0/2,-h0,w0,h0);
     ctx.restore();
   }finally{ ctx=realCtx; TW=realTW; TH=realTH; OX=realOX; OY=realOY; }
-  hit={canvas:canvas,minX:minX,minY:minY,ss:ssB,w0:w0};
+  hit={canvas:canvas,minX:minX,minY:minY,ss:ssB,w0:w0,used:++_propUseSeq};
   if(_propCompCache){
     _propCompCache.set(key,hit);
     while(_propCompCache.size>PROP_COMP_MAX){
-      var _pk=_propCompCache.keys().next().value;
+      var _pk=null,_pu=Infinity;
+      _propCompCache.forEach(function(v,k){
+        if((v.used||0)<_pu){ _pu=v.used||0; _pk=k; }
+      });
+      if(_pk==null) break;
       var _pv=_propCompCache.get(_pk);
       if(_pv&&_pv.canvas){ _pv.canvas.width=0; _pv.canvas.height=0; }
       _propCompCache.delete(_pk);
@@ -146,17 +149,27 @@ function propComposite(p){
 function drawPropSprite(p){
   if(!propReady(p.kind)) return;
   if(PERF_MOBILE&&Math.abs(cam.angle-cam.tAngle)<=0.002){
-    var comp=propComposite(p), c0=iso(p.x,p.y);
+    var comp=propComposite(p);
+    isoInto(p.x,p.y,_propPt);
     var tall0=(p.kind==='pine'||p.kind==='acacia'||p.kind==='deadtree'||p.kind==='spire');
     var sway0=(p.kind==='grass'||p.kind==='bush')?Math.sin(S.t*1.6+p.seed*23)*0.014:
              (tall0&&p.kind!=='spire'?Math.sin(S.t*0.9+p.seed*17)*0.008:0);
     var scaleK=TW*p.w*depthK(p.x,p.y)/comp.w0;
-    ctx.save();
-    ctx.translate(c0[0],c0[1]+TW*0.07);
-    if(sway0) ctx.rotate(sway0);
-    ctx.drawImage(comp.canvas,comp.minX*scaleK,comp.minY*scaleK,
-      comp.canvas.width/comp.ss*scaleK,comp.canvas.height/comp.ss*scaleK);
-    ctx.restore();
+    if(sway0){
+      ctx.save();
+      ctx.translate(_propPt[0],_propPt[1]+TW*0.07);
+      ctx.rotate(sway0);
+      ctx.drawImage(comp.canvas,comp.minX*scaleK,comp.minY*scaleK,
+        comp.canvas.width/comp.ss*scaleK,comp.canvas.height/comp.ss*scaleK);
+      ctx.restore();
+    } else {
+      /* bez kołysania (głazy, kryształy, agawy, iglice): jeden
+         drawImage z przesunięciem zamiast save/translate/restore
+         na każdy prop w każdej klatce */
+      ctx.drawImage(comp.canvas,_propPt[0]+comp.minX*scaleK,
+        _propPt[1]+TW*0.07+comp.minY*scaleK,
+        comp.canvas.width/comp.ss*scaleK,comp.canvas.height/comp.ss*scaleK);
+    }
     return;
   }
   var img=PROPIMG[p.kind], c=iso(p.x,p.y);
