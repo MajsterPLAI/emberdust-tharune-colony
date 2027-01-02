@@ -19,14 +19,15 @@ earlier ones on purpose.
 - 05 terrain generation
 - 06 data: building registry, costs, chains, `bldFx()` effect sum
 - 07 game state, road network, BFS paths, log
-- 08 WebAudio effects and composed music
+- 08 WebAudio effects, music from OGG files (menu/base/combat
+  stems), synthesis as fallback
 - 09 units: porters, builder
 - 10 player commands, economy, needs
 - 11 burrower, bandits, army, rival AI
 - 12 chronicle, Ashen Gate expeditions, Talu echo, simulation step
 - 13 camera (rotate/zoom), mouse and touch (double-tap zoom)
 - 14 selection, build bar, HUD, minimap
-- 15 menu/intro, autosave, narrator (protected voice), mobile start
+- 15 menu/intro gate, autosave, narrator (protected voice), mobile start
   cards + big Play
 - 16–20 rendering: terrain, props, walls, buildings (construction
   stages and working-building life), draw with viewport culling
@@ -202,3 +203,19 @@ board and unit data: module 04; buildings and tool availability:
 module 06 (`WORLD_TOOLS`); m11–m20 decisions/events and finale
 epilogues: module 04b; biomes and inheritance: module 25; flora:
 17; riddle/film styles: `assets/css/04-campaign-map.css`.
+
+Update 2027-01-02 (pages43): music plays from OGG files
+(`assets/music-menu.ogg`, 16 bars, preloaded;
+`music-base.ogg` and `music-combat.ogg`, 64 bars each at the
+same tempo/length, combat lazy), rendered offline from
+module 08 `scheduleMusicStep` (layers `MUSIC_RENDER_LAYER`:
+menu/base/combat/full; reverb tail overlap-added onto the
+loop start, −1 dB peak, 2.6 MB set). Loop elements run
+through MediaElementSource into the music gain, menu↔game
+crossfade and combat ramp every 250 ms; procedural synthesis
+is the fallback (1.05 s lookahead). Intro gate: the
+`intro-gate-pending` class on `<html>` from the
+`zaropyl-intro-seen-v1` flag before first paint, logic in
+module 15, styles at the end of CSS 05; the gate precedes
+the autosave and the decision modal. Asset version
+`?v=20270102-pages43` on all CSS/JS links and music files.

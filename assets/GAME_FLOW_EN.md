@@ -70,3 +70,9 @@ its own board, a world intro film with narrator, a unique building
 and unit, a world riddle in the Gate panel, board climate events,
 a post-mission decision. The headless-Chrome campaign test 11–20
 passed in full.
+
+Update 2027-01-02 (pages43): the game opens with an intro
+gate in the overlord’s voice (watch or skip, PL/EN), the
+“Caravan of Worlds” music plays from looped OGG files with
+a combat stem joining at the alarm, and the castellan
+decision modal in the EN version is fully in English.

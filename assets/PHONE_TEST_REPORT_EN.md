@@ -1223,3 +1223,36 @@ console shows only ERR_INTERNET_DISCONNECTED for Google Fonts
 link left. Nothing published externally, no GitHub Pages.
 Mar's physical phone: unconfirmed — real FPS, heating and
 audio still need his check. Sprites and narrator unchanged.
+
+## Round pages43 — OGG music, intro gate, EN decision (2027-01-02, 390×844 harness — NOT Mar's physical phone)
+
+Real touch taps (CDP Input.dispatchTouchEvent), zero console
+errors: a fresh PL start shows the gate instead of the menu
+(“Obejrzyj intro z głosem” / “Pomiń intro”), skipping saves
+the flag and shows the menu with the intro button right
+under “Graj — misja 1”, reload has no gate. The PL/EN gate
+toggle works by taps both ways. Watching in PL: the
+`narrator-v3-intro.mp3` voice plays, subtitles follow the
+voice, natural ending (×16 playback) saves the flag and
+returns to the menu. EN: “Watch the intro” / “Skip intro”
+gate, `narrator-en-intro.mp3` voice, English subtitles,
+pause “▶ Resume” / resume “❚❚ Pause”, skipping saves the
+flag. Rejected `audio.play()` (NotAllowedError stub): the
+gate stays with a tap-again prompt, flag unsaved. The
+autosave and an unmade post-mission decision wait behind
+the gate; after skipping, “Continue saved game” / the
+decision modal returns. Music: file mode, menu stem plays
+at once (gain 0.53), base in phase (currentTime difference
+< 12 ms), combat lazy (readyState 0 in the menu), mission
+start crossfades to base (0.92), the alarm raises the
+combat stem to 0.72–0.75, narrator ducking lowers the music
+gain 0.277 → 0.097, 4 s of observation with no long tasks.
+Loop seam: menu and base wrap in the browser without
+pausing; decoded OGGs have exact 25.92/103.68 s lengths,
+about −1 dB peak, seam jump ≤ 0.004. A music file error
+switches to procedural synthesis (~1.05 s lookahead). The
+EN decision modal is fully in English (header, options,
+effects, reputation, skip, footer). Asset version pages43.
+Nothing published to GitHub. Mar's physical phone:
+unconfirmed — real sound, FPS and heating still need his
+check. Sprites and narrator unchanged.

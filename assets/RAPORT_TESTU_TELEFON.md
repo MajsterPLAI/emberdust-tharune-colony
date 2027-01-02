@@ -1238,3 +1238,36 @@ link pages40 nie został. Nic nie publikowano na zewnątrz, bez
 GitHub Pages. Fizyczny telefon Mar: niepotwierdzony — realne FPS,
 nagrzewanie i audio nadal wymagają jego sprawdzenia. Sprite'y
 i lektor bez zmian.
+
+## Runda pages43 — muzyka OGG, bramka intro, EN decyzji (2027-01-02, harness 390×844 — NIE fizyczny telefon Mar)
+
+Prawdziwe tapnięcia dotykowe (CDP Input.dispatchTouchEvent),
+zero błędów konsoli: świeży start PL pokazuje bramkę zamiast
+menu („Obejrzyj intro z głosem” / „Pomiń intro”), pominięcie
+zapisuje flagę i pokazuje menu z przyciskiem intro tuż pod
+„Graj — misja 1”, przeładowanie bez bramki. Przełącznik
+PL/EN na bramce działa tapnięciami w obie strony. Obejrzenie
+PL: głos `narrator-v3-intro.mp3` gra, napisy idą za głosem,
+naturalne zakończenie (przyspieszone odtwarzanie ×16)
+zapisuje flagę i wraca do menu. EN: bramka „Watch the intro”
+/ „Skip intro”, głos `narrator-en-intro.mp3`, angielskie
+napisy, pauza „▶ Resume” / wznowienie „❚❚ Pause”, pominięcie
+zapisuje flagę. Odrzucone `audio.play()` (stub NotAllowedError):
+bramka zostaje z prośbą o ponowne stuknięcie, flaga
+niezapisana. Autosave i niepodjęta decyzja po misji czekają
+za bramką; po pominięciu wraca „Kontynuuj zapis” / modal
+decyzji. Muzyka: tryb file, stem menu gra od razu (gain 0,53),
+baza w fazie (różnica currentTime < 12 ms), bojowy leniwy
+(readyState 0 w menu), po starcie misji crossfade na bazę
+(0,92), alarm podnosi stem bojowy do 0,72–0,75, ducking
+lektora obniża gain muzyki 0,277 → 0,097, 4 s obserwacji
+bez long tasków. Szew pętli: menu i baza zawijają się
+w przeglądarce bez pauzy; zdekodowane OGG mają dokładne
+długości 25,92/103,68 s, szczyt ok. −1 dB, skok szwu
+≤ 0,004. Błąd pliku muzyki przełącza na syntezę proceduralną
+(lookahead ~1,05 s). Modal decyzji EN w całości po angielsku
+(nagłówek, opcje, skutki, reputacja, pominięcie, stopka).
+Wersja zasobów pages43. Nic nie publikowano na GitHub.
+Fizyczny telefon Mar: niepotwierdzony — realne brzmienie,
+FPS i nagrzewanie nadal wymagają jego sprawdzenia.
+Sprite'y i lektor bez zmian.

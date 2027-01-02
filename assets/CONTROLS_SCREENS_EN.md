@@ -149,3 +149,11 @@ works), a pursuit a red alarm ring around the gate and a raid
 countdown in the panel, an ash storm streaks on the canvas,
 prisoners porter silhouettes by the store, an artefact a glowing
 crystal. No new buttons.
+
+Update 2027-01-02 (pages43): a first start without the
+`zaropyl-intro-seen-v1` flag shows a full-screen intro gate
+instead of the menu (“Watch the intro” / “Skip intro”, PL/EN
+toggle); after watching or skipping, the menu returns with
+the autosave/decision, and the menu intro button sits right
+under the big Play button. Music plays from OGG files
+(menu/base/combat); slider and narrator ducking unchanged.

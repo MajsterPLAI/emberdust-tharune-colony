@@ -1530,3 +1530,48 @@ zagadkę świata. Dwa cele dodatkowe dają gwiazdki jak wcześniej.
   treści, nad wskaźnikiem w dolnej połowie sceny, z rezerwą
   na dolny pasek. EN: nowe komunikaty limitu wojska,
   ekonomii, budowy i ekranu zwycięstwa mają wzorce tłumaczeń.
+- **Muzyka z plików OGG, bramka intro i EN decyzji (pages43):**
+  diagnoza przycinania muzyki: synteza na żywo planowała nuty
+  timerem 80 ms na głównym wątku przy lookahead 0,45 s, na
+  telefonie spóźnienia 350–373 ms planowały nuty po czasie,
+  126–199 węzłów audio/s i convolver 2,8 s stereo obciążały
+  wątek. Teraz „Karawana światów” gra z zapętlonych plików
+  OGG wyrenderowanych offline (OfflineAudioContext) z tego
+  samego `scheduleMusicStep`: stem menu `music-menu.ogg`
+  (16 taktów, 25,92 s, preload od razu), podstawowy
+  `music-base.ogg` i bojowy `music-combat.ogg` (po 64 takty,
+  103,68 s, to samo tempo 0,27 s/ósemkę i długość, grają
+  w fazie; bojowy ładowany leniwie przy starcie gry). Ogon
+  pogłosu zawinięty overlap-add na początek pętli, szczyt
+  znormalizowany do −1 dB, OGG Vorbis q4 (faktycznie
+  86–94 kbps na tym materiale), zestaw 2,6 MB. Elementy
+  `audio loop` idą przez MediaElementSource do gainu muzyki
+  (bez dekodowania pętli do AudioBuffer, 36,6 MB RAM/plik);
+  crossfade menu↔gra, rampa stemu bojowego od
+  `musicTargetIntensity` (alarm = pełna warstwa), ducking
+  lektora i suwak głośności bez zmian, sterowanie stemami
+  co 250 ms bez planowania nut na głównym wątku. Synteza
+  proceduralna zostaje fallbackiem przy błędzie pliku albo
+  braku obsługi OGG, z lookahead podniesionym do 1,05 s.
+  Bramka intro przy pierwszym starcie: brak flagi
+  `zaropyl-intro-seen-v1` pokazuje pełnoekranową bramkę
+  zamiast menu (grafika, tytuł, wielkie „Obejrzyj intro
+  z głosem” / „Watch the intro”, wyraźne „Pomiń intro” /
+  „Skip intro” od pierwszej sekundy, przełącznik PL/EN);
+  obecni gracze bez flagi widzą ją raz. Stuknięcie odblokowuje
+  audio, PL gra `narrator-v3-intro.mp3` (52,8 s), EN
+  `narrator-en-intro.mp3` (59,6 s), napisy zsynchronizowane
+  z głosem, pauza/wznowienie, pominięcie i naturalne
+  zakończenie zapisują flagę i prowadzą do menu. Odrzucone
+  `audio.play()` nie udaje odtwarzania: bramka zostaje
+  z prośbą o ponowne stuknięcie, flaga niezapisana. Bramka
+  ma pierwszeństwo przed autosave i modalem decyzji
+  kasztelana (wracają po jej rozstrzygnięciu), a przycisk
+  intro w menu stoi tuż pod wielkim „Graj”. EN: modal
+  decyzji kasztelana przetłumaczony w całości — nagłówek
+  „Castellan’s decision · after the mission …”, tytuł, rola,
+  tekst, opcje ze skutkami i reputacją frakcji, pominięcie
+  i stopka (przyczyna: dynamiczny nagłówek bez polskich
+  znaków omijał strażnika tłumacza). Malowane sprite'y
+  i głos lektora PL/EN bez zmian. Wersja zasobów pages43,
+  nic nie publikowano na GitHub.

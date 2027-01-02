@@ -143,3 +143,11 @@ bez składu i obrońców (szturm zablokowany, odwrót działa), pościg
 czerwony pierścień alarmu wokół wrót i odliczanie najazdu w panelu,
 burza popiołu smugi na canvasie, jeńcy sylwetki tragarzy przy
 składzie, artefakt świecący kryształ. Bez nowych przycisków.
+
+Aktualizacja 02.01.2027 (pages43): pierwszy start bez flagi
+`zaropyl-intro-seen-v1` pokazuje pełnoekranową bramkę intro
+zamiast menu („Obejrzyj intro z głosem” / „Pomiń intro”,
+przełącznik PL/EN); po obejrzeniu albo pominięciu wraca menu
+z autosave/decyzją, a przycisk intro w menu stoi tuż pod
+wielkim „Graj”. Muzyka gra z plików OGG (menu/baza/bojowy),
+suwak i ducking lektora bez zmian.

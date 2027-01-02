@@ -29,14 +29,15 @@ assets/js/                  logika gry, moduły ładowane w kolejności numerów
   05-world-terrain.js       generowanie terenu ze scenariusza
   06-data-buildings.js      DANE: ikony i rejestr budynków (koszty, łańcuchy)
   07-state-paths.js         stan gry, sieć dróg, ścieżki BFS, dziennik
-  08-audio.js               efekty WebAudio i muzyka składana w kodzie
+  08-audio.js               efekty WebAudio, muzyka z plików OGG
+                            (stemy menu/baza/bojowy), synteza jako fallback
   09-units.js               ruch jednostek, tragarze, budowniczy
   10-commands-economy.js    komendy gracza, ekonomia i potrzeby
   11-ai-combat.js           ryjowiec, banici, wojsko, przeciwnik SI
   12-story-simulation.js    kronika, Brama, Echo Talu, krok symulacji, samouczek
   13-input-camera.js        kamera (obrót, zoom), mysz i dotyk
   14-ui-build-hud.js        wybór, pasek budowy, HUD, minimapa
-  15-ui-menu-save-narrator.js  menu/intro, autosave, lektor (głos chroniony)
+  15-ui-menu-save-narrator.js  menu/bramka intro, autosave, lektor (głos chroniony)
   16-render-terrain.js      malowany teren, wypiek warstw, klify, złoża
   17-render-props.js        roślinność i głazy
   18-render-walls.js        faktury ścian budynków
@@ -71,6 +72,8 @@ assets/js/                  logika gry, moduły ładowane w kolejności numerów
                             burza popiołu, zasadzka, jeńcy,
                             artefakt) w stanie i zapisie wyprawy
 assets/spr-*.webp, prop-*.webp, tex-*.webp   grafiki
+assets/music-menu/base/combat.ogg            stemy muzyki OGG (pages43,
+                                             render offline z modułu 08)
 assets/narrator-v3-*.mp3                     nagrania lektora PL (chronione)
 assets/narrator-en-*.mp3                     nagrania lektora EN tym samym
                                              głosem (intro, alarmy, endless)
@@ -245,3 +248,18 @@ plansz i jednostek: moduł 04; budynki i dostępność narzędzi:
 moduł 06 (`WORLD_TOOLS`); decyzje/wydarzenia m11–m20 i epilogi
 finału: moduł 04b; biomy i dziedziczenie: moduł 25; flora: 17;
 style zagadki/filmiku: `assets/css/04-campaign-map.css`.
+
+Aktualizacja 02.01.2027 (pages43): muzyka gra z plików OGG
+(`assets/music-menu.ogg` 16 taktów preload, `music-base.ogg`
+i `music-combat.ogg` po 64 takty w tym samym tempie/długości,
+bojowy leniwie), wyrenderowanych offline z `scheduleMusicStep`
+modułu 08 (warstwy `MUSIC_RENDER_LAYER`: menu/base/combat/full;
+ogon pogłosu overlap-add na początek pętli, szczyt −1 dB,
+zestaw 2,6 MB). Elementy loop przez MediaElementSource do
+gainu muzyki, crossfade menu↔gra i rampa bojowa co 250 ms;
+synteza proceduralna to fallback (lookahead 1,05 s).
+Bramka intro: klasa `intro-gate-pending` na `<html>` z flagi
+`zaropyl-intro-seen-v1` przed pierwszym malowaniem, logika
+w module 15, style na końcu CSS 05; bramka przed autosave
+i modalem decyzji. Wersja zasobów `?v=20270102-pages43`
+we wszystkich linkach CSS/JS i plikach muzyki.

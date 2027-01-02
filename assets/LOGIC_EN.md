@@ -879,3 +879,49 @@ stars as before.
   pointer in the lower half of the stage, reserving room for
   the bottom bar. EN: the new army-limit, economy, building
   and victory-screen messages have translation patterns.
+- **Music from OGG files, intro gate and EN decision
+  (pages43):** the music-stutter diagnosis: live synthesis
+  scheduled notes with an 80 ms main-thread timer at 0.45 s
+  lookahead, phone delays of 350–373 ms scheduled notes in
+  the past, 126–199 audio nodes/s and a 2.8 s stereo
+  convolver loaded the thread. “Caravan of Worlds” now plays
+  from looped OGG files rendered offline
+  (OfflineAudioContext) from the same `scheduleMusicStep`:
+  menu stem `music-menu.ogg` (16 bars, 25.92 s, preloaded at
+  once), base stem `music-base.ogg` and combat stem
+  `music-combat.ogg` (64 bars each, 103.68 s, same tempo of
+  0.27 s per eighth and same length, playing in phase; the
+  combat stem loads lazily at game start). The reverb tail
+  is overlap-added onto the loop start, peaks are normalised
+  to −1 dB, OGG Vorbis q4 (86–94 kbps actual on this
+  material), 2.6 MB for the set. `audio loop` elements run
+  through MediaElementSource into the music gain (no loop
+  decoded into an AudioBuffer, 36.6 MB RAM per file);
+  menu↔game crossfade, combat-stem ramp from
+  `musicTargetIntensity` (alarm = full layer), narrator
+  ducking and the volume slider are unchanged, stems are
+  steered every 250 ms with no note scheduling on the main
+  thread. Procedural synthesis remains the fallback on file
+  error or missing OGG support, with lookahead raised to
+  1.05 s. Intro gate on first start: a missing
+  `zaropyl-intro-seen-v1` flag shows a full-screen gate
+  instead of the menu (key art, title, a large “Watch the
+  intro” / „Obejrzyj intro z głosem”, a clear “Skip intro” /
+  „Pomiń intro” from the first second, PL/EN toggle);
+  existing players without the flag see it once. The tap
+  unlocks audio, PL plays `narrator-v3-intro.mp3` (52.8 s),
+  EN `narrator-en-intro.mp3` (59.6 s), subtitles follow the
+  voice, pause/resume, skipping and natural ending save the
+  flag and lead to the menu. A rejected `audio.play()` does
+  not fake playback: the gate stays with a tap-again prompt
+  and the flag stays unsaved. The gate takes precedence over
+  the autosave and the castellan decision modal (both return
+  after it is resolved), and the menu intro button now sits
+  right under the big Play button. EN: the castellan
+  decision modal is fully translated — the “Castellan’s
+  decision · after the mission …” header, title, role, text,
+  options with effects and faction reputation, skip and
+  footer (cause: the dynamic header without Polish
+  diacritics bypassed the translator guard). Painted sprites
+  and the PL/EN narrator voice are unchanged. Asset version
+  pages43, nothing published to GitHub.

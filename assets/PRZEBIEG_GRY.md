@@ -65,3 +65,9 @@ równolegle, miasto Gildii (m16), oblężenie (m17) i ogrody Talu
 intro świata z lektorem, unikalny budynek i jednostka, zagadka
 świata w panelu Bramy, zdarzenia klimatu planszy, decyzja po
 misji. Test kampanii 11–20 w headless Chrome przeszedł w całości.
+
+Aktualizacja 02.01.2027 (pages43): gra zaczyna się bramką
+intro z głosem seniora (obejrzyj albo pomiń, PL/EN), muzyka
+„Karawana światów” gra z zapętlonych plików OGG ze stemem
+bojowym wchodzącym przy alarmie, a modal decyzji kasztelana
+w wersji EN jest w całości po angielsku.
