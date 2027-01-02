@@ -20,8 +20,20 @@
   .teamBtns button small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
   .teamBtns button.on{background:linear-gradient(180deg,#9c4a24,#6e2f16);border-color:var(--spice);color:#fff6e6}
   .teamBtns button.on small{color:#ffe9d2}
-  .echoBox{margin-top:12px;padding-top:10px;border-top:1px solid rgba(138,106,66,.45)}
-  .echoBox h4{margin:0 0 4px;font-family:"Cinzel",serif;font-size:13px;letter-spacing:.06em;color:var(--turq)}
+  .echoBox,.raidBox{margin-top:12px;padding-top:10px;border-top:1px solid rgba(138,106,66,.45)}
+  .echoBox h4,.raidBox h4{margin:0 0 4px;font-family:"Cinzel",serif;font-size:13px;letter-spacing:.06em;color:var(--turq)}
+  .raidBox h4{color:var(--spice)}
+  .raidBox .milbtns{display:block}
+  .raidBox #btnGateRaid{width:100%;min-height:48px}
+  /* arena bitwy wyprawy: mała plansza innego świata w panelu Bramy,
+     malowane sprite'y, rozkazy 52 px jak reszta panelu */
+  #raidArenaBox{margin-top:10px}
+  #raidArena{display:block;width:100%;height:auto;border:1px solid rgba(138,106,66,.6);
+    border-radius:10px;background:#2c1c30}
+  #raidArenaInfo{margin:6px 0 0;line-height:1.45}
+  #raidOrders button{min-height:56px}
+  #raidOrders button:disabled{opacity:.5}
+  .raidBox #btnRaidWatch{width:100%;min-height:48px}
   .echoPads{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
   .echoPads button{min-height:56px;border-radius:11px;border:1.5px solid #8a6a42;
     background:radial-gradient(ellipse at 50% 35%,#3d2c20,#1d120b 78%);color:var(--ink);
