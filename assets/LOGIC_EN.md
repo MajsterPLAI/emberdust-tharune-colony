@@ -565,7 +565,7 @@ stars as before.
   that mode's save: Campaign with a campaign save continues it
   ("Continue campaign save"), Free play and Endless always start
   a new game of their mode, and their continue is a second button
-  shown only on that tab. Autosave has a separate slot per mode
+  shown only on that tab. Autosave runs about every 15 s on a phone and every 10 s on a computer, the periodic save in an idle moment between frames and forced saves (exit, key decisions, page close) at once; it has a separate slot per mode
   (campaign keeps the old `zaropyl-autosave-v4` key, free play and
   Endless have their own); a new game and game over clear only
   their own mode's slot, so starting free play never deletes the

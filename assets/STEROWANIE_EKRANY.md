@@ -101,3 +101,18 @@ dalej na pozostałych dwóch bez skoku kamery. Anulowanie dotyku
 przez system i utrata fokusu okna czyszczą gest i timer dymka,
 a drugi palec gasi timer długiego dotknięcia pierwszego, więc
 dymek nie wyskakuje w środku szczypania.
+
+Aktualizacja 02.01.2027 (pages35, czytelny HUD i cel w alarmie):
+etykiety zasobów na telefonie rosną z 8 px do 10,5 px (Alegreya
+Sans, naturalna wielkość liter zamiast wersalików), a wartości
+z 12,5 px do 15 px; kolumny zasobów mają szerokości dobrane do
+najszerszej wartości (poddani najszersi, budulec i hałas węższe),
+więc nic nie jest ucinane, wysokość listwy i cele dotykowe 44 px
+bez zmian, mapa nie traci miejsca. Podczas alarmu chip celu nadal
+ustępuje banerowi, ale pod kompasem pojawia się dyskretny mini-cel
+🎯 44×44 px z licznikiem postępu (np. 12/40), gdy cel go zawiera;
+stuknięcie rozwija pełny cel na 4 s pod banerem, drugie zwija.
+Po alarmie wraca zwykły chip celu. Teksty autosave w menu i pauzie
+mówią teraz zgodnie z zachowaniem: co ok. 15 s na telefonie i co
+ok. 10 s na komputerze, w wolnej chwili między klatkami, a przy
+wyjściu i ważnych decyzjach od razu; format zapisu bez zmian.

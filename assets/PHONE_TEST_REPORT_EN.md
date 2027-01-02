@@ -966,3 +966,40 @@ is a probe/harness, not Mar's physical phone — real FPS, heat,
 in-hand gestures and audio remain unconfirmed. Asset version
 `pages34` in all 33 CSS/JS links. Sprites and narrator unchanged;
 nothing published externally, no GitHub Pages upload.
+
+## Round pages35 — readable HUD, mini-goal during alarm, autosave texts (2027-01-02, harness/probe — NOT Mar's physical phone)
+
+Measured before (Playwright harness, headless Chrome 390×844):
+resource labels 8 px, values 12.5 px, column 60 px, resource +
+controls bar 80 px, map (stage) 686 px tall, control targets
+44 px, overflow X 0 px. After: labels 10.5 px (Alegreya Sans,
+natural letter case), values 15 px, columns sized to their widest
+value (subjects widest; "140/140" 55 px and "Emberdust" 56 px fit
+the 66 px column), bar 83 px with the map still 686 px, targets
+44 px, overflow X 0 px.
+
+Change: during an alarm the banner still takes the goal chip's
+slot, but a 44×44 px mini-goal 🎯 with the progress counter from
+the goal text (when present) sits under the compass, in the
+mini-chronicle slot that is hidden during alarms; tapping expands
+the full goal for 4 s under the banner, a second tap collapses
+it, and after the alarm the goal chip returns. PL/EN autosave
+texts in the main menu and pause now match behaviour: about every
+15 s on a phone, every 10 s on a computer, in an idle moment
+between frames, at once on exit and at key decisions; save format
+and per-mode slots unchanged.
+
+Tests (390×844 harness, all PASS): menu, mission 1 (start, smelter
+ghost, ✓ Place, foundation queued), forced alarm (banner visible,
+goal chip hidden, mini-goal 44×44 with no compass/banner overlap,
+tap shows the full goal, goal chip returns and mini-goal hides
+after the alarm), camera rotation with E and a compass tap,
+save/reload/Continue (game resumed with the foundation), old save
+without cam/discoveries/biome/gateCharge loads and plays on, free
+game starts with the smelter ghost, EN smoke (?lang=en:
+EMBERDUST, Emberdust label, 15/10 s autosave text). Zero app
+console errors, overflow X 0 px. This is a harness, not Mar's
+physical phone — real FPS, heat, in-hand gestures and audio
+remain unconfirmed. Asset version `pages35` in all 33 CSS/JS
+links. Sprites, narrator and fog unchanged; nothing published
+externally, no GitHub Pages upload.

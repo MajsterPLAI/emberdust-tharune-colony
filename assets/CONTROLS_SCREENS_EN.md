@@ -105,3 +105,19 @@ the remaining two with no camera jump. A system-cancelled touch
 and window blur clear the gesture and the tooltip timer, and
 the second finger cancels the first finger's long-press timer,
 so no tooltip pops up mid-pinch.
+
+Update 2027-01-02 (pages35, readable HUD and goal during alarm):
+phone resource labels grow from 8 px to 10.5 px (Alegreya Sans,
+natural letter case instead of all caps) and values from 12.5 px
+to 15 px; resource columns are sized to their widest value
+(subjects widest, stone and noise narrower), so nothing is
+clipped, the bar height and 44 px touch targets are unchanged,
+and the map loses no space. During an alarm the goal chip still
+yields to the banner, but a discreet 44×44 px mini-goal 🎯 with a
+progress counter (e.g. 12/40, when the goal has one) sits under
+the compass; tapping it expands the full goal for 4 s under the
+banner, a second tap collapses it. After the alarm the regular
+goal chip returns. Autosave texts in the menu and pause now match
+actual behaviour: about every 15 s on a phone and every 10 s on a
+computer, in an idle moment between frames, and at once on exit
+and at key decisions; the save format is unchanged.

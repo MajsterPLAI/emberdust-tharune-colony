@@ -568,7 +568,9 @@ samodzielność. Kroki można pominąć; chip 🎯 zawsze pokazuje następny cel
   `H` Trzymaj, `B` dzwon, `I` wolny tragarz, `V` skok do ataku, `G` znacznik,
   `R` inne miejsce/ostatnie narzędzie, `Tab` szybkie narzędzia,
   `[` `]` tempo, spacja pauza, Ctrl+Z cofanie, `Home` cała plansza, `+/−` zoom.
-- Autosave co 10 s (telefon 15 s) i przy zamknięciu strony, na urządzeniu
+- Autosave co ok. 15 s na telefonie i co ok. 10 s na komputerze, okresowy
+  w wolnej chwili między klatkami (idle), wymuszony od razu przy wyjściu,
+  ważnych decyzjach i zamknięciu strony, na urządzeniu
   (`zaropyl-autosave-v4`): cały stan lenna, złoża i mgła; referencje
   zamieniane na indeksy. Nowa gra i koniec gry kasują zapis. Kampania
   zapisuje się osobno. Nie ma zapisu w chmurze ani kont.

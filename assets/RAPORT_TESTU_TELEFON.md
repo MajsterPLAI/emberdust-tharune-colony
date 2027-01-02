@@ -982,3 +982,40 @@ gesty w ręku i audio nadal niepotwierdzone. Wersja plików
 `pages34` we wszystkich 33 linkach CSS/JS. Sprite'y i lektor bez
 zmian; nic nie publikowano na zewnątrz, bez wgrywania na
 GitHub Pages.
+
+## Runda pages35 — czytelny HUD, mini-cel w alarmie, teksty autosave (2027-01-02, harness/sonda — NIE fizyczny telefon Mar)
+
+Pomiar przed zmianą (harness Playwright, headless Chrome 390×844):
+etykiety zasobów 8 px, wartości 12,5 px, kolumna 60 px, listwa
+zasobów+sterowania 80 px, mapa (stage) 686 px wysokości, cele
+sterowania 44 px, overflow X 0 px. Po zmianie: etykiety 10,5 px
+(Alegreya Sans, naturalna wielkość liter), wartości 15 px, kolumny
+dobrane do najszerszej wartości (poddani najszersi; „140/140”
+55 px i „Emberdust” 56 px mieszczą się w kolumnie 66 px), listwa
+83 px przy mapie nadal 686 px, cele 44 px, overflow X 0 px.
+
+Zmiana: podczas alarmu baner dalej zajmuje slot chipa celu, ale
+pod kompasem (slot mini-kroniki, ukrytej w alarmie) pojawia się
+mini-cel 🎯 44×44 px z licznikiem postępu z tekstu celu, gdy taki
+występuje; stuknięcie rozwija pełny cel na 4 s pod banerem, drugie
+zwija, po alarmie wraca chip celu. Teksty autosave PL/EN w menu
+głównym i pauzie ujednolicone z zachowaniem: co ok. 15 s na
+telefonie, co ok. 10 s na komputerze, w wolnej chwili między
+klatkami, przy wyjściu i ważnych decyzjach od razu; format zapisu
+i sloty trybów bez zmian.
+
+Testy (harness 390×844, wszystkie PASS): menu, misja 1 (start,
+duch huty, ✓ Postaw, fundament w kolejce), wymuszony alarm
+(baner widoczny, chip celu ukryty, mini-cel 44×44 bez kolizji
+z kompasem i banerem, stuknięcie pokazuje pełny cel, po alarmie
+chip celu wraca i mini-cel znika), obrót kamery klawiszem E
+i stuknięcie kompasu, zapis/przeładowanie/Kontynuuj (gra wznowiona
+z fundamentem), stary zapis bez pól cam/discoveries/biome/
+gateCharge wczytuje się i gra dalej, wolna gra startuje z duchem
+huty, smoke EN (?lang=en: EMBERDUST, etykieta Emberdust, tekst
+autosave 15/10 s). Zero błędów konsoli aplikacji, overflow X 0 px.
+To harness, nie fizyczny telefon Mar — realne FPS, nagrzewanie,
+gesty w ręku i audio nadal niepotwierdzone. Wersja plików
+`pages35` we wszystkich 33 linkach CSS/JS. Sprite'y, lektor i mgła
+bez zmian; nic nie publikowano na zewnątrz, bez wgrywania na
+GitHub Pages.
