@@ -43,11 +43,11 @@ window.__startLang='pl';
 <link rel="preload" as="image" href="assets/tex-rock.webp">
 <link rel="preload" as="image" href="assets/tex-sand.webp">
 <link rel="preload" as="image" href="assets/tex-road.webp">
-<link rel="stylesheet" href="assets/css/01-base.css?v=20270102-pages34">
-<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20270102-pages34">
-<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20270102-pages34">
-<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20270102-pages34">
-<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20270102-pages34">
+<link rel="stylesheet" href="assets/css/01-base.css?v=20270102-pages35">
+<link rel="stylesheet" href="assets/css/02-skin-hud.css?v=20270102-pages35">
+<link rel="stylesheet" href="assets/css/03-mobile-build.css?v=20270102-pages35">
+<link rel="stylesheet" href="assets/css/04-campaign-map.css?v=20270102-pages35">
+<link rel="stylesheet" href="assets/css/05-mobile-final.css?v=20270102-pages35">
 </head>
 <body>
 <div id="app">
@@ -83,6 +83,7 @@ window.__startLang='pl';
       <button id="banner" type="button" hidden title="Stuknij, aby kamera pokazała problem"></button>
       <button id="goalChip" type="button" hidden title="Następny cel — stuknij, aby zacząć go realizować"><span class="gIco">🎯</span><span class="gTxt" id="goalTxt"></span><span class="gGo">▸</span></button>
       <button id="storyChip" type="button" hidden title="Nowy rozdział kroniki — stuknij, aby czytać, gdy będziesz gotowy"><span>📜</span><span class="sTxt" id="storyChipTxt"></span><span class="sGo">czytaj ▸</span></button>
+      <button id="goalMini" type="button" hidden title="Cel misji trwa mimo alarmu — stuknij, aby zobaczyć pełny cel" aria-label="Cel misji — stuknij, aby zobaczyć pełny cel"><span class="gmIco">🎯</span><span class="gmProg" id="goalMiniProg"></span><span class="gmTxt" id="goalMiniTxt"></span></button>
       <button id="ghostChip" type="button" hidden title="Duch rywala — stuknij, aby zobaczyć porównanie"></button>
       <div id="placeBar" hidden data-state=""><span id="placeIco" aria-hidden="true"></span><span id="placeTxt"></span><button type="button" id="btnPlaceOk">✓ Postaw</button><button type="button" id="btnPlaceAlt" title="Pokaż inne dobre miejsce (R)" aria-label="Inne dobre miejsce">⟳ Inne</button><button type="button" id="btnPlaceCancel" aria-label="Zakończ budowanie">✕ Zakończ</button></div>
       <div id="orderBar" hidden aria-label="Rozkazy oddziału"><span class="oLab" id="orderLab">⚔</span><button type="button" data-order="move">➜ Idź</button><button type="button" data-order="attackmove">⚔ Atakuj</button><button type="button" data-order="hold">🛡 Trzymaj</button></div>
@@ -325,7 +326,7 @@ window.__startLang='pl';
         <button class="ghostbtn" id="btnStoryStart">📜 Historia i postacie</button>
         <button class="ghostbtn" id="btnRulesStart">⚖ Zasady gry</button>
       </div>
-      <p class="fine" style="margin-top:12px">Przeciągaj mapę · Q/E obraca kamerę · kółko przybliża. Gra zapisuje się sama co 10 s na tym urządzeniu. Szczegóły: ⚖ Zasady.</p>
+      <p class="fine" style="margin-top:12px">Przeciągaj mapę · Q/E obraca kamerę · kółko przybliża. Gra zapisuje się sama na tym urządzeniu co ok. 15 s na telefonie i co ok. 10 s na komputerze, w wolnej chwili między klatkami; przy wyjściu i ważnych decyzjach od razu. Szczegóły: ⚖ Zasady.</p>
     </div>
   </div>
 </div>
@@ -372,7 +373,7 @@ window.__startLang='pl';
     'Samouczek krok po kroku':'Step-by-step tutorial',
     '▶  Intro — głos seniora':'▶  Intro — voice of the overlord',
     '📜 Historia i postacie':'📜 Story and characters','⚖ Zasady gry':'⚖ Game rules',
-    'Przeciągaj mapę · Q/E obraca kamerę · kółko przybliża. Gra zapisuje się sama co 10 s na tym urządzeniu. Szczegóły: ⚖ Zasady.':'Drag the map · Q/E rotates the camera · wheel zooms. The game autosaves every 10 s on this device. Details: ⚖ Rules.',
+    'Przeciągaj mapę · Q/E obraca kamerę · kółko przybliża. Gra zapisuje się sama na tym urządzeniu co ok. 15 s na telefonie i co ok. 10 s na komputerze, w wolnej chwili między klatkami; przy wyjściu i ważnych decyzjach od razu. Szczegóły: ⚖ Zasady.':'Drag the map · Q/E rotates the camera · wheel zooms. The game autosaves on this device about every 15 s on a phone and every 10 s on a computer, in an idle moment between frames; on exit and at key decisions it saves at once. Details: ⚖ Rules.',
     '❚❚ Pauza':'❚❚ Pause','Pomiń intro →':'Skip intro →',
     'Tryb gry: kampania, endless albo wolna gra':'Game mode: campaign, endless or free play',
     'Kampania albo wolna gra':'Campaign or free play',
@@ -441,7 +442,7 @@ window.__startLang='pl';
         <button class="ghostbtn" id="btnPauseStory" type="button">📜 Kronika</button>
         <button class="ghostbtn" id="btnPauseRules" type="button">⚖ Zasady gry</button>
       </div>
-      <p class="fine" style="margin-top:10px">Gra jest wstrzymana. Postęp zapisuje się sam co 10 s na tym urządzeniu — po wyjściu do menu głównego wrócisz przyciskiem „Kontynuuj zapis”.</p>
+      <p class="fine" style="margin-top:10px">Gra jest wstrzymana. Postęp zapisuje się sam na tym urządzeniu co ok. 15 s na telefonie i co ok. 10 s na komputerze, w wolnej chwili między klatkami; przy wyjściu do menu głównego zapis następuje od razu i wrócisz przyciskiem „Kontynuuj zapis”.</p>
     </div>
   </div>
 </div>
@@ -687,33 +688,33 @@ window.camHomeSoon=function(){
   });
 };
 </script>
-<script src="assets/js/01-core.js?v=20270102-pages34"></script>
-<script src="assets/js/02-art-sprites.js?v=20270102-pages34"></script>
-<script src="assets/js/03-art-characters.js?v=20270102-pages34"></script>
-<script src="assets/js/04-data-scenarios.js?v=20270102-pages34"></script>
-<script src="assets/js/04b-decisions.js?v=20270102-pages34"></script>
-<script src="assets/js/05-world-terrain.js?v=20270102-pages34"></script>
-<script src="assets/js/06-data-buildings.js?v=20270102-pages34"></script>
-<script src="assets/js/07-state-paths.js?v=20270102-pages34"></script>
-<script src="assets/js/08-audio.js?v=20270102-pages34"></script>
-<script src="assets/js/09-units.js?v=20270102-pages34"></script>
-<script src="assets/js/10-commands-economy.js?v=20270102-pages34"></script>
-<script src="assets/js/11-ai-combat.js?v=20270102-pages34"></script>
-<script src="assets/js/12-story-simulation.js?v=20270102-pages34"></script>
-<script src="assets/js/13-input-camera.js?v=20270102-pages34"></script>
-<script src="assets/js/14-ui-build-hud.js?v=20270102-pages34"></script>
-<script src="assets/js/15-ui-menu-save-narrator.js?v=20270102-pages34"></script>
-<script src="assets/js/16-render-terrain.js?v=20270102-pages34"></script>
-<script src="assets/js/17-render-props.js?v=20270102-pages34"></script>
-<script src="assets/js/18-render-walls.js?v=20270102-pages34"></script>
-<script src="assets/js/19-render-buildings.js?v=20270102-pages34"></script>
-<script src="assets/js/20-render-draw.js?v=20270102-pages34"></script>
-<script src="assets/js/20b-fog-exploration.js?v=20270102-pages34"></script>
-<script src="assets/js/21-main-loop.js?v=20270102-pages34"></script>
-<script src="assets/js/22-i18n.js?v=20270102-pages34"></script>
-<script src="assets/js/23-endless-multiplayer.js?v=20270102-pages34"></script>
-<script src="assets/js/24-gate-synergy.js?v=20270102-pages34"></script>
-<script src="assets/js/25-discoveries.js?v=20270102-pages34"></script>
-<script src="assets/js/26-worlds-11-20.js?v=20270102-pages34"></script>
+<script src="assets/js/01-core.js?v=20270102-pages35"></script>
+<script src="assets/js/02-art-sprites.js?v=20270102-pages35"></script>
+<script src="assets/js/03-art-characters.js?v=20270102-pages35"></script>
+<script src="assets/js/04-data-scenarios.js?v=20270102-pages35"></script>
+<script src="assets/js/04b-decisions.js?v=20270102-pages35"></script>
+<script src="assets/js/05-world-terrain.js?v=20270102-pages35"></script>
+<script src="assets/js/06-data-buildings.js?v=20270102-pages35"></script>
+<script src="assets/js/07-state-paths.js?v=20270102-pages35"></script>
+<script src="assets/js/08-audio.js?v=20270102-pages35"></script>
+<script src="assets/js/09-units.js?v=20270102-pages35"></script>
+<script src="assets/js/10-commands-economy.js?v=20270102-pages35"></script>
+<script src="assets/js/11-ai-combat.js?v=20270102-pages35"></script>
+<script src="assets/js/12-story-simulation.js?v=20270102-pages35"></script>
+<script src="assets/js/13-input-camera.js?v=20270102-pages35"></script>
+<script src="assets/js/14-ui-build-hud.js?v=20270102-pages35"></script>
+<script src="assets/js/15-ui-menu-save-narrator.js?v=20270102-pages35"></script>
+<script src="assets/js/16-render-terrain.js?v=20270102-pages35"></script>
+<script src="assets/js/17-render-props.js?v=20270102-pages35"></script>
+<script src="assets/js/18-render-walls.js?v=20270102-pages35"></script>
+<script src="assets/js/19-render-buildings.js?v=20270102-pages35"></script>
+<script src="assets/js/20-render-draw.js?v=20270102-pages35"></script>
+<script src="assets/js/20b-fog-exploration.js?v=20270102-pages35"></script>
+<script src="assets/js/21-main-loop.js?v=20270102-pages35"></script>
+<script src="assets/js/22-i18n.js?v=20270102-pages35"></script>
+<script src="assets/js/23-endless-multiplayer.js?v=20270102-pages35"></script>
+<script src="assets/js/24-gate-synergy.js?v=20270102-pages35"></script>
+<script src="assets/js/25-discoveries.js?v=20270102-pages35"></script>
+<script src="assets/js/26-worlds-11-20.js?v=20270102-pages35"></script>
 </body>
 </html>
